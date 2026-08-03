@@ -69,7 +69,7 @@ function buildLongJourneyDeck() {
   return deck; // 23 ورقة
 }
 
-// أوراق طقوس الـ Cult الخمسة (صفحة 2/15)
+// أوراق مراسم الـ Cult الخمسة (صفحة 2/15)
 const CULT_RITUALS = {
   CONVERSION: 'conversion',         // 3 نسخ
   GUNS_STASH: 'guns_stash',         // 1 نسخة

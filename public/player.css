@@ -1,0 +1,1036 @@
+/* ============================================================
+   Feed the Kraken — واجهة اللاعب
+   جيبُ اللاعب السرّي، لا لوحةُ تحكّم.
+
+   تُحمَّل بعد ‎site.css‎ و‎sea-stage.css‎ وتبني فوقهما.
+   لا رموزَ لونية جديدة: كلُّ لونٍ هنا مشتقٌّ من رموز ‎site.css‎.
+   المرجع: DESIGN.md
+   ============================================================ */
+
+:root {
+  /* المشهد ثابتٌ خلف واجهة عمل: لا تمرير يقوده، فالحجابُ يستقرّ عند قيمةٍ
+     واحدة تُبقي النصَّ مقروءًا فوق أعقد إطارٍ في البحر. (نفس نهج narrator.css) */
+  --voyage-p: 0.55;
+
+  /* دلالاتٌ ثانوية — أسماءٌ للمعنى لا ألوانٌ جديدة */
+  --ok:     var(--sea-green); /* أخضرُ بحرٍ — تأكيد، لا إشارةَ فصيل */
+  --info:   var(--cyan);      /* سماويٌّ — انتظارٌ وتركيز */
+  --danger: var(--pirate);    /* قرمزٌ داكن — خطرٌ وإتلاف */
+
+  /* النحاس مادةٌ لا إشارة: عتادُ الألواح فقط، خيطًا أو زاويةً بشفافية ≤40%.
+     لا نصَّ به ولا زرَّ ولا تعبئة، كي تبقى القاعدة: اللونُ المشبع يعني فصيلًا.
+     (DESIGN.md §Color) */
+  --brass: oklch(0.68 0.07 78);
+
+  --r-pill: 999px;
+
+  /* ارتفاعُ الرصيف محجوزٌ دائمًا — لا تقفز الصفحةُ حين تتغيّر المرحلة */
+  --dock-h: 7.5rem;
+}
+
+@supports not (color: oklch(0.5 0.1 200)) {
+  :root { --brass: #A6875D; }
+}
+
+/* ============================================================
+   1 · الأساس
+   ============================================================ */
+
+body {
+  min-height: 100svh;
+  /* المشهد خلف كل شيء، والمحتوى فوقه */
+  background: var(--ink-900);
+}
+
+/* المحتوى فوق عالم البحر */
+.helm-bar, .page, .dock, #toasts, .modal-scrim, #gate { position: relative; z-index: 1; }
+
+.page {
+  width: min(100% - 1.5rem, 32rem);
+  margin-inline: auto;
+  padding-block: var(--space-3);
+  /* الرصيف يعوم فوق أسفل الصفحة — نحجز مكانه كي لا يغطّي آخر بطاقة */
+  padding-block-end: calc(var(--dock-h) + env(safe-area-inset-bottom, 0px) + var(--space-4));
+  display: grid;
+  gap: var(--space-3);
+}
+
+.hidden { display: none !important; }
+
+/* ============================================================
+   2 · النماذج والأزرار — لغةُ ‎site.css‎ نفسها
+   ============================================================ */
+
+button {
+  font-family: var(--font-ui);
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.4;
+  min-height: 44px;
+  padding: 0.65rem 1.2rem;
+  border-radius: var(--r-btn);
+  border: 1px solid var(--ink-500);
+  background: transparent;
+  color: var(--mist);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 180ms var(--ease-out),
+              border-color 180ms var(--ease-out),
+              color 180ms var(--ease-out),
+              transform 120ms var(--ease-out),
+              box-shadow 180ms var(--ease-out);
+}
+@media (hover: hover) {
+  button:hover:not(:disabled) {
+    background: var(--ink-700);
+    border-color: var(--cyan);
+    transform: translateY(-1px);
+  }
+}
+/* الانضغاطة الحقيقية — يشعر اللاعب أنه ضغط فعلًا */
+button:active:not(:disabled) {
+  transform: translateY(1px) scale(0.97);
+  transition-duration: 60ms;
+}
+button:disabled { opacity: 0.42; cursor: not-allowed; }
+
+button.primary {
+  background: var(--mist);
+  border-color: var(--mist);
+  color: var(--ink-900);
+  font-weight: 600;
+}
+@media (hover: hover) {
+  button.primary:hover:not(:disabled) {
+    background: var(--cyan); border-color: var(--cyan); color: var(--ink-900);
+  }
+}
+button.danger { border-color: color-mix(in oklab, var(--danger) 60%, transparent); color: var(--danger); }
+@media (hover: hover) {
+  button.danger:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--danger) 16%, transparent); border-color: var(--danger);
+  }
+}
+button.ghost { border-color: transparent; }
+
+/* زرٌّ أيقونيّ — هدفُ لمسٍ كامل حول رمزٍ صغير */
+button.icon-btn {
+  min-width: 44px; padding: 0.5rem;
+  display: inline-grid; place-items: center;
+  border-color: transparent; color: var(--mist-mut);
+}
+@media (hover: hover) { button.icon-btn:hover { color: var(--mist); background: var(--ink-700); } }
+button.icon-btn .ico { width: 20px; height: 20px; }
+
+input, select {
+  width: 100%;
+  min-height: 46px;
+  /* 16px حدًّا أدنى: أقلُّ منه يُجبر iOS على تكبير الصفحة عند التركيز */
+  font-family: var(--font-ui); font-size: 1rem;
+  background: var(--ink-900); color: var(--mist);
+  border: 1px solid var(--ink-500); border-radius: var(--r-btn);
+  padding: 0.6rem 0.85rem;
+  transition: border-color 180ms var(--ease-out);
+}
+select {
+  /* السهم الافتراضي يختلف بين الأنظمة — نرسم واحدًا موحّدًا */
+  appearance: none;
+  padding-inline-end: 2.2rem;
+  background-image: linear-gradient(45deg, transparent 50%, var(--mist-mut) 50%),
+                    linear-gradient(135deg, var(--mist-mut) 50%, transparent 50%);
+  background-size: 6px 6px, 6px 6px;
+  background-position: left 1.05rem top 55%, left 0.7rem top 55%;
+  background-repeat: no-repeat;
+}
+input::placeholder { color: var(--mist-mut); }
+input:focus-visible, select:focus-visible { border-color: var(--mist); }
+.field-label {
+  display: block;
+  font-size: var(--fs-sm); color: var(--mist-mut);
+  margin-block: var(--space-2) 0.3rem;
+}
+
+/* ============================================================
+   3 · البطاقة — لغةٌ واحدة لكل الأسطح (مطابقة للوحة الراوي)
+   ============================================================ */
+
+.card {
+  position: relative;
+  background: color-mix(in oklab, var(--ink-800) 82%, transparent);
+  backdrop-filter: blur(14px) saturate(1.1);
+  border: 1px solid var(--ink-600);
+  border-radius: var(--r-card);
+  padding: var(--space-4);
+  transition: border-color 180ms var(--ease-out), background-color 180ms var(--ease-out);
+}
+
+/* عتادُ النحاس — زاويتان لا إطار. تُقرأ معدنًا بطرفِ العين وتختفي عند التدقيق. */
+.card::before, .card::after {
+  content: ""; position: absolute; width: 14px; height: 14px;
+  border: 0 solid var(--brass); opacity: 0.4; pointer-events: none;
+}
+.card::before {
+  inset-block-start: 9px; inset-inline-start: 9px;
+  border-block-start-width: 1px; border-inline-start-width: 1px;
+  border-start-start-radius: 5px;
+}
+.card::after {
+  inset-block-end: 9px; inset-inline-end: 9px;
+  border-block-end-width: 1px; border-inline-end-width: 1px;
+  border-end-end-radius: 5px;
+}
+
+.card__head {
+  display: flex; align-items: center; gap: var(--space-2);
+  font-family: var(--font-display); font-size: var(--fs-h3); font-weight: 700;
+  line-height: 1.4; color: var(--mist);
+  padding-bottom: var(--space-2); margin-bottom: var(--space-3);
+  border-bottom: 1px solid var(--ink-600);
+}
+.card__head .ico { width: 21px; height: 21px; flex: none; color: var(--mist-mut); }
+.card__hint {
+  margin-inline-start: auto;
+  font-family: var(--font-ui); font-size: var(--fs-sm); font-weight: 400;
+  color: var(--mist-mut);
+}
+
+/* بطاقةٌ قابلة للطيّ — رأسُها زرّ */
+.card--fold > .card__head {
+  cursor: pointer; user-select: none;
+  margin-bottom: 0; padding-bottom: var(--space-2);
+  border-bottom-color: transparent;
+  transition: border-color 240ms var(--ease-out);
+}
+.card--fold.is-open > .card__head { border-bottom-color: var(--ink-600); margin-bottom: var(--space-3); }
+.card__caret { margin-inline-start: auto; color: var(--mist-mut); width: 20px; height: 20px; flex: none;
+  transition: transform 280ms var(--ease-out); }
+.card--fold.is-open .card__caret { transform: rotate(180deg); }
+.card__head .card__hint + .card__caret { margin-inline-start: var(--space-2); }
+
+/* الطيّ: الغلافُ يتمدّد ارتفاعًا أوّلًا، ثمّ يظهر المحتوى — لا ظهورَ مفاجئ */
+.fold {
+  display: grid; grid-template-rows: 0fr;
+  transition: grid-template-rows 320ms var(--ease-out);
+}
+.card--fold.is-open .fold { grid-template-rows: 1fr; }
+.fold > * { overflow: hidden; opacity: 0; transition: opacity 240ms var(--ease-out) 60ms; }
+.card--fold.is-open .fold > * { opacity: 1; }
+
+.ico { width: 24px; height: 24px; flex: none; }
+.muted { color: var(--mist-mut); font-size: var(--fs-sm); line-height: 1.8; }
+.tag   { color: var(--mist-mut); font-size: var(--fs-sm); }
+
+/* ============================================================
+   4 · شريط الدفّة — الرأس الملتصق
+   ============================================================ */
+
+.helm-bar {
+  position: sticky; top: 0; z-index: var(--z-sticky);
+  display: flex; align-items: center; gap: var(--space-3);
+  padding: 0.5rem max(0.75rem, 3vw);
+  padding-block-start: calc(0.5rem + env(safe-area-inset-top, 0px));
+  background: color-mix(in oklab, var(--ink-900) 86%, transparent);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--ink-600);
+}
+.helm-bar__brand {
+  display: flex; align-items: center; gap: 0.45rem;
+  font-family: var(--font-display); font-size: 0.95rem; font-weight: 600;
+  color: var(--mist); text-decoration: none; white-space: nowrap;
+}
+.helm-bar__brand .ico { width: 24px; height: 24px; color: var(--mist); }
+.helm-bar__brand span { display: none; }
+@media (min-width: 24rem) { .helm-bar__brand span { display: inline; } }
+
+.room-code {
+  font-family: var(--font-display); font-weight: 800; font-size: 1.25rem;
+  line-height: 1.1; color: var(--mist-dim);
+  /* الكودُ لاتينيٌّ دائمًا — التتبّعُ هنا مسموح، وممنوعٌ على العربية */
+  letter-spacing: 0.22em; padding-inline-end: 0.22em;
+  padding-inline: var(--space-2); border-inline: 1px solid var(--ink-600);
+}
+
+/* مسدساتي — المعلومةُ التي لا تغيب */
+.my-guns {
+  display: flex; align-items: center; gap: 0.3rem;
+  margin-inline-end: auto;
+  font-size: var(--fs-sm); color: var(--mist-dim);
+}
+.my-guns__label { color: var(--mist-mut); display: none; }
+@media (min-width: 26rem) { .my-guns__label { display: inline; } }
+.my-guns .guns { gap: 3px; }
+
+/* قائمة الرأس */
+.helm-menu { position: relative; }
+.helm-menu__pop {
+  position: absolute; inset-block-start: calc(100% + 6px); inset-inline-end: 0;
+  min-width: 12rem; padding: var(--space-1);
+  background: color-mix(in oklab, var(--ink-800) 96%, transparent);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--ink-600); border-radius: var(--r-card);
+  box-shadow: 0 12px 30px color-mix(in oklab, var(--ink-900) 70%, transparent);
+  display: grid; gap: 2px;
+  animation: pop-in 200ms var(--ease-out) both;
+}
+.helm-menu__pop button {
+  width: 100%; justify-content: flex-start;
+  display: flex; align-items: center; gap: var(--space-2);
+  border-color: transparent; text-align: start;
+}
+.helm-menu__pop .ico { width: 18px; height: 18px; }
+
+/* ============================================================
+   5 · شريط المرحلة — انتقالٌ كامل لا تبديلُ نصّ
+   ============================================================ */
+
+.phase-rail {
+  position: relative; overflow: hidden;
+  padding: var(--space-3) var(--space-4);
+  background:
+    radial-gradient(90% 130% at 50% 0%, color-mix(in oklab, var(--ink-700) 62%, transparent) 0%, transparent 72%),
+    color-mix(in oklab, var(--ink-800) 82%, transparent);
+  backdrop-filter: blur(14px) saturate(1.1);
+  border: 1px solid var(--ink-600); border-radius: var(--r-card);
+}
+.phase-rail__stack { display: grid; }
+.phase-rail__body { grid-area: 1 / 1; }
+.phase-rail__title {
+  font-family: var(--font-display); font-weight: 700;
+  font-size: 1.35rem; line-height: 1.35; color: var(--mist);
+}
+.phase-rail__ask {
+  display: flex; align-items: center; gap: 0.45rem;
+  margin-top: 0.15rem;
+  font-size: var(--fs-sm); line-height: 1.7; color: var(--mist-dim);
+}
+.phase-rail__ask .ico { width: 16px; height: 16px; color: var(--info); }
+
+/* القديم ينزلق للأعلى ويتلاشى، والجديد ينزل مكانه */
+.phase-rail__body.is-out { animation: phase-out 320ms var(--ease-out) both; pointer-events: none; }
+.phase-rail__body.is-in  { animation: phase-in  500ms var(--ease-out) both; }
+@keyframes phase-out {
+  from { opacity: 1; transform: translateY(0); }
+  to   { opacity: 0; transform: translateY(-70%); }
+}
+@keyframes phase-in {
+  from { opacity: 0; transform: translateY(70%); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.rail {
+  margin-top: var(--space-3);
+  height: 3px; border-radius: 2px;
+  background: color-mix(in oklab, var(--ink-600) 70%, transparent);
+  overflow: hidden;
+}
+.rail__fill {
+  height: 100%; width: 0;
+  background: linear-gradient(90deg, var(--info), color-mix(in oklab, var(--info) 40%, transparent));
+  border-radius: 2px;
+  transition: width 500ms var(--ease-out);
+}
+
+/* ============================================================
+   6 · لوحة الحالة الحيّة — الشاشة لا تفرغ أبدًا
+   ============================================================ */
+
+.status-board {
+  display: flex; flex-wrap: wrap; gap: 0.35rem var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  background: color-mix(in oklab, var(--ink-800) 60%, transparent);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--ink-600); border-radius: var(--r-card);
+  font-size: var(--fs-sm); line-height: 1.7;
+}
+.sb-item { display: flex; align-items: center; gap: 0.35rem; white-space: nowrap; color: var(--mist-mut); }
+.sb-item b { color: var(--mist-dim); font-weight: 600; font-variant-numeric: tabular-nums; }
+.sb-item .ico { width: 15px; height: 15px; color: var(--mist-mut); }
+.sb-item--alert b { color: var(--card-yellow); }
+.sb-last {
+  flex-basis: 100%;
+  display: flex; align-items: flex-start; gap: 0.4rem;
+  color: var(--mist-mut); border-top: 1px solid var(--ink-600); padding-top: 0.35rem;
+}
+.sb-last .ico { width: 15px; height: 15px; margin-top: 0.35rem; flex: none; }
+.sb-last span { color: var(--mist-dim); }
+
+/* ============================================================
+   7 · بطاقة الهوية — الحجاب
+   ============================================================ */
+
+#idCard { overflow: hidden; }
+#idVeil { display: grid; gap: var(--space-2); justify-items: center; text-align: center; padding-block: var(--space-2); }
+#idVeil button { width: 100%; }
+#idTimer {
+  margin-inline-start: auto;
+  font-size: var(--fs-sm); color: var(--mist-mut); font-variant-numeric: tabular-nums;
+}
+
+/* الكشف: تكبر قليلًا مع وهجٍ خفيف ثم تستقرّ */
+#idCard.is-revealing { animation: id-reveal 520ms var(--ease-out); }
+@keyframes id-reveal {
+  0%   { transform: scale(0.985); box-shadow: 0 0 0 0 transparent; }
+  45%  { transform: scale(1.02);
+         box-shadow: 0 0 0 1px color-mix(in oklab, var(--info) 55%, transparent),
+                     0 0 28px color-mix(in oklab, var(--info) 26%, transparent); }
+  100% { transform: scale(1); box-shadow: 0 0 0 0 transparent; }
+}
+/* مقيَّدٌ بلحظة الكشف: لو كان على ‎#idContent‎ مطلقًا لاشتغل مرّةً عند تحميل
+   الصفحة والعنصرُ مخفيّ، ثمّ لم يشتغل حين يُكشف فعلًا. */
+#idCard.is-revealing #idContent { animation: id-body-in 420ms var(--ease-out) both; }
+@keyframes id-body-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+/* الإخفاء: انكماشٌ هادئ */
+#idCard.is-hiding { animation: id-hide 300ms var(--ease-out); }
+@keyframes id-hide {
+  from { transform: scale(1); opacity: 1; }
+  to   { transform: scale(0.99); opacity: 0.7; }
+}
+/* وميضُ حدٍّ عند تفعيل قدرة */
+#idCard.is-used { animation: card-glow 600ms var(--ease-out); }
+
+.id-row { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.id-note {
+  display: flex; align-items: baseline; gap: 0.45rem;
+  margin-top: var(--space-2); font-size: var(--fs-sm); line-height: 1.8; color: var(--mist-dim);
+}
+.id-note .ico { width: 16px; height: 16px; flex: none; align-self: center; color: var(--mist-mut); }
+
+/* صندوق الشخصية */
+.charbox {
+  margin-top: var(--space-3); padding: var(--space-3);
+  border: 1px solid color-mix(in oklab, var(--brass) 45%, var(--ink-600));
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--ink-900) 40%, transparent);
+}
+.charbox__name {
+  display: flex; align-items: center; gap: 0.45rem;
+  font-family: var(--font-display); font-weight: 600; font-size: 1.05rem; color: var(--mist);
+}
+.charbox__name .ico { width: 19px; height: 19px; color: var(--mist-mut); }
+.char-img {
+  width: 100%; max-width: 240px; margin: var(--space-2) auto var(--space-3);
+  border-radius: 10px; border: 1px solid var(--ink-600);
+  box-shadow: 0 6px 20px color-mix(in oklab, var(--ink-900) 60%, transparent);
+  position: relative;
+}
+/* مسحةُ ضوءٍ مرّةً واحدة عند التفعيل — لا لمعانٌ لانهائي */
+.char-shine { position: relative; overflow: hidden; border-radius: 10px; }
+.char-shine.is-sweep::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(105deg, transparent 42%,
+    color-mix(in oklab, var(--mist) 26%, transparent) 50%, transparent 58%);
+  animation: sweep 900ms var(--ease-out) 1;
+}
+@keyframes sweep { from { transform: translateX(-120%); } to { transform: translateX(120%); } }
+
+/* توقيتُ القدرة — رقاقةٌ هادئة، ونبضةٌ واحدة عند دخول وقتها */
+.ability-timing {
+  display: flex; align-items: center; gap: 0.4rem;
+  margin-top: var(--space-2); padding: 0.35rem 0.7rem;
+  border: 1px solid var(--ink-600); border-radius: 8px;
+  font-size: var(--fs-sm); line-height: 1.7; color: var(--mist-mut);
+  transition: border-color 300ms var(--ease-out), color 300ms var(--ease-out),
+              background-color 300ms var(--ease-out);
+}
+.ability-timing .ico { width: 15px; height: 15px; flex: none; }
+.ability-timing--active {
+  border-color: color-mix(in oklab, var(--info) 55%, transparent);
+  background: color-mix(in oklab, var(--info) 12%, transparent);
+  color: var(--info);
+}
+.ability-timing--active.is-arrived { animation: pulse-once 900ms var(--ease-out) 1; }
+@keyframes pulse-once {
+  0%   { box-shadow: 0 0 0 0 color-mix(in oklab, var(--info) 45%, transparent); }
+  70%  { box-shadow: 0 0 0 9px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+
+/* ============================================================
+   8 · المناصب — كتلةٌ منفصلة تُقرأ في نصف ثانية
+   ============================================================ */
+
+.officers { display: grid; gap: var(--space-2); }
+
+.officer {
+  position: relative;
+  display: grid; gap: 0.15rem;
+  padding: var(--space-3);
+  border: 1px solid var(--ink-600); border-radius: 10px;
+  background: color-mix(in oklab, var(--ink-900) 45%, transparent);
+  border-inline-start-width: 2px;
+}
+.officer + .officer { margin-top: 0; }
+/* الفاصل بين المناصب — خيطٌ لا حشو */
+.officers > .officer:not(:last-child)::after {
+  content: ""; position: absolute;
+  inset-block-end: calc(-1 * var(--space-2) / 2 - 1px);
+  inset-inline: 12%;
+  height: 1px; background: var(--ink-600); opacity: 0.55;
+}
+
+.officer__role {
+  display: flex; align-items: center; gap: 0.4rem;
+  font-size: var(--fs-sm); font-weight: 500; line-height: 1.6;
+  letter-spacing: 0;
+}
+.officer__role .ico { width: 17px; height: 17px; flex: none; }
+.officer__name {
+  font-family: var(--font-display); font-weight: 700; font-size: 1.2rem; line-height: 1.35;
+  color: var(--mist);
+  overflow-wrap: anywhere;
+}
+.officer__foot { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; margin-top: 0.2rem; }
+
+.officer--captain    { border-inline-start-color: var(--card-yellow); }
+.officer--captain    .officer__role { color: var(--card-yellow); }
+.officer--lieutenant { border-inline-start-color: var(--mist-mut); }
+.officer--lieutenant .officer__role { color: var(--mist-dim); }
+.officer--navigator  { border-inline-start-color: var(--info); }
+.officer--navigator  .officer__role { color: var(--info); }
+.officer--vacant { border-inline-start-color: var(--ink-600); opacity: 0.6; }
+.officer--vacant .officer__name { font-family: var(--font-ui); font-weight: 400; font-size: 1rem; color: var(--mist-mut); }
+
+/* بوصلةُ الملاح تدور مرّةً عند تغيّره */
+.officer--navigator.is-changed .officer__role .ico { animation: spin-once 320ms var(--ease-out) 1; }
+@keyframes spin-once { from { transform: rotate(0); } to { transform: rotate(180deg); } }
+/* شارةُ المساعد تدخل بتكبير */
+.officer--lieutenant.is-changed .officer__role .ico { animation: badge-in 320ms var(--ease-out) 1; }
+@keyframes badge-in { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* ============================================================
+   9 · الطاقم — قائمةٌ عمودية دائمةُ الظهور (لا تمرير أفقي)
+   ============================================================ */
+
+.crew { display: grid; }
+
+.crew-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas: "name guns" "meta meta";
+  gap: 0.2rem var(--space-2);
+  align-items: center;
+  padding: var(--space-2) 0.35rem;
+  border-block-end: 1px solid color-mix(in oklab, var(--ink-600) 70%, transparent);
+  border-inline-start: 2px solid transparent;
+  padding-inline-start: 0.6rem;
+  transition: border-color 180ms var(--ease-out), background-color 180ms var(--ease-out),
+              opacity 300ms var(--ease-out), filter 300ms var(--ease-out);
+}
+.crew-row:last-child { border-block-end: none; }
+
+.crew-row__name {
+  grid-area: name;
+  display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;
+  font-family: var(--font-display); font-weight: 600; font-size: 1.02rem; line-height: 1.5;
+  color: var(--mist);
+  overflow-wrap: anywhere;
+}
+.crew-row__you {
+  font-family: var(--font-ui); font-size: 0.8rem; font-weight: 500;
+  color: var(--info);
+  border: 1px solid color-mix(in oklab, var(--info) 45%, transparent);
+  border-radius: var(--r-pill); padding: 0.05rem 0.5rem;
+}
+.crew-row__meta {
+  grid-area: meta;
+  display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;
+}
+.crew-row__meta:empty { display: none; }
+
+.crew-row.is-me { border-inline-start-color: var(--info); }
+.crew-row.dead  { filter: grayscale(1); opacity: 0.5; }
+
+/* دخولُ لاعب */
+.crew-row.is-entering { animation: row-in 400ms var(--ease-out) both; }
+@keyframes row-in {
+  from { opacity: 0; transform: translateX(1.5rem); }
+  to   { opacity: 1; transform: none; }
+}
+/* خروجُ لاعب — تشبّعٌ ثمّ انزلاقٌ ثمّ طيُّ الارتفاع */
+.crew-row.is-leaving {
+  animation: row-out 350ms var(--ease-out) both;
+  pointer-events: none;
+}
+@keyframes row-out {
+  from { opacity: 1; transform: none; filter: grayscale(0); }
+  to   { opacity: 0; transform: translateX(1.5rem); filter: grayscale(1); }
+}
+
+/* وميضُ تغيّرِ حالة — يلفت دون أن يقاطع */
+.is-changed { animation: card-glow 600ms var(--ease-out); }
+@keyframes card-glow {
+  0%   { border-color: var(--info); background: color-mix(in oklab, var(--info) 14%, transparent); }
+  100% { border-color: var(--ink-600); background: transparent; }
+}
+
+/* الفصائل — لونٌ + رمزٌ + اسم (لا لونَ وحده أبدًا) */
+.f-sailor      { color: var(--sailor); }
+.f-pirate      { color: var(--pirate); }
+.f-cult_leader { color: var(--cult); }
+.f-cultist     { color: var(--cultist); }
+.f-unknown     { color: var(--mist-mut); }
+.chip { white-space: nowrap; }
+.chip .ico { width: 1em; height: 1em; flex: none; }
+
+/* شارات الحالة */
+.badge {
+  display: inline-flex; align-items: center; gap: 0.28rem;
+  padding: 0.08rem 0.5rem;
+  border: 1px solid var(--ink-600); border-radius: 6px;
+  font-size: 0.84rem; line-height: 1.7; color: var(--mist-mut);
+  white-space: nowrap;
+}
+.badge .ico { width: 13px; height: 13px; flex: none; }
+.badge.role   { border-color: color-mix(in oklab, var(--info) 50%, transparent); color: var(--info); }
+.badge.warn   { border-color: color-mix(in oklab, var(--danger) 55%, transparent); color: var(--danger); }
+.badge.known  { border-color: color-mix(in oklab, currentColor 50%, transparent); }
+.badge.ready  { border-color: color-mix(in oklab, var(--ok) 50%, transparent); color: var(--ok); }
+
+/* ============================================================
+   10 · المسدسات — أيقونةٌ تُسمّي، وأقراصٌ تُعدّ بلمحة
+   ============================================================ */
+
+/* ‎display:inline-block‎ ضروري: ‎site.css‎ يجعل كلَّ ‎svg‎ كتلةً، فلولاه
+   لانكسرت الأيقونةُ سطرًا وحدها داخل النصّ. */
+.ico-gun { display: inline-block; vertical-align: -0.22em; width: 1.15em; height: 1.15em; flex: none; }
+
+.guns {
+  grid-area: guns;
+  display: flex; align-items: center; gap: 4px;
+  min-height: 22px;
+}
+.guns .gun-ico {
+  width: 17px; height: 17px; flex: none; color: var(--mist);
+  transform-origin: center;
+}
+.guns .gun-ico.is-in  { animation: gun-in 260ms var(--ease-out) both; }
+.guns .gun-ico.is-out { animation: gun-out 220ms var(--ease-out) both; pointer-events: none; }
+@keyframes gun-in  { from { opacity: 0; transform: scale(0.4); } to { opacity: 1; transform: scale(1); } }
+@keyframes gun-out { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(0.4); } }
+
+.guns__n {
+  margin-inline-start: 0.3rem; font-size: var(--fs-sm);
+  color: var(--mist-mut); font-variant-numeric: tabular-nums;
+  transition: opacity 160ms var(--ease-out);
+}
+.guns__n.is-swap { opacity: 0; }
+.guns--empty .guns__n { color: var(--mist-mut); }
+.guns__none { font-size: var(--fs-sm); color: var(--mist-mut); }
+
+/* السِّيَر (résumés) */
+.resdots { display: inline-flex; gap: 3px; align-items: center; }
+.resdots i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+.d-yellow { background: var(--card-yellow); }
+.d-blue   { background: var(--sailor); }
+.d-red    { background: var(--pirate); }
+
+/* ============================================================
+   11 · لوحة الإجراء + الرصيف السفلي
+   ============================================================ */
+
+#actionPanel { display: grid; gap: var(--space-3); }
+#actionPanel:empty { display: none; }
+.act-title { font-family: var(--font-display); font-weight: 600; font-size: 1.05rem; color: var(--mist); }
+.act-row { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.act-row > button { flex: 1 1 12rem; }
+
+.pendnote {
+  display: flex; align-items: flex-start; gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid color-mix(in oklab, var(--info) 45%, transparent);
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--info) 10%, transparent);
+  font-size: var(--fs-sm); line-height: 1.8; color: var(--mist-dim);
+  animation: pend-in 400ms var(--ease-out) both;
+}
+.pendnote .ico { width: 18px; height: 18px; flex: none; margin-top: 0.3rem; color: var(--info); }
+.pendnote b { color: var(--mist); font-weight: 600; }
+.pendnote--warn { border-color: color-mix(in oklab, var(--danger) 50%, transparent);
+  background: color-mix(in oklab, var(--danger) 10%, transparent); }
+.pendnote--warn .ico { color: var(--danger); }
+@keyframes pend-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+
+#err { color: var(--danger); font-size: var(--fs-sm); min-height: 1.2em; line-height: 1.7; }
+
+/* قائمة الجاهزية في البهو */
+.lobby-list {
+  display: grid; gap: 1px;
+  background: var(--ink-600);
+  border: 1px solid var(--ink-600); border-radius: 10px; overflow: hidden;
+}
+.lobby-row {
+  display: flex; justify-content: space-between; align-items: center; gap: var(--space-2);
+  padding: 0.6rem 0.8rem;
+  background: color-mix(in oklab, var(--ink-900) 55%, transparent);
+  font-size: var(--fs-sm);
+}
+
+/* ---------- الرصيف ---------- */
+.dock {
+  position: fixed; inset-inline: 0; inset-block-end: 0;
+  z-index: var(--z-sticky);
+  min-height: var(--dock-h);
+  display: flex; align-items: center;
+  padding: var(--space-3) max(0.75rem, 3vw);
+  padding-block-end: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+  background: color-mix(in oklab, var(--ink-900) 90%, transparent);
+  backdrop-filter: blur(14px) saturate(1.1);
+  border-block-start: 1px solid var(--ink-600);
+  transition: border-color 400ms var(--ease-out), box-shadow 400ms var(--ease-out);
+}
+.dock__inner { width: min(100% , 32rem); margin-inline: auto; display: grid; gap: var(--space-2); }
+.dock__label {
+  display: flex; align-items: center; gap: 0.45rem;
+  font-size: var(--fs-sm); line-height: 1.6; color: var(--mist-dim);
+}
+.dock__label .ico { width: 16px; height: 16px; flex: none; color: var(--mist-mut); }
+.dock__label b { color: var(--mist); font-weight: 600; }
+.dock__body { display: grid; gap: var(--space-2); }
+.dock__body .act-row > button { flex: 1 1 9rem; }
+
+/* حالةُ الانتظار — نفسُ الارتفاع، فلا تقفز الصفحة */
+.dock.is-waiting .dock__label { color: var(--mist-mut); }
+.dock.is-waiting .dock__label .ico { animation: hourglass 2.6s var(--ease-out) infinite; }
+@keyframes hourglass {
+  0%, 70%, 100% { transform: rotate(0); }
+  80%           { transform: rotate(180deg); }
+}
+
+/* دورك — إضاءةٌ واحدة ونبضةٌ واحدة، لا تكرار */
+.dock.is-turn {
+  border-block-start-color: color-mix(in oklab, var(--info) 60%, transparent);
+}
+.dock.is-turn-arrived { animation: dock-arrive 900ms var(--ease-out) 1; }
+@keyframes dock-arrive {
+  0%   { transform: translateY(6px);
+         box-shadow: 0 0 0 0 color-mix(in oklab, var(--info) 40%, transparent); }
+  35%  { transform: translateY(0);
+         box-shadow: 0 -14px 34px color-mix(in oklab, var(--info) 26%, transparent); }
+  100% { transform: translateY(0); box-shadow: 0 0 0 0 transparent; }
+}
+
+/* مِسبحة المسدسات */
+.gunpool { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.gunpool__slots { display: flex; gap: 0.3rem; flex-wrap: wrap; }
+.gunpool__slot {
+  min-height: 44px; min-width: 40px; padding: 0.35rem;
+  display: grid; place-items: center;
+  border: 1px solid var(--ink-500); border-radius: 8px;
+  background: transparent; color: var(--ink-500);
+  transition: color 180ms var(--ease-out), border-color 180ms var(--ease-out),
+              background-color 180ms var(--ease-out), transform 120ms var(--ease-out);
+}
+.gunpool__slot .ico { width: 20px; height: 20px; }
+.gunpool__slot.is-on {
+  color: var(--mist); border-color: var(--mist);
+  background: color-mix(in oklab, var(--mist) 12%, transparent);
+}
+.gunpool__slot:active:not(:disabled) { transform: scale(0.92); }
+.gunpool__sum {
+  margin-inline-start: auto;
+  font-size: var(--fs-sm); color: var(--mist-dim); font-variant-numeric: tabular-nums;
+}
+.gunpool__sum b { font-family: var(--font-display); font-size: 1.15rem; color: var(--mist); }
+
+/* ============================================================
+   12 · أوراق الملاحة
+   ============================================================ */
+
+.navhand { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.navcard {
+  flex: 1 1 6.5rem;
+  display: grid; gap: 0.15rem; place-items: center;
+  min-height: 78px; padding: var(--space-2);
+  border-radius: 10px;
+  border: 1px solid currentColor;
+  background: color-mix(in oklab, currentColor 16%, transparent);
+  font-size: var(--fs-sm); font-weight: 600; line-height: 1.6;
+  text-align: center; cursor: pointer;
+  transition: transform 180ms var(--ease-out), background-color 180ms var(--ease-out);
+}
+/* الورقةُ المعروضة للاطّلاع ليست زرًّا معطّلًا بصريًّا — هي معلومة تُقرأ */
+.navcard[aria-disabled="true"] { cursor: default; opacity: 1; }
+@media (hover: hover) {
+  .navcard:not([aria-disabled="true"]):hover {
+    transform: translateY(-3px); background: color-mix(in oklab, currentColor 26%, transparent);
+  }
+}
+.navcard:not([aria-disabled="true"]):active { transform: translateY(1px) scale(0.98); }
+.navcard .ico { width: 20px; height: 20px; }
+.navcard small { font-weight: 400; color: var(--mist-dim); }
+.nc-yellow { color: var(--card-yellow); }
+.nc-blue   { color: var(--sailor); }
+.nc-red    { color: var(--pirate); }
+
+/* بطاقةُ الكشف — تُقلَب ثلاثيَّ الأبعاد */
+.navcard-showcase {
+  width: 116px; height: 162px; margin: var(--space-3) auto;
+  display: grid; gap: 0.3rem; place-items: center; align-content: center;
+  border-radius: 12px;
+  border: 1px solid currentColor;
+  background: color-mix(in oklab, currentColor 22%, var(--ink-800));
+  font-family: var(--font-display); font-weight: 700; font-size: 1rem;
+  box-shadow: 0 10px 26px color-mix(in oklab, var(--ink-900) 65%, transparent);
+  transform-style: preserve-3d;
+  animation: card-flip 520ms var(--ease-out) both;
+}
+.navcard-showcase .ico { width: 34px; height: 34px; }
+@keyframes card-flip {
+  from { transform: perspective(700px) rotateY(-92deg) scale(0.9); opacity: 0;
+         box-shadow: 0 0 0 transparent; }
+  to   { transform: perspective(700px) rotateY(0) scale(1); opacity: 1; }
+}
+
+/* ============================================================
+   13 · سجلّ الأسرار — خطٌّ زمنيّ
+   ============================================================ */
+
+.timeline { display: grid; gap: var(--space-3); }
+.tl-item {
+  display: grid; gap: 0.25rem;
+  padding-inline-start: var(--space-3);
+  border-inline-start: 1px solid var(--ink-600);
+  position: relative;
+  animation: tl-in 380ms var(--ease-out) both;
+}
+.tl-item::before {
+  content: ""; position: absolute;
+  inset-inline-start: -4px; inset-block-start: 0.55rem;
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--ink-500);
+}
+.tl-item:first-child::before { background: var(--info); }
+.tl-round {
+  font-family: var(--font-display); font-size: 0.82rem; font-weight: 600;
+  color: var(--mist-mut); letter-spacing: 0;
+}
+.tl-text { font-size: var(--fs-sm); line-height: 1.8; color: var(--mist-dim); }
+@keyframes tl-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+
+/* ============================================================
+   14 · الخريطة
+   ============================================================ */
+
+.map-card .fold > * { padding-top: var(--space-2); }
+#mapSvg { width: 100%; height: auto; display: block; border-radius: 8px; }
+
+/* ============================================================
+   15 · النافذة الموحّدة — واحدةٌ تحلّ محلّ خمس
+   ============================================================ */
+
+.modal-scrim {
+  position: fixed; inset: 0; z-index: var(--z-modal);
+  display: grid; place-items: center;
+  padding: var(--space-4);
+  background: color-mix(in oklab, var(--ink-900) 88%, transparent);
+  backdrop-filter: blur(6px);
+  animation: scrim-in 220ms var(--ease-out) both;
+}
+@keyframes scrim-in { from { opacity: 0; } to { opacity: 1; } }
+
+.modal {
+  position: relative;
+  width: min(100%, 24rem);
+  max-height: min(86svh, 44rem);
+  overflow-y: auto; overscroll-behavior: contain;
+  padding: var(--space-5) var(--space-4) var(--space-4);
+  background: color-mix(in oklab, var(--ink-800) 94%, transparent);
+  border: 1px solid var(--ink-600); border-radius: var(--r-card);
+  box-shadow: 0 18px 48px color-mix(in oklab, var(--ink-900) 75%, transparent);
+  text-align: center;
+  animation: modal-in 320ms var(--ease-out) both;
+}
+@keyframes modal-in {
+  from { opacity: 0; transform: translateY(12px) scale(0.97); }
+  to   { opacity: 1; transform: none; }
+}
+.modal--sailor { border-color: color-mix(in oklab, var(--sailor) 55%, transparent); }
+.modal--pirate { border-color: color-mix(in oklab, var(--pirate) 55%, transparent); }
+.modal--cult   { border-color: color-mix(in oklab, var(--cult)   55%, transparent); }
+.modal--info   { border-color: color-mix(in oklab, var(--info)   50%, transparent); }
+.modal--danger { border-color: color-mix(in oklab, var(--danger) 50%, transparent); }
+
+.modal__close {
+  position: absolute; inset-block-start: 6px; inset-inline-end: 6px;
+  min-width: 44px; min-height: 44px; padding: 0.5rem;
+  display: grid; place-items: center;
+  border: 1px solid transparent; border-radius: var(--r-btn);
+  background: transparent; color: var(--mist-mut);
+}
+.modal__close .ico { width: 18px; height: 18px; }
+@media (hover: hover) { .modal__close:hover { color: var(--mist); background: var(--ink-700); } }
+
+.modal__title {
+  display: flex; align-items: center; justify-content: center; gap: 0.5rem;
+  font-family: var(--font-display); font-weight: 700; font-size: 1.35rem; line-height: 1.35;
+  color: var(--mist); margin-bottom: var(--space-2);
+}
+.modal__title .ico { width: 24px; height: 24px; flex: none; color: var(--mist-mut); }
+.modal__body { display: grid; gap: var(--space-2); }
+.modal__actions { display: flex; gap: var(--space-2); margin-top: var(--space-4); }
+.modal__actions button { flex: 1; }
+
+/* صفوف النتائج داخل النافذة */
+.mrow {
+  display: flex; justify-content: space-between; align-items: center; gap: var(--space-2);
+  padding: 0.55rem 0.85rem;
+  border: 1px solid var(--ink-600); border-radius: 8px;
+  background: color-mix(in oklab, var(--ink-900) 45%, transparent);
+  font-size: var(--fs-sm);
+}
+.mrow strong { display: flex; align-items: center; gap: 0.3rem; font-weight: 600; }
+.mrows { display: grid; gap: 0.4rem; max-height: 40svh; overflow-y: auto; }
+/* ظهورٌ متتابع عند كشف المسدسات */
+.mrows--stagger .mrow { animation: mrow-in 340ms var(--ease-out) both; }
+@keyframes mrow-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+.tally-big {
+  font-family: var(--font-display); font-size: 2.1rem; font-weight: 700; line-height: 1.2;
+  color: var(--mist); font-variant-numeric: tabular-nums;
+}
+.tally-big small { display: block; font-family: var(--font-ui); font-size: var(--fs-sm); font-weight: 400; color: var(--mist-mut); }
+.tally-big.is-success { color: var(--danger); }
+.tally-big.is-fail    { color: var(--mist); }
+
+.char-activated-img {
+  width: 168px; margin: var(--space-3) auto; border-radius: 10px;
+  border: 1px solid var(--ink-600);
+  box-shadow: 0 8px 24px color-mix(in oklab, var(--ink-900) 65%, transparent);
+  animation: char-pop 520ms var(--ease-out) both;
+}
+@keyframes char-pop {
+  from { opacity: 0; transform: scale(0.86); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+/* ============================================================
+   16 · التنبيهات العابرة
+   ============================================================ */
+
+#toasts {
+  position: fixed; inset-block-start: calc(0.6rem + env(safe-area-inset-top, 0px));
+  inset-inline: 0; z-index: var(--z-toast);
+  display: grid; gap: var(--space-2); justify-items: center;
+  padding-inline: var(--space-3);
+  pointer-events: none;
+}
+.toast {
+  display: flex; align-items: center; gap: var(--space-2);
+  width: min(100%, 26rem);
+  padding: 0.7rem 0.9rem;
+  background: color-mix(in oklab, var(--ink-800) 96%, transparent);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--ink-500); border-radius: var(--r-card);
+  box-shadow: 0 10px 26px color-mix(in oklab, var(--ink-900) 65%, transparent);
+  font-size: var(--fs-sm); line-height: 1.7; color: var(--mist);
+  pointer-events: auto;
+  animation: toast-in 300ms var(--ease-out) both;
+  transition: opacity 400ms var(--ease-out), transform 400ms var(--ease-out);
+}
+.toast .ico { width: 18px; height: 18px; flex: none; color: var(--mist-mut); }
+.toast__text { flex: 1; }
+.toast--alert { border-color: color-mix(in oklab, var(--card-yellow) 55%, transparent); }
+.toast--alert .ico { color: var(--card-yellow); }
+.toast.is-fade { opacity: 0; transform: translateY(-8px); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: none; } }
+
+/* ============================================================
+   17 · بوابة الدخول
+   ============================================================ */
+
+#gate {
+  min-height: 100svh;
+  display: grid; align-content: center; justify-items: center;
+  gap: var(--space-3);
+  padding: max(1.25rem, 5vw);
+}
+.gate-box { width: min(100%, 24rem); display: grid; gap: var(--space-2); text-align: center; }
+.gate-box h1 {
+  font-family: var(--font-display); font-size: clamp(1.9rem, 8vw, 2.6rem); font-weight: 800;
+  line-height: 1.25; color: var(--mist);
+  display: grid; justify-items: center; gap: var(--space-2);
+}
+.gate-box h1 .ico { width: 44px; height: 44px; color: var(--mist-dim); }
+.gate-box .muted { text-align: center; }
+#code { text-align: center; text-transform: uppercase;
+  font-family: var(--font-display); font-size: 1.45rem; font-weight: 800;
+  letter-spacing: 0.35em; padding-inline-end: 0.35em; }
+#name { text-align: center; }
+#gateErr { min-height: 1.3em; font-size: var(--fs-sm); color: var(--danger); line-height: 1.7; }
+
+/* ============================================================
+   18 · شاشة النصر
+   ============================================================ */
+
+.win__title { font-family: var(--font-display); font-size: 1.6rem; font-weight: 800; line-height: 1.3; }
+.win--sailor .win__title { color: var(--sailor); }
+.win--pirate .win__title { color: var(--pirate); }
+.win--cult   .win__title { color: var(--cult); }
+
+/* ============================================================
+   19 · سطح المكتب — عمودان
+   ============================================================ */
+
+@media (min-width: 62rem) {
+  .page {
+    width: min(100% - 3rem, 64rem);
+    grid-template-columns: 1.15fr 1fr;
+    align-items: start;
+    gap: var(--space-3) var(--space-4);
+  }
+  /* العمود الأول: ما يُفعل. العمود الثاني: ما يُعرف. */
+  .col-main { grid-column: 1; display: grid; gap: var(--space-3); align-content: start; }
+  .col-side { grid-column: 2; display: grid; gap: var(--space-3); align-content: start; }
+  .phase-rail, .status-board { grid-column: 1 / -1; }
+
+  /* الرصيف شريطٌ كامل العرض، لكنّ محتواه يُحاذي عمودَ الإجراء تمامًا:
+     نفسُ عرض الصفحة ونفسُ توسيطها، ثمّ الجسم في العمود الأول (جهة البدء
+     في RTL). محاذاةٌ بالحساب نفسه لا بنسبةٍ تقريبية. */
+  .dock__inner {
+    width: min(100% - 3rem, 64rem);
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    column-gap: var(--space-4);
+  }
+  .dock__label, .dock__body { grid-column: 1; }
+}
+
+/* ============================================================
+   20 · الشاشات الضيّقة — تخفيف الزجاج
+   ============================================================ */
+
+@media (max-width: 25rem) {
+  /* الضبابيةُ الثقيلة تُنهك أضعفَ الأجهزة، والجلسةُ ساعةٌ ونصف */
+  .card, .phase-rail, .status-board { backdrop-filter: blur(6px); }
+  .card { padding: var(--space-3); }
+  .officer__name { font-size: 1.1rem; }
+}
+
+/* ============================================================
+   21 · الحركة المخفّضة — تُلغى الحركةُ ويبقى المحتوى كاملًا
+   ============================================================ */
+
+@media (prefers-reduced-motion: reduce) {
+  .phase-rail__body.is-in, .phase-rail__body.is-out,
+  .crew-row.is-entering, .crew-row.is-leaving, .is-changed,
+  .guns .gun-ico.is-in, .guns .gun-ico.is-out,
+  #idCard.is-revealing, #idCard.is-hiding, #idContent, #idCard.is-used,
+  .char-shine.is-sweep::after, .ability-timing--active.is-arrived,
+  .dock.is-turn-arrived, .dock.is-waiting .dock__label .ico,
+  .navcard-showcase, .char-activated-img, .modal, .modal-scrim,
+  .toast, .pendnote, .tl-item, .mrows--stagger .mrow, .helm-menu__pop,
+  .officer--navigator.is-changed .officer__role .ico,
+  .officer--lieutenant.is-changed .officer__role .ico {
+    animation: none !important;
+    opacity: 1;
+    transform: none;
+  }
+  .phase-rail__body.is-out { display: none; }
+  .fold, .card__caret, .rail__fill, .guns__n { transition: none; }
+  /* الزجاجُ نفسه يُطفأ: التمويهُ حركةٌ بصرية دائمة على أعينٍ حسّاسة */
+  .card, .phase-rail, .status-board, .dock, .helm-bar, .modal-scrim, .toast {
+    backdrop-filter: none;
+  }
+  .card, .phase-rail { background: var(--ink-800); }
+  .dock, .helm-bar { background: var(--ink-900); }
+}

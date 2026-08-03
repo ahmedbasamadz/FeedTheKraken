@@ -25,7 +25,7 @@ const PHASES = {
   NAV_NAVIGATOR: 'nav_navigator',    //    الـ Navigator يختار
   MAP_ACTION: 'map_action',          // II. تنفيذ Map Action
   CARD_ACTION: 'card_action',        // III. تنفيذ Navigation Card Action
-  CULT_RITUAL: 'cult_ritual',        // طقس الـ Cult (بعد Cult Uprising)
+  CULT_RITUAL: 'cult_ritual',        // مراسم الـ Cult (بعد Cult Uprising)
   GAME_OVER: 'game_over',
 };
 
@@ -64,6 +64,10 @@ class GameRoom {
     this.drawPile = [];
     this.discardPile = []; // الـ Deep Sea
     this.cultRitualDeck = [];
+
+    // عدّاد الجولات — حقلٌ للعرض فقط (لوحة الحالة وسجلّ أسرار اللاعب).
+    // لا يدخل في أي قرار أو قاعدة؛ يزيد وحدَه في _finishRound().
+    this.round = 1;
 
     // الأدوار الحالية
     this.captainId = null;
@@ -168,7 +172,7 @@ class GameRoom {
     let bag = [];
     const comp = C.TEAM_COMPOSITIONS[n];
     if (comp.special5) {
-      // قاعدة الـ 5 لاعبين: 3 بحارة + 2 قراصنة → إزالة واحد عشوائياً → إضافة قائد الطائفة
+      // قاعدة الـ 5 لاعبين: 3 بحارة + 2 قراصنة → إزالة واحد عشوائياً → إضافة قائد أتباع الطائفة
       let pool = [C.FACTIONS.SAILOR, C.FACTIONS.SAILOR, C.FACTIONS.SAILOR, C.FACTIONS.PIRATE, C.FACTIONS.PIRATE];
       pool = shuffle(pool);
       pool.pop(); // إزالة كيس عشوائي دون كشفه
@@ -306,7 +310,7 @@ class GameRoom {
     const availableCount = this.alivePlayers.filter(p => !p.offDuty && p.id !== this.captainId).length;
     const ignoreOffDuty = availableCount < 2;
     if (!ignoreOffDuty) {
-      if (lt.offDuty || nav.offDuty) throw new Error('لاعب Off-Duty لا يمكن تعيينه');
+      if (lt.offDuty || nav.offDuty) throw new Error('لا يمكن تعيين لاعب في استراحة');
     }
     // المستشار (Consultant): إذا فُعّلت، الـ Lieutenant محدد مسبقاً
     // [إصلاح #10] إعادة التحقق من صلاحية الاختيار وقت التعيين (قد تتغير الحالة بعد التفعيل)
@@ -357,9 +361,9 @@ class GameRoom {
     }
     const p = this.player(playerId);
     if (!p || !p.alive) throw new Error('لاعب غير صالح');
-    if (playerId === this.captainId) throw new Error('القبطان لا يشارك في المطيانة');
+    if (playerId === this.captainId) throw new Error('القبطان لا يشارك في التمرّد');
     if (this.nextMutinyMods.excluded.has(playerId) && count > 0)
-      throw new Error('المنشد استبعدك من هذه المطيانة');
+      throw new Error('المنشد استبعدك من هذا التمرّد');
     if (this.nextMutinyMods.mustReveal.has(playerId) && count < 1 && p.guns > 0)
       throw new Error('المحرّض يلزمك بكشف مسدس واحد على الأقل');
     if (this.nextMutinyMods.equalizer && count > 1)
@@ -411,13 +415,13 @@ class GameRoom {
     if (this.mutiny.halved) threshold = Math.ceil(threshold / 2); // Rabble-rouser
     if (this.nextMutinyMods.equalizer) threshold = 1;             // Equalizer
 
-    this._log(`مطيانة: ${total} مسدس مكشوف (المطلوب ${threshold})`);
+    this._log(`تمرّد: ${total} مسدس مكشوف (المطلوب ${threshold})`);
 
     if (total >= threshold) {
       return this._resolveSuccessfulMutiny();
     } else {
       // فشلت: الكل يسترجع مسدساته، ننتقل للملاحة
-      this._log('فشلت المطيانة - تستمر الملاحة');
+      this._log('فشل التمرّد - تستمر الملاحة');
       this.mutiny = null;
       this.triggerStartNavigation();
       return { success: false };
@@ -496,7 +500,7 @@ class GameRoom {
     this.captainId = newCaptainId;
     this.lieutenantId = null;
     this.navigatorId = null;
-    this._log(`نجحت المطيانة! ${nc.name} هو القبطان الجديد`);
+    this._log(`نجح التمرّد! ${nc.name} هو القبطان الجديد`);
     // ملاحظة: علامات Off-duty لا تُمرر بعد مطيانة، والجولة تبدأ من جديد
     this.mutiny = null;
     // [smuggler] حفظ smugglerTarget عبر إعادة تعيين nextMutinyMods — التأثير ينتظر الملاحة حتى بعد مطيانة ناجحة
@@ -673,7 +677,7 @@ class GameRoom {
     nav.alive = false;
     nav.eliminated = 'overboard';
     this._log(`${nav.name} رفض الأوامر وقفز من السفينة!`);
-    // ملاحظة قانونية: قائد الطائفة لا يفوز بالقفز حتى على مساحة Feed the Kraken
+    // ملاحظة قانونية: قائد أتباع الطائفة لا يفوز بالقفز حتى على مساحة Feed the Kraken
     this.navigatorId = null;
     this.phase = PHASES.APPOINT; // مؤقتاً: القبطان يختار Emergency Navigator
     this.pending = { type: 'emergency_navigator' };
@@ -832,9 +836,9 @@ class GameRoom {
         target.alive = false;
         target.eliminated = 'kraken';
         this._log(`${target.name} أُلقي للكراكن!`);
-        // إذا كان قائد الطائفة → الطائفة تفوز فوراً
+        // إذا كان قائد أتباع الطائفة → الطائفة تفوز فوراً
         if (target.faction === C.FACTIONS.CULT_LEADER) {
-          return this._endGame(VICTORY.CULT, 'قائد الطائفة ضُحّي به للكراكن');
+          return this._endGame(VICTORY.CULT, 'أُطعِم قائد أتباع الطائفة للكراكن');
         }
         result = { public: { type: 'kraken', target: target.name,
           message: `🐙 أُلقي ${target.name} للكراكن!` } };
@@ -911,7 +915,7 @@ class GameRoom {
         return { cardAction: 'telescope' };
       }
       case C.NAV_ACTIONS.CULT_UPRISING: {
-        // الطقس يُنفذ في نهاية الملاحة
+        // المراسم تُنفَّذ في نهاية الملاحة
         return this._startCultRitual();
       }
       default:
@@ -995,20 +999,20 @@ class GameRoom {
     return this._finishRound();
   }
 
-  // ============ طقوس الـ Cult ============
+  // ============ مراسم الـ Cult ============
 
   _startCultRitual() {
     const ritual = this.cultRitualDeck.pop();
     if (!ritual) {
-      this._log('لا طقوس متبقية');
+      this._log('لا مراسم متبقية');
       return this._finishRound();
     }
     const leader = this.players.find(p => p.faction === C.FACTIONS.CULT_LEADER);
-    this._log(`Cult Uprising! كُشف طقس: ${ritual}`);
-    // [إصلاح #9] قائد الطائفة خارج اللعبة (غرق/كراكن) → الطقس يُكشف ويُهدر بلا تنفيذ
-    // (الميت ملزم بالصمت - قواعد ص12 - فلا يجوز له أداء طقوس)
+    this._log(`Cult Uprising! كُشفت مراسم: ${ritual}`);
+    // [إصلاح #9] قائد أتباع الطائفة خارج اللعبة (غرق/كراكن) → المراسم تُكشف وتُهدر بلا تنفيذ
+    // (الميت ملزم بالصمت - قواعد ص12 - فلا يجوز له أداء مراسم)
     if (!leader || !leader.alive) {
-      this._log('قائد الطائفة خارج اللعبة - الطقس يُهدر');
+      this._log('قائد أتباع الطائفة خارج اللعبة - المراسم تُهدر');
       return this._finishRound();
     }
     this.phase = PHASES.CULT_RITUAL;
@@ -1016,10 +1020,10 @@ class GameRoom {
 
     switch (ritual) {
       case C.CULT_RITUALS.GUNS_STASH:
-        // قائد الطائفة يوزع 3 مسدسات سراً على أي لاعبين (بمن فيهم نفسه)
+        // قائد أتباع الطائفة يوزع 3 مسدسات سراً على أي لاعبين (بمن فيهم نفسه)
         return { ritual, actorId: leader?.id || null };
       case C.CULT_RITUALS.CULT_CABIN_SEARCH: {
-        // قائد الطائفة يعرف سراً فرق فريق الملاحة الحالي
+        // قائد أتباع الطائفة يعرف سراً فرق فريق الملاحة الحالي
         // [إصلاح #11] الجولة لا تتقدم حتى يؤكد القائد اطلاعه (نافذة الـ30 ثانية - قواعد ص15)
         const team = [this.captainId, this.lieutenantId, this.navigatorId]
           .filter(Boolean)
@@ -1028,7 +1032,7 @@ class GameRoom {
         return { ritual, secretFor: leader.id, info: { type: 'cult_cabin_search', team } };
       }
       case C.CULT_RITUALS.CONVERSION:
-        // قائد الطائفة يحول لاعباً قابلاً للتحويل
+        // قائد أتباع الطائفة يحول لاعباً قابلاً للتحويل
         return { ritual, actorId: leader?.id || null };
     }
   }
@@ -1036,8 +1040,8 @@ class GameRoom {
   cultDistributeGuns(leaderId, allocations) {
     if (this.pending?.ritual !== C.CULT_RITUALS.GUNS_STASH) throw new Error('غير متاح');
     const leader = this.player(leaderId);
-    if (!leader || leader.faction !== C.FACTIONS.CULT_LEADER) throw new Error('فقط قائد الطائفة');
-    if (!leader.alive) throw new Error('قائد الطائفة خارج اللعبة'); // [إصلاح #9]
+    if (!leader || leader.faction !== C.FACTIONS.CULT_LEADER) throw new Error('فقط قائد أتباع الطائفة');
+    if (!leader.alive) throw new Error('قائد أتباع الطائفة خارج اللعبة'); // [إصلاح #9]
     const total = Object.values(allocations).reduce((a, b) => a + b, 0);
     if (total > 3) throw new Error('3 مسدسات كحد أقصى');
     if (total > this.generalSupply) throw new Error('الاحتياطي العام لا يكفي'); // [إصلاح #14]
@@ -1053,8 +1057,8 @@ class GameRoom {
   cultConvert(leaderId, targetId) {
     if (this.pending?.ritual !== C.CULT_RITUALS.CONVERSION) throw new Error('غير متاح');
     const leader = this.player(leaderId);
-    if (!leader || leader.faction !== C.FACTIONS.CULT_LEADER) throw new Error('فقط قائد الطائفة');
-    if (!leader.alive) throw new Error('قائد الطائفة خارج اللعبة'); // [إصلاح #9]
+    if (!leader || leader.faction !== C.FACTIONS.CULT_LEADER) throw new Error('فقط قائد أتباع الطائفة');
+    if (!leader.alive) throw new Error('قائد أتباع الطائفة خارج اللعبة'); // [إصلاح #9]
     const target = this.player(targetId);
     if (!target || !target.alive) throw new Error('هدف غير صالح');
     if (target.examined) throw new Error('هذا اللاعب غير قابل للتحويل (خضع لفحص)');
@@ -1071,21 +1075,21 @@ class GameRoom {
     return { secretFor: targetId, info: { type: 'converted', leader: leader.name }, ...after };
   }
 
-  // [إصلاح #11] قائد الطائفة يؤكد انتهاءه من الاطلاع على فرق فريق الملاحة
+  // [إصلاح #11] قائد أتباع الطائفة يؤكد انتهاءه من الاطلاع على فرق فريق الملاحة
   cultAckCabinSearch(leaderId) {
     if (this.pending?.ritual !== C.CULT_RITUALS.CULT_CABIN_SEARCH) throw new Error('غير متاح');
     const leader = this.player(leaderId);
-    if (!leader || leader.faction !== C.FACTIONS.CULT_LEADER) throw new Error('فقط قائد الطائفة');
+    if (!leader || leader.faction !== C.FACTIONS.CULT_LEADER) throw new Error('فقط قائد أتباع الطائفة');
     this.pending = null;
-    this._log('انتهى قائد الطائفة من الاطلاع');
+    this._log('انتهى قائد أتباع الطائفة من الاطلاع');
     return this._finishRound();
   }
 
-  // قائد الطائفة يمكنه تخطي التحويل (لا يوجد هدف مناسب)
+  // قائد أتباع الطائفة يمكنه تخطي التحويل (لا يوجد هدف مناسب)
   cultSkipRitual(leaderId) {
     if (this.pending?.type !== 'cult_ritual') throw new Error('غير متاح');
     this.pending = null;
-    this._log('تخطّى قائد الطائفة الطقس');
+    this._log('تخطّى قائد أتباع الطائفة المراسم');
     return this._finishRound();
   }
 
@@ -1111,6 +1115,7 @@ class GameRoom {
     this.nextMutinyMods = this._freshMutinyMods();
     // [C16] ضمان إغلاق النافذة في نهاية الجولة (لأمان الحالة)
     this.afterAppointWindow = false;
+    this.round++;
     this.phase = PHASES.APPOINT;
     this._log('انتهت الجولة - القبطان يعيّن فريقاً جديداً');
     this._checkPauseForCharacters('before_appoint');
@@ -1151,7 +1156,7 @@ class GameRoom {
     // [C05] نافذة after_reveal تقتصر على POST_REVEAL فقط — لا تتسرب إلى MUTINY_TIE
     const afterReveal = this.phase === PHASES.POST_REVEAL;
     const beforeDraw = inLoyalty || inAppoint; // قبل سحب الأوراق فعلياً
-    // [C09] النافذة الصفراء تقتصر على الورقة الصفراء المشغولة فقط — لا تمتد لطقس الطائفة المعلّق
+    // [C09] النافذة الصفراء تقتصر على الورقة الصفراء المشغولة فقط — لا تمتد لمراسم الطائفة المعلّق
     const yellowTurn = this.nav?.played?.color === 'yellow';
 
     const ok =
@@ -1179,7 +1184,7 @@ class GameRoom {
         // [C03] القاعدة (Character_Cards.md:9 — "Steal one gun"): الهدف يجب أن يملك ≥1 مسدس.
         // لا يُسمح بالاستهلاك الصامت للبطاقة دون سرقة فعلية.
         const targetAvailable = this._getUncommittedGuns(t2);
-        if (targetAvailable < 1) throw new Error('الهدف لا يملك مسدسات غير ملتزم بها في المطيانة');
+        if (targetAvailable < 1) throw new Error('الهدف لا يملك مسدسات غير ملتزم بها في التمرّد');
         const oldTargetGuns = t2.guns;
         t2.guns = Math.max(0, t2.guns - 1);
         p.guns += 1;
@@ -1213,7 +1218,7 @@ class GameRoom {
         return {};
       }
       case 'troublemaker': {
-        if (!this.mutiny) throw new Error('لا مطيانة جارية');
+        if (!this.mutiny) throw new Error('لا تمرّد جارٍ');
         this.mutiny.doubledTarget = payload.targetId;
         ch.revealed = true;
         setLastActivated(`اللاعب المستهدف: ${this.player(payload.targetId).name}`);
@@ -1222,7 +1227,7 @@ class GameRoom {
         return {};
       }
       case 'peacemaker': {
-        if (!this.mutiny) throw new Error('لا مطيانة جارية');
+        if (!this.mutiny) throw new Error('لا تمرّد جارٍ');
         this.mutiny.peacemakerTarget = payload.targetId;
         ch.revealed = true;
         setLastActivated(`اللاعب المستهدف: ${this.player(payload.targetId).name}`);
@@ -1231,7 +1236,7 @@ class GameRoom {
         return {};
       }
       case 'rabble_rouser': {
-        if (!this.mutiny) throw new Error('لا مطيانة جارية');
+        if (!this.mutiny) throw new Error('لا تمرّد جارٍ');
         this.mutiny.halved = true;
         ch.revealed = true;
         setLastActivated('تأثير القدرة: تقليل متطلبات نجاح التمرد للنصف');
@@ -1240,7 +1245,7 @@ class GameRoom {
         return {};
       }
       case 'master_strategist': {
-        if (!this.mutiny) throw new Error('لا مطيانة جارية');
+        if (!this.mutiny) throw new Error('لا تمرّد جارٍ');
         this.mutiny.strategists.add(playerId);
         ch.revealed = true;
         setLastActivated('تأثير القدرة: تأمين نجاح التمرد بمسدس إضافي');
@@ -1404,7 +1409,7 @@ class GameRoom {
         const qa = this.player(a), qb = this.player(b);
         if (!qa?.alive || !qb?.alive) throw new Error('لاعب غير صالح');
         if (this._getUncommittedGuns(qa) < 1 || this._getUncommittedGuns(qb) < 1)
-          throw new Error('كلا اللاعبَين يجب أن يملكا مسدساً واحداً على الأقل غير ملتزم به في المطيانة');
+          throw new Error('كلا اللاعبَين يجب أن يملكا مسدساً واحداً على الأقل غير ملتزم به في التمرّد');
         for (const id of [a, b]) {
           const q = this.player(id);
           if (q && q.guns > 0) {
@@ -1471,10 +1476,10 @@ class GameRoom {
         const target = this.player(payload.targetId);
         if (!target || !target.alive) throw new Error('هدف غير صالح');
         if (payload.targetId === this.captainId) throw new Error('لا يمكن اختيار القبطان');
-        if (!this.mutiny) throw new Error('لا مطيانة جارية');
+        if (!this.mutiny) throw new Error('لا تمرّد جارٍ');
         
         const gunsToCommit = this._getUncommittedGuns(target);
-        if (gunsToCommit < 1) throw new Error('الهدف لا يملك مسدسات غير ملتزم بها ليضعها في المطيانة');
+        if (gunsToCommit < 1) throw new Error('الهدف لا يملك مسدسات غير ملتزم بها ليضعها في التمرّد');
         const current = this.mutiny.commitments.get(payload.targetId) || 0;
         this.mutiny.commitments.set(payload.targetId, current + gunsToCommit);
         target.guns = 0;
@@ -1502,14 +1507,14 @@ class GameRoom {
     const inst = this.player(instigatorId);
     const target = this.player(targetId);
     if (!inst || !target) throw new Error('لاعب غير معروف');
-    if (!this.mutiny) throw new Error('لا مطيانة');
+    if (!this.mutiny) throw new Error('لا تمرّد');
     // [C10] منع overwrite خارج نافذة after_reveal — لا يُسمح بتغيير الالتزامات بعد حسم المطيانة
     this._assertPhase(PHASES.POST_REVEAL);
     if (inst.character?.id !== 'instigator' || !inst.character?.revealed)
       throw new Error('لم تُفعّل بطاقة المحرّك الخفي');
     if (accepted) {
       this.mutiny.commitments.set(targetId, target.guns);
-      this._log(`${target.name} أضاف كل مسدساته للمطيانة!`);
+      this._log(`${target.name} أضاف كل مسدساته للتمرّد!`);
     } else {
       // الرافض → بطاقة المحرّك الخفي تُقلب (قابلة للتفعيل لاحقاً)
       inst.character.revealed = false;
@@ -1658,6 +1663,7 @@ class GameRoom {
       code: this.code,
       mode: this.mode,
       phase: this.phase,
+      round: this.round,
       readyPlayerIds: Array.from(this.readyPlayers),
       hasNarrator: !!this.narratorId,
       shipHex: this.shipHex,

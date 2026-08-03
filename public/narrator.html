@@ -3,204 +3,218 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>لوحة الراوي - Feed the Kraken</title>
+<meta name="theme-color" content="#0B1726">
+<title>لوحة الراوي — أطعِم الكراكن</title>
+
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@400;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
-<style>
-:root{
-  --abyss:#0A161C; --deep:#0F222B; --panel:#15303A; --panel2:#112730; --line:#27434E;
-  --foam:#EAE4D3; --rope:#8FA3A8; --brass:#C9953E; --brass-hi:#E8B45A;
-  --sailor:#4E8FC7; --pirate:#C05450; --cult:#D9A441; --cultist:#6FA873; --danger:#D96459;
-}
-*{box-sizing:border-box;margin:0;padding:0}
-body{
-  background:
-    radial-gradient(1200px 600px at 50% -200px, #14323E 0%, transparent 60%),
-    var(--abyss);
-  color:var(--foam); font-family:'Tajawal',sans-serif; min-height:100vh; font-size:14px;
-}
-h1,h2,h3,.display{font-family:'Aref Ruqaa',serif}
-button{
-  font-family:'Tajawal',sans-serif; background:var(--panel); color:var(--foam);
-  border:1px solid var(--line); border-radius:6px; padding:7px 14px; cursor:pointer; font-size:13px;
-  transition:border-color .15s, background .15s;
-}
-button:hover{border-color:var(--brass)}
-button:focus-visible{outline:2px solid var(--brass-hi); outline-offset:2px}
-button.primary{background:var(--brass); color:#1A1206; border-color:var(--brass); font-weight:700}
-button.primary:hover{background:var(--brass-hi)}
-button.danger{border-color:var(--danger); color:var(--danger)}
-button:disabled{opacity:.4;cursor:not-allowed}
-select,input{
-  background:var(--deep); color:var(--foam); border:1px solid var(--line);
-  border-radius:6px; padding:6px 10px; font-family:'Tajawal'; font-size:13px;
-}
-.hidden{display:none!important}
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@600;700;800&family=Noto+Sans+Arabic:wght@400;500;600&family=Aref+Ruqaa:wght@400&display=swap" rel="stylesheet">
 
-/* ======= شاشة الدخول ======= */
-#gate{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;gap:18px;text-align:center;padding:20px}
-#gate h1{font-size:42px;color:var(--brass);letter-spacing:1px}
-#gate p{color:var(--rope);max-width:420px;line-height:1.8}
-#gate .row{display:flex;gap:10px}
-
-/* ======= الهيكل ======= */
-#app{display:none;max-width:1500px;margin:0 auto;padding:14px;gap:14px;flex-direction:column}
-#topbar{
-  display:flex;align-items:center;gap:18px;flex-wrap:wrap;
-  background:linear-gradient(180deg,var(--panel) 0%,var(--panel2) 100%);
-  border:1px solid var(--line);border-radius:10px;padding:12px 18px;
-}
-#roomCode{font-family:'Aref Ruqaa';font-size:34px;color:var(--brass-hi);letter-spacing:8px;line-height:1}
-.tlabel{font-size:11px;color:var(--rope)}
-#phaseChip{
-  background:var(--deep);border:1px solid var(--brass);color:var(--brass-hi);
-  border-radius:20px;padding:6px 18px;font-weight:700;font-size:15px;
-}
-.tstat{display:flex;flex-direction:column;gap:2px;align-items:center}
-.tstat b{font-size:17px}
-#winBanner{
-  display:none;background:var(--brass);color:#1A1206;border-radius:10px;
-  padding:14px 20px;font-family:'Aref Ruqaa';font-size:22px;text-align:center;
-}
-
-#grid{display:grid;grid-template-columns:330px 1fr 330px;gap:14px;align-items:start}
-@media(max-width:1100px){#grid{grid-template-columns:1fr}}
-.card{
-  background:linear-gradient(180deg,var(--panel) 0%,var(--panel2) 100%);
-  border:1px solid var(--line);border-radius:10px;padding:14px;
-}
-.card h2{
-  color:var(--brass);font-size:18px;margin-bottom:10px;padding-bottom:8px;
-  border-bottom:1px solid var(--line);
-}
-
-/* ======= اللاعبون ======= */
-.player{
-  border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:8px;
-  background:var(--deep);position:relative;
-}
-.player.dead{opacity:.45}
-.player .nm{font-weight:700;font-size:15px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.player .meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:5px;align-items:center}
-.chip{font-size:11px;border-radius:4px;padding:2px 7px;font-weight:700}
-.f-sailor{background:var(--sailor);color:#fff}
-.f-pirate{background:var(--pirate);color:#fff}
-.f-cult_leader{background:var(--cult);color:#3A2A00}
-.f-cultist{background:var(--cultist);color:#fff}
-.badge{font-size:11px;border:1px solid var(--line);border-radius:4px;padding:1px 6px;color:var(--rope)}
-.badge.role{border-color:var(--brass);color:var(--brass-hi)}
-.badge.warn{border-color:var(--danger);color:var(--danger)}
-.guns{color:var(--brass-hi);font-weight:700}
-.resdots{display:inline-flex;gap:3px;vertical-align:middle}
-.resdots i{width:9px;height:9px;border-radius:2px;display:inline-block}
-.d-yellow{background:var(--cult)} .d-blue{background:var(--sailor)} .d-red{background:var(--pirate)}
-
-/* ======= الخريطة ======= */
-#mapCard{padding:8px}
-#mapSvg{width:100%;height:auto;display:block}
-.hex{fill:#16414F;stroke:#2C5A68;stroke-width:1.5;cursor:pointer;transition:fill .15s}
-.hex:hover{fill:#1E5263}
-.hex.south{fill:#1A4A55}
-.hex.ship{fill:#27606F;stroke:var(--brass-hi);stroke-width:2.5}
-.hex.used{fill:#10333E}
-.hexicon{font-size:17px;pointer-events:none}
-.hexicon.dim{opacity:.25}
-.vic{font-family:'Aref Ruqaa';font-size:13px;font-weight:700}
-.tri{pointer-events:none}
-#shipMarker{filter:drop-shadow(0 0 7px var(--brass-hi));font-size:24px;pointer-events:none}
-
-/* ======= التحكم ======= */
-.section{margin-bottom:14px}
-.section h3{color:var(--brass-hi);font-size:15px;margin-bottom:7px}
-.btnrow{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:6px}
-.navhand{display:flex;gap:6px;flex-wrap:wrap;margin:5px 0}
-.navcard{
-  border-radius:6px;padding:5px 9px;font-size:12px;font-weight:700;color:#fff;border:1px solid rgba(255,255,255,.25);
-}
-.nc-yellow{background:#8A6A1E} .nc-blue{background:#2E5D8A} .nc-red{background:#8A3B38}
-.commitrow{display:flex;justify-content:space-between;padding:4px 8px;border-bottom:1px dashed var(--line);font-size:13px}
-.pendbox{
-  border:1px dashed var(--brass);border-radius:8px;padding:10px;background:rgba(201,149,62,.07);
-  margin-bottom:10px;font-size:13px;line-height:1.7;
-}
-
-/* ======= السجل ======= */
-#log{max-height:260px;overflow-y:auto;font-size:12.5px;line-height:1.6}
-#log div{padding:3px 6px;border-bottom:1px solid rgba(42,74,85,.4)}
-#log .secret{color:var(--cult)}
-#log time{color:var(--rope);font-size:10.5px;margin-inline-start:6px}
-
-/* أدوات الراوي */
-.ovrow{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
-</style>
+<link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="/sea-stage.css">
+<link rel="stylesheet" href="/narrator.css">
 </head>
+
 <body>
 
-<!-- شاشة الدخول -->
-<div id="gate">
-  <h1>🐙 لوحة الراوي</h1>
-  <p>أنشئ غرفة جديدة وأعطِ الكود للاعبين، أو استرجع غرفة قائمة بعد إعادة تحميل الصفحة.</p>
-  <div class="row" id="modeRow" style="flex-direction:column;gap:8px;align-items:stretch;text-align:right;max-width:360px;width:100%">
-    <span class="tlabel" style="text-align:center">وضع اللعبة:</span>
-    <label style="display:flex;gap:8px;align-items:center;background:var(--deep);border:1px solid var(--line);border-radius:8px;padding:10px"><input type="radio" name="mode" value="long" checked> رحلة طويلة (5-11 لاعب)</label>
+<!-- الأيقونات المشتركة — مصدرٌ واحد لكل صفحات اللعبة -->
+<script src="/icons.js"></script>
+
+<!-- ============ عالم الرحلة ============
+     البحرُ نفسه الذي في الصفحة الرئيسية (‎/sea-stage.css‎)، بلا WebGL:
+     هذه لوحةُ عملٍ تبقى مفتوحةً ساعةً كاملة (DESIGN.md §3D/WebGL). -->
+<div class="sea-stage" aria-hidden="true">
+  <div class="fallback">
+    <div class="fallback__sky"></div>
+    <div class="fallback__sea"></div>
+
+    <svg class="fb-rain" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice">
+      <g class="fb-rain__a" stroke="#a8bfcd" stroke-width="1.1" stroke-linecap="round">
+        <path d="M20 -30l-5 22M74 -52l-5 22M128 -18l-5 22M182 -66l-5 22M236 -34l-5 22M290 -58l-5 22M344 -22l-5 22M50 -80l-5 22M104 -44l-5 22M158 -92l-5 22M212 -28l-5 22M266 -74l-5 22M320 -40l-5 22M374 -86l-5 22"/>
+      </g>
+      <g class="fb-rain__b" stroke="#8ea6b8" stroke-width="0.8" stroke-linecap="round">
+        <path d="M8 -40l-4 16M62 -14l-4 16M116 -70l-4 16M170 -30l-4 16M224 -56l-4 16M278 -20l-4 16M332 -78l-4 16M386 -36l-4 16M36 -62l-4 16M90 -26l-4 16M144 -84l-4 16M198 -48l-4 16M252 -12l-4 16M306 -68l-4 16M360 -32l-4 16"/>
+      </g>
+    </svg>
+
+    <svg class="fb-ship" viewBox="0 0 240 164" aria-hidden="true">
+      <g class="fb-ship__g">
+        <g fill="#243a52">
+          <rect x="66" y="44" width="3.2" height="66"/>
+          <rect x="117" y="20" width="3.6" height="90"/>
+          <rect x="167" y="52" width="3" height="58"/>
+          <rect x="46" y="47" width="44" height="2.8" rx="1.4"/>
+          <rect x="93" y="23" width="52" height="3" rx="1.5"/>
+          <rect x="147" y="55" width="43" height="2.6" rx="1.3"/>
+          <path d="M68 46 L26 108M68 46 L110 108M119 22 L74 108M119 22 L164 108M168 54 L136 108M168 54 L206 108"
+                stroke="#243a52" stroke-width="0.7" fill="none" opacity="0.55"/>
+        </g>
+        <g fill="#7d93aa">
+          <path d="M48 50q20-9 40 0v28q-20-8-40 0z"/>
+          <path d="M95 26q23-10 48 0v34q-23-9-48 0z"/>
+          <path d="M149 58q20-8 39 0v25q-20-7-39 0z"/>
+        </g>
+        <path fill="#16283c" d="M16 108h208q-4 22-26 32H58q-26-9-42-32z"/>
+        <path fill="#243a52" d="M20 102h200v7H20z"/>
+        <circle cx="212" cy="99" r="3" fill="#f2ede4"/>
+      </g>
+    </svg>
+
+    <div class="fallback__waves">
+      <svg viewBox="0 0 1200 300" preserveAspectRatio="none">
+        <path class="w1" d="M0 118c150-34 260 24 410 12s250-52 400-38 250 56 390 30v178H0Z"/>
+        <path class="w2" d="M0 168c170 30 280-26 430-16s260 46 400 34 250-40 370-16v130H0Z"/>
+        <path class="w3" d="M0 214c190-28 300 30 450 22s270-38 400-26 240 34 350 18v72H0Z"/>
+      </svg>
+    </div>
   </div>
-  <div class="row">
-    <button class="primary" id="btnCreate">إنشاء غرفة جديدة</button>
-  </div>
-  <div class="row">
-    <input id="reclaimCode" placeholder="كود غرفة قائمة" maxlength="4" style="width:130px;text-align:center;letter-spacing:4px">
-    <button id="btnReclaim">استرجاع</button>
-  </div>
-  <p id="gateErr" style="color:var(--danger)"></p>
 </div>
 
-<!-- التطبيق -->
-<div id="app">
-  <div id="topbar">
-    <div class="tstat"><span class="tlabel">كود الغرفة</span><span id="roomCode">----</span></div>
-    <div id="phaseChip">—</div>
-    <div class="tstat"><span class="tlabel">أوراق السحب</span><b id="drawCount">-</b></div>
-    <div class="tstat"><span class="tlabel">الـ Deep Sea</span><b id="discardCount">-</b></div>
-    <div class="tstat"><span class="tlabel">طقوس متبقية</span><b id="ritualCount">-</b></div>
-    <div class="tstat"><span class="tlabel">خط الإمداد</span><b id="supplyState">-</b></div>
-    <div style="flex:1"></div>
-    <div class="tstat"><span class="tlabel">اللاعبون</span><b id="playerCount">0</b></div>
-    <button id="exitBtn" style="padding: 6px 12px; font-size: 13px; background: var(--danger); border-color: var(--danger); color: #fff; border-radius: 20px; font-weight: bold; margin-inline-start: 8px;" onclick="confirmExit()">خروج 🚪</button>
+<!-- ============ شاشة الدخول ============ -->
+<div id="gate">
+  <svg class="ico ico--mark" aria-hidden="true"><use href="#i-kraken"/></svg>
+  <h1>لوحة الراوي</h1>
+  <p class="lede">أنشئ غرفةً جديدة وأعطِ الكودَ للطاقم، أو استرجِع غرفةً قائمةً بعد إعادة تحميل الصفحة.</p>
+
+  <div class="gate-panel">
+    <label class="gate-mode">
+      <input type="radio" name="mode" value="long" checked>
+      رحلة طويلة (٥–١١ لاعبًا)
+    </label>
+    <button class="primary btn--lg" id="btnCreate">
+      <svg class="ico" style="width:20px;height:20px" aria-hidden="true"><use href="#i-anchor"/></svg>
+      إنشاء غرفة جديدة
+    </button>
+    <hr>
+    <div class="gate-row">
+      <input id="reclaimCode" placeholder="كود غرفة قائمة" maxlength="4" inputmode="latin" autocomplete="off" aria-label="كود غرفة قائمة">
+      <button id="btnReclaim">استرجاع</button>
+    </div>
   </div>
 
-  <div id="winBanner"></div>
+  <p id="gateErr" role="status" aria-live="polite"></p>
+</div>
 
-  <div id="grid">
-    <!-- عمود اللاعبين -->
-    <div class="card">
-      <h2>الطاقم <span style="color:var(--rope);font-size:12px;font-family:Tajawal">(ترى الفرق الحقيقية)</span></h2>
-      <div id="players"></div>
+<!-- ============ اللوحة ============ -->
+<div id="app">
+
+  <!-- شريط الدفّة -->
+  <header class="helm-bar">
+    <a class="helm-bar__brand" href="/">
+      <svg class="ico" aria-hidden="true"><use href="#i-kraken"/></svg>
+      <span>أطعِم الكراكن</span>
+    </a>
+
+    <div class="room">
+      <span class="room__label">كود الغرفة</span>
+      <span id="roomCode">----</span>
     </div>
 
-    <!-- الخريطة -->
-    <div class="card" id="mapCard">
-      <h2 style="padding:0 8px">خريطة الرحلة</h2>
-      <svg id="mapSvg" viewBox="-340 -640 680 700" aria-label="خريطة الرحلة"></svg>
-      <p style="color:var(--rope);font-size:11.5px;padding:4px 8px">عرض فقط — يتتبّع موقع السفينة.</p>
+    <div class="stats">
+      <div class="stat"><span class="stat__label">اللاعبون</span><b id="playerCount">0</b></div>
+      <div class="stat"><span class="stat__label">أوراق السحب</span><b id="drawCount">-</b></div>
+      <div class="stat"><span class="stat__label">الأعماق</span><b id="discardCount">-</b></div>
+      <div class="stat"><span class="stat__label">مراسم متبقية</span><b id="ritualCount">-</b></div>
+      <div class="stat"><span class="stat__label">خط الإمداد</span><b id="supplyState">-</b></div>
     </div>
+  </header>
 
-    <!-- التحكم -->
-    <div class="card">
-      <h2>دفّة التحكم</h2>
-      <div id="pendingBox" class="pendbox hidden"></div>
-      <div id="phaseControls" class="section"></div>
+  <div class="shell deck-wrap">
 
-      <div class="section" id="navView">
-        <h3>الملاحة الجارية</h3>
-        <div id="navHands" style="font-size:13px;color:var(--rope)">لا ملاحة الآن</div>
+    <!-- رايةُ النصر -->
+    <section id="winBanner" class="card winbanner" style="display:none"></section>
+
+    <!-- بطلُ المرحلة -->
+    <section class="card phase-hero" aria-labelledby="phaseChip">
+      <p class="phase-hero__eyebrow">
+        <svg class="ico" aria-hidden="true"><use href="#i-compass"/></svg>
+        المرحلة الحالية
+      </p>
+
+      <div class="phase-hero__body" id="phaseBody">
+        <h1 class="phase-hero__title" id="phaseChip">—</h1>
+        <div id="pendingBox" class="pendbox hidden"></div>
+        <div id="phaseControls"></div>
+      </div>
+
+      <div class="rail" id="phaseRail">
+        <div class="rail__track"><div class="rail__fill" id="railFill"></div></div>
+        <span class="rail__step" id="railStep">—</span>
+      </div>
+    </section>
+
+    <!-- الطاقم · الخريطة · الملاحة -->
+    <div class="deck">
+      <section class="card">
+        <h2 class="card__head">
+          <svg class="ico" aria-hidden="true"><use href="#i-anchor"/></svg>
+          الطاقم
+          <span class="card__hint">ترى الفرقَ الحقيقية</span>
+        </h2>
+        <div id="players" class="crew"></div>
+      </section>
+
+      <div class="deck__side">
+        <section class="card map-card">
+          <h2 class="card__head">
+            <svg class="ico" aria-hidden="true"><use href="#i-map"/></svg>
+            خريطة الرحلة
+          </h2>
+          <svg id="mapSvg" viewBox="-340 -640 680 700" aria-label="خريطة الرحلة"></svg>
+          <p class="note">عرضٌ فقط — يتتبّع موقع السفينة.</p>
+        </section>
+
+        <section class="card">
+          <h2 class="card__head">
+            <svg class="ico" aria-hidden="true"><use href="#i-wheel"/></svg>
+            دفّة الملاحة
+          </h2>
+          <div id="navHands"></div>
+        </section>
       </div>
     </div>
-  </div>
 
-  <!-- السجل -->
-  <div class="card">
-    <h2>سجل القبطان</h2>
-    <div id="log"></div>
+    <!-- أدوات الراوي -->
+    <details class="card tools" id="tools">
+      <summary>
+        <svg class="ico" aria-hidden="true"><use href="#i-lantern"/></svg>
+        أدوات الراوي
+      </summary>
+      <div id="toolsBody"></div>
+    </details>
+
+    <!-- سجلّ القبطان -->
+    <section class="card">
+      <h2 class="card__head">
+        <svg class="ico" aria-hidden="true"><use href="#i-scroll"/></svg>
+        سجلّ القبطان
+      </h2>
+      <p class="note" style="margin-top:0;margin-bottom:var(--space-3)">
+        يعرض هذا السجلّ أحداثَ الرحلة مرتَّبةً زمنيًّا — القراراتِ والتصويتاتِ
+        وتفعيلَ القدراتِ ونتائجَها — ليتمكّن الراوي من مراجعة مجريات اللعبة بسهولة.
+      </p>
+      <div id="log"></div>
+    </section>
+
+    <!-- منطقة الخطر -->
+    <section class="card danger-zone">
+      <h2 class="card__head">
+        <svg class="ico" aria-hidden="true"><use href="#i-skull"/></svg>
+        منطقة الخطر
+      </h2>
+      <p class="danger-zone__note">إجراءاتٌ لا رجعةَ فيها. كلُّ واحدٍ منها يطلب تأكيدًا.</p>
+      <div class="btnrow">
+        <select id="endVictory" aria-label="نتيجة الإنهاء">
+          <option value="SAILOR_VICTORY">انتصار البحّارة ⚓</option>
+          <option value="PIRATE_VICTORY">انتصار القراصنة 🏴</option>
+          <option value="CULT_VICTORY">انتصار الطائفة 🐙</option>
+        </select>
+        <button class="danger" id="btnEndGame">إنهاء اللعبة بنتيجة</button>
+        <button id="btnNewGame">بدء لعبة جديدة</button>
+        <button class="danger" id="exitBtn">الخروج وإغلاق اللوحة</button>
+      </div>
+    </section>
+
   </div>
 </div>
 
@@ -213,15 +227,37 @@ let S = null; // آخر حالة
 // ===== ثوابت العرض =====
 const PHASE_AR = {
   lobby:'بهو الانتظار', pirate_gathering:'التجمع السري للقراصنة', appoint_team:'تعيين فريق الملاحة',
-  loyalty_commit:'سؤال الولاء', post_reveal:'ما بعد كشف المسدسات', mutiny_tie:'حسم تعادل المطيانة',
+  loyalty_commit:'سؤال الولاء', post_reveal:'ما بعد كشف المسدسات', mutiny_tie:'حسم تعادل التمرّد',
   nav_captain:'الملاحة: القبطان يختار', nav_lieutenant:'الملاحة: المساعد يختار', nav_navigator:'الملاحة: الملاح يحسم',
-  map_action:'حدث الخريطة', card_action:'حدث الورقة', cult_ritual:'طقس الطائفة', game_over:'انتهت اللعبة',
+  map_action:'حدث الخريطة', card_action:'حدث الورقة', cult_ritual:'مراسم الطائفة', game_over:'انتهت اللعبة',
 };
-const FACTION_AR = {sailor:'بحّار', pirate:'قرصان', cult_leader:'قائد الطائفة', cultist:'تابع'};
+// [عرض فقط] موقعُ كلِّ مرحلة داخل الجولة الواحدة + اسمُ طورها + وصفٌ قصير.
+// ‎step‎ نسبةُ تقدّمٍ داخل الجولة لا عددَ محطّاتٍ على الخريطة: طولُ الرحلة
+// يتبع إعدادات اللعبة، فلا يُثبَّت رقمٌ في النصّ المعروض.
+// لا يمسّ منطقَ اللعبة — مرآةٌ للعرض فقط.
+const RAIL_SPAN = 8;   // مقياسٌ داخليّ لعرض الشريط فقط، لا يُعرض للمستخدم
+const PHASE_META = {
+  lobby:            { step:0, stage:'قبل الإبحار', desc:'الطاقمُ يجتمع على الرصيف قبل الإبحار.' },
+  pirate_gathering: { step:0, stage:'قبل الإبحار', desc:'أعينُ القراصنة تلتقي في الظلام.' },
+  appoint_team:     { step:1, stage:'تعيين الفريق', desc:'القبطانُ يختار من يثق بهما.' },
+  loyalty_commit:   { step:2, stage:'سؤال الولاء', desc:'المسدساتُ في القبضات، والولاءُ على المحكّ.' },
+  post_reveal:      { step:3, stage:'حسم التمرّد', desc:'كُشفت الأيدي — والآن يُحسم المصير.' },
+  mutiny_tie:       { step:3, stage:'حسم التمرّد', desc:'تعادلٌ في المسدسات يحتاج حسمًا.' },
+  nav_captain:      { step:4, stage:'الملاحة', desc:'القبطانُ يختار من أوراقه في صمت.' },
+  nav_lieutenant:   { step:5, stage:'الملاحة', desc:'المساعدُ يختار، ولا يتكلّم أحد.' },
+  nav_navigator:    { step:6, stage:'الملاحة', desc:'الملاحُ يحسم الورقةَ الأخيرة — أو يقفز.' },
+  map_action:       { step:7, stage:'أحداث الرحلة', desc:'السفينةُ بلغت مساحةَ حدث.' },
+  card_action:      { step:7, stage:'أحداث الرحلة', desc:'الورقةُ المكشوفة تُطلق أثرها.' },
+  cult_ritual:      { step:8, stage:'أحداث الرحلة', desc:'الطائفةُ تعمل في الخفاء.' },
+  game_over:        { step:8, stage:'نهاية الرحلة', desc:'سقطت الأقنعةُ كلّها.' },
+};
+const FACTION_AR = {sailor:'بحّار', pirate:'قرصان', cult_leader:'قائد أتباع الطائفة', cultist:'تابع'};
+const FACTION_GLYPH = {sailor:'⚓', pirate:'🏴', cult_leader:'🐙', cultist:'🐙'};
 const ACTION_AR = {drunk:'سُكر', mermaid:'حورية', telescope:'تلسكوب', armed:'تسليح', disarmed:'نزع سلاح', cult_uprising:'نهوض الطائفة'};
 const MAPACT = {cabin_search:['🔍','فحص الكابينة'], flogging:['🪢','الجلد'], off_with_tongue:['🗡️','قطع اللسان'], feed_the_kraken:['🐙','إطعام الكراكن']};
 const RITUAL_AR = {conversion:'تحويل للطائفة', guns_stash:'مخبأ الأسلحة', cult_cabin_search:'فحص كابينة الطائفة'};
 const VIC_AR = {PIRATE_VICTORY:'انتصار القراصنة 🏴‍☠️', SAILOR_VICTORY:'انتصار البحّارة ⚓', CULT_VICTORY:'انتصار الطائفة 🐙'};
+const WIN_CLASS = {PIRATE_VICTORY:'win--pirate', SAILOR_VICTORY:'win--sailor', CULT_VICTORY:'win--cult'};
 const MODE_AR = {long:'رحلة طويلة (5-11 لاعب)'};
 // [§2.6] أسماء الشخصيات بالعربية - مرآة لحقل nameAr في server/game/characters.js
 // (narratorState يرسل character.id فقط، فنحوّله هنا للعرض)
@@ -236,13 +272,17 @@ const CHAR_AR = {
 // [§2.9] أسماء أوامر الراوي الداخلية (إنجليزية) → عربية، للترجمة عند عرض السجل فقط
 const ACTIONLOG_AR = {
   set_phase:'تغيير المرحلة', set_guns:'تعديل المسدسات', set_captain:'تعيين قبطان', move_ship:'نقل السفينة',
-  eliminate:'إقصاء لاعب', revive:'إعادة لاعب', set_off_duty:'تبديل Off-Duty', end_game:'إنهاء اللعبة',
+  eliminate:'إقصاء لاعب', revive:'إعادة لاعب', set_off_duty:'تبديل الاستراحة', end_game:'إنهاء اللعبة',
   force_finish_round:'إنهاء الجولة قسراً', cancel_lookout:'إلغاء معاينة المراقب', reorder_seats:'إعادة ترتيب المقاعد',
 };
 
 // ===== الاتصال =====
 const $=id=>document.getElementById(id);
 function ack(r){ if(r && !r.ok) alert(r.error); }
+// أيقونة المسدس — مصدرٌ واحد لكل موضعٍ يعرض عددَ المسدسات.
+const GUN_ICO='<svg class="ico-gun" aria-hidden="true"><use href="#i-flintlock"/></svg>';
+// أسماءُ اللاعبين نصٌّ من المستخدم — تُهرَّب قبل الحقن في أي قالب.
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 // ===== الخريطة (الراسم المشترك FTKMap - خريطة Long موحّدة) =====
 FTKMap.build($('mapSvg'));
@@ -264,6 +304,7 @@ $('btnReclaim').onclick=()=>{
     enterApp();
   });
 };
+$('reclaimCode').addEventListener('keydown',e=>{ if(e.key==='Enter') $('btnReclaim').click(); });
 // محاولة استرجاع تلقائية
 const saved = localStorage.getItem('ftk_narrator_code');
 if(saved){ socket.emit('narrator:reclaim',{code:saved},(r)=>{ if(r.ok) enterApp(); }); }
@@ -288,6 +329,12 @@ function addLog(msg,secret){
 
 // ===== العرض =====
 function pName(id){ const p=S?.players.find(p=>p.id===id); return p?p.name:'؟'; }
+function pNameE(id){ return esc(pName(id)); }
+// إعادةُ تشغيل حركةِ الدخول عند تبدّل المرحلة (الحركةُ ‎both‎ فلا تتكرّر وحدها)
+function replayAnim(el){ el.style.animation='none'; void el.offsetWidth; el.style.animation=''; }
+function waiting(html){ return `<span class="waiting-dot" aria-hidden="true"></span> ${html}`; }
+
+let lastPhase=null;
 
 function render(){
   if(!S) return;
@@ -299,16 +346,25 @@ function render(){
   $('supplyState').textContent=S.supplyLineCrossed?'عُبر ✓':'لم يُعبر';
   $('playerCount').textContent=S.players.length;
 
+  if(S.phase!==lastPhase){ lastPhase=S.phase; replayAnim($('phaseBody')); }
+
+  // مؤشّر التقدّم داخل الجولة — طورٌ بالاسم، لا عددُ محطّاتٍ ثابت
+  const meta=PHASE_META[S.phase]||{step:0};
+  $('railFill').style.width=`${Math.round((meta.step/RAIL_SPAN)*100)}%`;
+  $('railStep').textContent=meta.stage?`تقدّم الجولة · ${meta.stage}`:'تقدّم الجولة';
+
   // الفوز
   if(S.winner){
-    $('winBanner').style.display='block';
-    $('winBanner').innerHTML = `
-      <div>🏁 ${VIC_AR[S.winner]||S.winner} — ${S.winReason||''}</div>
-      <div style="margin-top: 10px; display: flex; gap: 10px; justify-content: center;">
-        <button class="primary" onclick="confirmExit()">🏠 العودة للصفحة الرئيسية</button>
-        <button onclick="startNewGame()">➕ بدء لعبة جديدة</button>
-      </div>
-    `;
+    const b=$('winBanner');
+    b.style.display='block';
+    b.className=`card winbanner ${WIN_CLASS[S.winner]||''}`;
+    b.innerHTML = `
+      <p class="winbanner__title">🏁 ${esc(VIC_AR[S.winner]||S.winner)}</p>
+      <p class="winbanner__reason">${esc(S.winReason||'')}</p>
+      <div class="winbanner__actions">
+        <button class="primary" onclick="confirmExit()">العودة للصفحة الرئيسية</button>
+        <button onclick="startNewGame()">بدء لعبة جديدة</button>
+      </div>`;
   } else $('winBanner').style.display='none';
 
   renderPlayers();
@@ -316,6 +372,7 @@ function render(){
   renderPhaseControls();
   renderNav();
   renderLog();
+  renderTools();
 }
 
 function renderPlayers(){
@@ -327,26 +384,29 @@ function renderPlayers(){
     if(p.id===S.captainId) roles.push('<span class="badge role">⚓ قبطان</span>');
     if(p.id===S.lieutenantId) roles.push('<span class="badge role">⭐ مساعد</span>');
     if(p.id===S.navigatorId) roles.push('<span class="badge role">🧭 ملاح</span>');
-    if(p.offDuty) roles.push('<span class="badge">Off-Duty</span>');
+    if(p.offDuty) roles.push('<span class="badge">استراحة</span>');
     if(p.tongueCut) roles.push('<span class="badge warn">🗡️ بلا لسان</span>');
     if(fp.examined) roles.push('<span class="badge">مفحوص</span>');
-    if(p.floggingResult) roles.push(`<span class="badge">ليس ${p.floggingResult==='cult'?'طائفة':FACTION_AR[p.floggingResult]||p.floggingResult}</span>`);
+    if(p.floggingResult) roles.push(`<span class="badge">ليس ${esc(p.floggingResult==='cult'?'من أتباع الطائفة':FACTION_AR[p.floggingResult]||p.floggingResult)}</span>`);
     if(!p.alive) roles.push(`<span class="badge warn">${p.eliminated==='kraken'?'🐙 أُكل':'🌊 قفز'}</span>`);
     const dots=(p.resumes||[]).map(r=>`<i class="d-${r.color}"></i>`).join('');
     // [§2.6] اسم الشخصية بالعربية من CHAR_AR (مرآة nameAr) - from narratorState().fullPlayers[].character.id
-    const ch=fp.character? `<span class="badge" title="${fp.character.id}">${fp.character.revealed?'🃏 مكشوفة':'🂠'} ${CHAR_AR[fp.character.id]||fp.character.id}</span>`:'';
-    return `<div class="player ${p.alive?'':'dead'}">
-      <div class="nm">${p.name}
-        <span class="chip f-${fp.faction||''}">${FACTION_AR[fp.faction]||'؟'}</span>
+    const ch=fp.character? `<span class="badge" title="${esc(fp.character.id)}">${fp.character.revealed?'🃏 مكشوفة':'🂠'} ${esc(CHAR_AR[fp.character.id]||fp.character.id)}</span>`:'';
+    const onDuty=p.id===S.captainId||p.id===S.lieutenantId||p.id===S.navigatorId;
+    const guns=fp.guns??p.guns??0;
+    const pips=Array.from({length:Math.min(guns,6)},()=>'<i class="gun is-out"></i>').join('')
+      || '<i class="gun"></i>';
+    return `<article class="pcard ${p.alive?'':'dead'} ${onDuty?'is-duty':''}">
+      <div class="pcard__seat" title="المقعد ${(p.seat??0)+1}">${(p.seat??0)+1}</div>
+      <div class="pcard__id">
+        <span class="pcard__name">${esc(p.name)}</span>
+        <span class="chip f-${esc(fp.faction||'unknown')}">${FACTION_GLYPH[fp.faction]||'؟'} ${esc(FACTION_AR[fp.faction]||'مجهول')}</span>
         ${fp.faction!==fp.originalFaction?'<span class="badge warn">محوَّل</span>':''}
       </div>
-      <div class="meta">
-        <span class="guns">🔫 ${fp.guns??p.guns}</span>
-        ${ch} ${roles.join('')}
-        ${dots?`<span class="resdots" title="résumés">${dots}</span>`:''}
-      </div>
-    </div>`;
-  }).join('');
+      <div class="guns" title="المسدسات: ${guns}">${GUN_ICO}${pips}<span class="guns__n">${guns}</span></div>
+      <div class="pcard__meta">${ch}${roles.join('')}${dots?`<span class="resdots" title="résumés">${dots}</span>`:''}</div>
+    </article>`;
+  }).join('') || '<p class="empty">لا أحدَ على المتن بعد.</p>';
 }
 
 function renderMap(){
@@ -358,106 +418,194 @@ function renderPhaseControls(){
   const el=$('phaseControls');
   const pend=$('pendingBox');
   pend.classList.add('hidden');
-  let h='';
+  const meta=PHASE_META[S.phase]||{};
+  let sub='', body='', actions='';
 
   if(S.phase==='lobby'){
     // [R-MIN5/توحيد الخرائط] 5-11 لاعب على خريطة Long موحّدة
     const n=S.players.length, ok=n>=5&&n<=11;
-    const need='5-11 لاعب (الحد الأدنى 5)';
-    h+=`<h3>البهو — ${MODE_AR['long']}</h3>
-    <p style="color:var(--rope);margin-bottom:8px">انضم <b style="color:var(--foam)">${n}</b> لاعب. المطلوب: ${need}.</p>
-    <button class="primary" ${ok?'':'disabled'} onclick="socket.emit('narrator:start_game',{},ack)">⚓ بدء اللعبة</button>`;
+    sub=`${MODE_AR['long']} — انضم <b>${n}</b> لاعبًا. المطلوب: ٥ إلى ١١.`;
+    actions=`<button class="primary btn--lg" ${ok?'':'disabled'} onclick="socket.emit('narrator:start_game',{},ack)">⚓ بدء اللعبة</button>`;
   }
   else if(S.phase==='pirate_gathering'){
-    h+=`<h3>التجمع السري</h3><p style="color:var(--rope);margin-bottom:8px">القراصنة يرون بعضهم الآن في أجهزتهم. عندما تجهز:</p>
-    <button class="primary" onclick="socket.emit('narrator:finish_gathering',{},ack)">إنهاء التجمع وبدء الرحلة</button>`;
+    sub='القراصنةُ يرون بعضَهم الآن على أجهزتهم. عندما تجهز:';
+    actions=`<button class="primary btn--lg" onclick="socket.emit('narrator:finish_gathering',{},ack)">إنهاء التجمّع وبدء الرحلة</button>`;
   }
   else if(S.phase==='appoint_team'){
     if(S.pendingType==='emergency_navigator'){
       pend.classList.remove('hidden');
-      pend.innerHTML=`⚠️ <b>ملاحة طوارئ!</b> الملاح قفز من السفينة. القبطان <b>${pName(S.captainId)}</b> يختار ملاح طوارئ من جهازه (يجوز اختيار Off-Duty، ولا تمرد).`;
+      pend.innerHTML=`<span>⚠️</span><span><b>ملاحة طوارئ!</b> الملاحُ قفز من السفينة. القبطان <b>${pNameE(S.captainId)}</b> يختار ملاحَ طوارئ من جهازه (يجوز اختيار لاعبٍ في استراحة، ولا تمرّد).</span>`;
     }
-    h+=`<h3>تعيين الفريق</h3><p style="color:var(--rope)">بانتظار القبطان <b style="color:var(--foam)">${pName(S.captainId)}</b> أن يعيّن المساعد والملاح من جهازه.</p>`;
+    sub=waiting(`بانتظار القبطان <b>${pNameE(S.captainId)}</b> أن يعيّن المساعدَ والملاحَ من جهازه.`);
   }
   else if(S.phase==='loyalty_commit'){
     const eligible=S.players.filter(p=>p.alive&&p.id!==S.captainId);
     const committed=S.mutinyCommittedIds||[];
     const commits=S.narrator?.mutinyCommitments||{};
-    h+=`<h3>سؤال الولاء</h3>
-    <p style="color:var(--rope);margin-bottom:6px">"إن لم تكونوا راضين عن قراري، فلتتكلم مسدساتكم!"</p>`;
-    h+=eligible.map(p=>{
+    sub=`«إن لم تكونوا راضين عن قراري، فلتتكلّم مسدساتُكم!» — حسم <b>${committed.length}</b> من <b>${eligible.length}</b>.`;
+    body=eligible.map(p=>{
       const done=committed.includes(p.id);
       const v=commits[p.id];
-      return `<div class="commitrow"><span>${p.name}</span><span>${done?`✓ <b style="color:var(--brass-hi)">${v??'؟'}</b> 🔫`:'⏳ يقرر...'}</span></div>`;
+      return `<div class="commitrow"><span>${esc(p.name)}</span>${done
+        ? `<span class="is-done">✓ <b>${v??'؟'}</b> ${GUN_ICO}</span>`
+        : `<span class="is-wait">⏳ يقرّر…</span>`}</div>`;
     }).join('');
-    h+=`<div style="margin-top:8px"><button class="primary" ${committed.length<eligible.length?'disabled':''}
-      onclick="socket.emit('captain:reveal_mutiny',{},ack)">أرُوني ولاءكم! 1، 2، 3!</button></div>`;
+    actions=`<button class="primary btn--lg" ${committed.length<eligible.length?'disabled':''}
+      onclick="socket.emit('captain:reveal_mutiny',{},ack)">أرُوني ولاءكم! ١، ٢، ٣!</button>`;
   }
   else if(S.phase==='post_reveal'){
-    // [§2.1] الراوي مراقب فقط: مؤشر بصري بلا زر. القبطان يحسم من جهازه.
+    // [§2.1] الراوي مراقب فقط: مؤشّر بصري بلا زر. القبطان يحسم من جهازه.
     pend.classList.remove('hidden');
-    pend.innerHTML=`⚔️ <b>كُشفت المسدسات!</b> نافذة بطاقات "بعد الكشف" مفتوحة. القبطان <b>${pName(S.captainId)}</b> يحسم التمرد من جهازه. <span style="color:var(--rope)">(الراوي يراقب فقط)</span>`;
-    h+=`<h3>ما بعد كشف المسدسات</h3><p style="color:var(--rope)">انتظر أن يحسم القبطان التمرد.</p>`;
+    pend.innerHTML=`<span>⚔️</span><span><b>كُشفت المسدسات!</b> نافذةُ بطاقات «بعد الكشف» مفتوحة. القبطان <b>${pNameE(S.captainId)}</b> يحسم التمرّد من جهازه.</span>`;
+    sub=waiting('الراوي يراقب فقط — انتظر أن يحسم القبطانُ التمرّد.');
   }
   else if(S.phase==='mutiny_tie'){
     // [§2.2] أظهر بوضوح دور مَن الآن: from publicState().mutinyTieChooser
-    const chooser=S.mutinyTieChooser?pName(S.mutinyTieChooser):'؟';
-    h+=`<h3>تعادل!</h3>
-    <p style="color:var(--rope)">المتعادلون: ${(S.mutinyTieQueue||[]).map(pName).join('، ')}</p>
-    <p style="color:var(--brass-hi)">الدور الحالي: <b>${chooser}</b> يُسقط متعادلاً من جهازه.</p>`;
+    const chooser=S.mutinyTieChooser?pNameE(S.mutinyTieChooser):'؟';
+    sub=waiting(`المتعادلون: ${(S.mutinyTieQueue||[]).map(pNameE).join('، ')} — الدورُ الآن على <b>${chooser}</b> ليُسقط متعادلًا من جهازه.`);
   }
-  else if(S.phase==='nav_captain') h+=`<h3>الملاحة</h3><p style="color:var(--rope)">القبطان <b style="color:var(--foam)">${pName(S.captainId)}</b> يختار ورقة من جهازه...</p>`;
-  else if(S.phase==='nav_lieutenant') h+=`<h3>الملاحة</h3><p style="color:var(--rope)">المساعد <b style="color:var(--foam)">${pName(S.lieutenantId)}</b> يختار ورقة...</p>`;
-  else if(S.phase==='nav_navigator') h+=`<h3>الملاحة</h3><p style="color:var(--rope)">الملاح <b style="color:var(--foam)">${pName(S.navigatorId)}</b> يحسم الورقة الأخيرة (أو يقفز!)...</p>`;
+  else if(S.phase==='nav_captain') sub=waiting(`القبطان <b>${pNameE(S.captainId)}</b> يختار ورقةً من جهازه…`);
+  else if(S.phase==='nav_lieutenant') sub=waiting(`المساعد <b>${pNameE(S.lieutenantId)}</b> يختار ورقة…`);
+  else if(S.phase==='nav_navigator') sub=waiting(`الملاح <b>${pNameE(S.navigatorId)}</b> يحسم الورقةَ الأخيرة (أو يقفز!)…`);
   else if(S.phase==='map_action'){
     pend.classList.remove('hidden');
     const a=MAPACT[S.pendingAction]||['❓',S.pendingAction];
-    pend.innerHTML=`${a[0]} <b>${a[1]}</b> — وصلت السفينة لمساحة حدث! القبطان <b>${pName(S.captainId)}</b> يختار الهدف من جهازه.`;
-    h+=`<h3>حدث الخريطة</h3>`;
+    pend.innerHTML=`<span>${a[0]}</span><span><b>${esc(a[1])}</b> — وصلت السفينةُ لمساحةِ حدث. القبطان <b>${pNameE(S.captainId)}</b> يختار الهدفَ من جهازه.</span>`;
+    sub=meta.desc||'';
   }
   else if(S.phase==='card_action'){
     pend.classList.remove('hidden');
-    pend.innerHTML=`🃏 <b>${ACTION_AR[S.pendingAction]||S.pendingAction}</b> — القبطان/الهدف يتصرف من جهازه.`;
-    h+=`<h3>حدث الورقة</h3>`;
+    pend.innerHTML=`<span>🃏</span><span><b>${esc(ACTION_AR[S.pendingAction]||S.pendingAction)}</b> — القبطان/الهدف يتصرّف من جهازه.</span>`;
+    sub=meta.desc||'';
   }
   else if(S.phase==='cult_ritual'){
     pend.classList.remove('hidden');
     // from publicState().pendingAction (= pending.ritual). awaitingAck متاح في narratorState().pending
     const awaitingAck=S.pendingAction==='cult_cabin_search';
-    const extra=awaitingAck?' <span style="color:var(--brass-hi)">(بانتظار أن يؤكد القائد اطلاعه)</span>':'';
-    pend.innerHTML=`🐙 <b>طقس: ${RITUAL_AR[S.pendingAction]||S.pendingAction||''}</b> — قائد الطائفة يتصرف سراً من جهازه. باقي اللاعبين لا يرون شيئاً.${extra}`;
-    h+=`<h3>طقس الطائفة</h3>`;
+    const extra=awaitingAck?' <b>(بانتظار أن يؤكّد القائدُ اطّلاعه)</b>':'';
+    pend.innerHTML=`<span>🐙</span><span><b>مراسم: ${esc(RITUAL_AR[S.pendingAction]||S.pendingAction||'')}</b> — قائدُ أتباع الطائفة يتصرّف سرًّا من جهازه. باقي اللاعبين لا يرون شيئًا.${extra}</span>`;
+    sub=meta.desc||'';
   }
   else if(S.phase==='game_over'){
-    h+=`<h3>النهاية</h3><p>كُشفت الفرق لجميع اللاعبين.</p>`;
+    sub='كُشفت الفرقُ لجميع اللاعبين.';
   }
-  el.innerHTML=h;
+
+  if(!sub) sub=meta.desc||'';
+  el.innerHTML=`<p class="phase-hero__sub">${sub}</p>`
+    + (body?`<div class="phase-hero__ledger">${body}</div>`:'')
+    + (actions?`<div class="phase-hero__actions">${actions}</div>`:'');
 }
 
 function renderNav(){
   const ns=S.narrator?.navState;
-  if(!ns){ $('navHands').innerHTML='<span style="color:var(--rope)">لا ملاحة الآن</span>'; return; }
-  const card=c=>`<span class="navcard nc-${c.color}">${c.color==='yellow'?'🟡':c.color==='blue'?'🔵':'🔴'} ${ACTION_AR[c.action]}</span>`;
+  if(!ns){ $('navHands').innerHTML='<p class="empty">لا ملاحةَ الآن.</p>'; return; }
+  const card=c=>`<span class="navcard nc-${esc(c.color)}">${c.color==='yellow'?'🟡':c.color==='blue'?'🔵':'🔴'} ${esc(ACTION_AR[c.action]||c.action)}</span>`;
+  const group=(label,cards)=>`<div class="navgroup"><span class="navgroup__label">${label}</span><div class="navhand">${cards}</div></div>`;
   let h='';
-  if(ns.captainCards?.length) h+=`<div><span class="tlabel">يد القبطان:</span><div class="navhand">${ns.captainCards.map(card).join('')}</div></div>`;
-  if(ns.ltCards?.length) h+=`<div><span class="tlabel">يد المساعد:</span><div class="navhand">${ns.ltCards.map(card).join('')}</div></div>`;
-  if(ns.logbook?.length) h+=`<div><span class="tlabel">دفتر القبطان:</span><div class="navhand">${ns.logbook.map(card).join('')}</div></div>`;
-  if(ns.played) h+=`<div><span class="tlabel">الورقة المكشوفة:</span><div class="navhand">${card(ns.played)}</div></div>`;
-  $('navHands').innerHTML=h||'<span style="color:var(--rope)">—</span>';
+  if(ns.captainCards?.length) h+=group('يد القبطان', ns.captainCards.map(card).join(''));
+  if(ns.ltCards?.length) h+=group('يد المساعد', ns.ltCards.map(card).join(''));
+  if(ns.logbook?.length) h+=group('دفتر القبطان', ns.logbook.map(card).join(''));
+  if(ns.played) h+=group('الورقة المكشوفة', card(ns.played));
+  $('navHands').innerHTML=h||'<p class="empty">—</p>';
 }
 
 function renderLog(){
   const logs=(S.narrator?.fullLog||S.log||[]).slice(-60).reverse();
   $('log').innerHTML=logs.map(l=>{
     const t=new Date(l.t).toLocaleTimeString('ar',{hour:'2-digit',minute:'2-digit'});
-    return `<div class="${l.secret?'secret':''}">${l.secret?'🔒 ':''}${translateLog(l.msg)}<time>${t}</time></div>`;
-  }).join('');
+    return `<div class="${l.secret?'secret':''}">${l.secret?'🔒 ':''}${esc(translateLog(l.msg))}<time>${t}</time></div>`;
+  }).join('') || '<p class="empty">لا شيءَ في السجلّ بعد.</p>';
 }
 // [§2.9] يترجم اسم الأمر الإنجليزي في سطور السجل بصيغة "[راوي] <action>" إلى العربية.
 // (الباقي عربي أصلاً من السيرفر. المفاتيح الإنجليزية الداخلية تبقى في log السيرفر.)
 function translateLog(msg){
   return String(msg).replace(/^\[راوي\]\s+(\S+)/,(m,act)=>`[راوي] ${ACTIONLOG_AR[act]||act}`);
 }
+
+/* ============================================================
+   أدوات الراوي
+   تُبنى فوق ‎narrator:override‎ — حدثٌ قائمٌ في السيرفر أصلاً
+   (server/index.js) بأوامرَ منفَّذةٍ في GameRoom.narratorOverride().
+   لا منطقَ لعبٍ جديد هنا: واجهةٌ لواجهةٍ برمجيةٍ موجودة.
+   ============================================================ */
+
+function ovr(action, payload={}){ socket.emit('narrator:override',{action,payload},ack); }
+function confirmAction(msg, fn){ if(confirm(msg)) fn(); }
+
+function renderTools(){
+  const tools=$('tools');
+  if(!tools.open) return;              // لا نُعيد البناء ونحن مطويّون
+  const rows=[...S.players].sort((a,b)=>a.seat-b.seat).map(p=>{
+    const g=p.guns??0;
+    return `<div class="trow ${p.alive?'':'dead'}">
+      <span class="trow__name">${esc(p.name)}</span>
+      <span class="stepper">
+        <button class="btn--sm" data-ovr="set_guns" data-pid="${esc(p.id)}" data-guns="${Math.max(0,g-1)}" aria-label="إنقاص مسدسات ${esc(p.name)}">−</button>
+        <output>${GUN_ICO} ${g}</output>
+        <button class="btn--sm" data-ovr="set_guns" data-pid="${esc(p.id)}" data-guns="${g+1}" aria-label="زيادة مسدسات ${esc(p.name)}">+</button>
+      </span>
+      <span class="trow__spacer"></span>
+      <span class="btnrow">
+        <button class="btn--sm" data-ovr="set_captain" data-pid="${esc(p.id)}" ${p.id===S.captainId?'disabled':''}>⚓ قبطان</button>
+        <button class="btn--sm" data-ovr="set_off_duty" data-pid="${esc(p.id)}" data-value="${p.offDuty?'0':'1'}">${p.offDuty?'إنهاء الاستراحة':'استراحة'}</button>
+        ${p.alive
+          ? `<button class="btn--sm danger" data-ovr="eliminate" data-pid="${esc(p.id)}" data-name="${esc(p.name)}">إقصاء</button>`
+          : `<button class="btn--sm" data-ovr="revive" data-pid="${esc(p.id)}" data-name="${esc(p.name)}">إعادة</button>`}
+      </span>
+    </div>`;
+  }).join('') || '<p class="empty">لا لاعبين بعد.</p>';
+
+  const phaseOpts=Object.entries(PHASE_AR)
+    .map(([k,v])=>`<option value="${k}" ${k===S.phase?'selected':''}>${v}</option>`).join('');
+
+  $('toolsBody').innerHTML=`
+    <div class="tools__section">
+      <h3>تحكّم الشخصيات</h3>
+      ${rows}
+    </div>
+    <div class="tools__section">
+      <h3>أحداث خاصة</h3>
+      <div class="btnrow">
+        <button data-ovr="force_finish_round">إنهاء الجولة قسرًا</button>
+        <button data-ovr="cancel_lookout">إلغاء معاينة المراقب</button>
+      </div>
+      <div class="btnrow" style="margin-top:.5rem">
+        <select id="ovrPhase" aria-label="المرحلة">${phaseOpts}</select>
+        <button data-ovr="set_phase">تغيير المرحلة</button>
+      </div>
+    </div>`;
+}
+
+// تفويضٌ واحد لكل أزرار الأدوات — لا ‎onclick‎ داخل القوالب، ولا هروبَ اقتباسات.
+$('toolsBody').addEventListener('click',(e)=>{
+  const b=e.target.closest('[data-ovr]'); if(!b) return;
+  const a=b.dataset.ovr, pid=b.dataset.pid, nm=b.dataset.name||'';
+  switch(a){
+    case 'set_guns':      ovr(a,{playerId:pid,guns:Number(b.dataset.guns)}); break;
+    case 'set_captain':   ovr(a,{playerId:pid}); break;
+    case 'set_off_duty':  ovr(a,{playerId:pid,value:b.dataset.value==='1'}); break;
+    case 'eliminate':     confirmAction(`إقصاء ${nm} من اللعبة؟`,()=>ovr(a,{playerId:pid,reason:'narrator'})); break;
+    case 'revive':        confirmAction(`إعادة ${nm} إلى اللعبة؟`,()=>ovr(a,{playerId:pid})); break;
+    case 'force_finish_round': confirmAction('إنهاء الجولة الحالية قسرًا؟',()=>ovr(a)); break;
+    case 'cancel_lookout':     ovr(a); break;
+    case 'set_phase': {
+      const ph=$('ovrPhase').value;
+      confirmAction(`نقلُ اللعبة إلى «${PHASE_AR[ph]||ph}»؟`,()=>ovr(a,{phase:ph}));
+      break;
+    }
+  }
+});
+$('tools').addEventListener('toggle',()=>{ if($('tools').open) renderTools(); });
+
+// ===== منطقة الخطر =====
+$('btnEndGame').onclick=()=>{
+  const v=$('endVictory').value;
+  confirmAction(`إنهاءُ اللعبة بـ«${VIC_AR[v]||v}»؟ لا رجعةَ في هذا.`,
+    ()=>ovr('end_game',{victory:v,reason:'قرار الراوي'}));
+};
+$('btnNewGame').onclick=()=>startNewGame();
+$('exitBtn').onclick=()=>confirmExit();
+
 function confirmExit(){
   if(confirm('هل أنت متأكد من رغبتك في الخروج وإغلاق لوحة الراوي؟')){
     if(socket) socket.disconnect();

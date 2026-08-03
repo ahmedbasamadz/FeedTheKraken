@@ -1,0 +1,211 @@
+/* ============================================================
+   Feed the Kraken — نظام التصميم المشترك
+   المرجع: DESIGN.md
+   ============================================================ */
+
+/* ---------- Tokens ---------- */
+:root {
+  /* أعماق المحيط — كحليٌّ بحريّ حقيقي، لا رماديٌّ ميت.
+     الكروما ترتفع مع الإضاءة كما يفعل الماء الحقيقي: العمق يبتلع اللون. */
+  --ink-900: oklch(0.16 0.045 235);  /* قاع — خلفية الصفحة */
+  --ink-800: oklch(0.21 0.050 234);  /* أسطح */
+  --ink-700: oklch(0.27 0.052 233);  /* أسطح مرتفعة */
+  --ink-600: oklch(0.35 0.050 232);  /* حدود */
+  --ink-500: oklch(0.45 0.046 230);  /* فولاذ بارد — حدود بارزة وأيقونات */
+
+  /* ضباب البحر — أبيضُ باردٌ مائلٌ للأزرق، ينسجم مع الكحلي
+     (الأبيض الدافئ كان ينشزُ عن قاعدة زرقاء). النسب مقابل ink-700. */
+  /* رُفع السطوع درجةً: النصّ يُقرأ الآن فوق مشهدٍ حيّ لا فوق لونٍ مصمت */
+  --mist:     oklch(0.97 0.008 215);  /* نص أساسي */
+  --mist-dim: oklch(0.86 0.018 215);  /* نص ثانوي */
+  --mist-mut: oklch(0.74 0.024 215);  /* نص خافت */
+
+  /* سماويٌّ بحريّ — لمساتٌ تفاعلية فقط (تركيز، تمرير، نبض).
+     هيؤه 205 يبعده عن أزرق البحّارة (242) فلا يُقرأ إشارةَ فصيل. */
+  --cyan: oklch(0.75 0.12 205);
+
+  /* الفصائل — إشارات دلالية، لا زينة */
+  --sailor:  oklch(0.72 0.16 242);   /* بحّار · شرق */
+  --pirate:  oklch(0.68 0.175 22);   /* قرصان · غرب — 4.7:1 على ink-700 */
+  /* الطائفة صوتان لا صوتٌ واحد: القائدُ شخصيةٌ واحدة منذ البداية، والأتباعُ
+     يُحوَّلون أثناء المباراة. فرقٌ في الدور يستحقّ فرقًا في اللون. */
+  --cult:    oklch(0.81 0.16 88);    /* قائد الطائفة · شمال — ذهبيّ */
+  --cultist: oklch(0.72 0.16 310);   /* تابعٌ مُحوَّل — بنفسجيّ */
+
+  /* لونُ الورقة الصفراء على الطاولة — مكوّنٌ ماديّ لا إشارةُ فصيل.
+     يبقى منفصلًا عن ‎--cult‎ ولو تطابقا اليوم: الورقةُ في يد اللاعب صفراءُ
+     مهما تغيّرت ألوانُ الفصائل. يُستعمل أيضًا للتنبيهات المهمّة. */
+  --card-yellow: oklch(0.81 0.16 88);
+
+  /* أخضرُ البحر — نجاحٌ وحياة، لا إشارةَ فصيل. كان مشتقًّا من ‎--cultist‎
+     فانفصل عنه حين صار التابعُ بنفسجيًّا. */
+  --sea-green: oklch(0.74 0.16 148);
+
+  /* البرق */
+  --flash: oklch(0.93 0.05 225);
+
+  /* المقاسات */
+  /* السقوف كما طُلبت. الحدّ الأدنى للعنوان 2.1rem لا 3rem: أطولُ سطر
+     («ولا أحدَ يقول الحقيقة.») ينكسر سطرَين على 375px فوق 2.6rem. */
+  --fs-display: clamp(2.1rem, 8vw, 6rem);
+  --fs-h1:      clamp(2rem, 4vw, 3.5rem);
+  --fs-h2:      clamp(1.6rem, 3vw, 2.4rem);
+  --fs-h3:      1.4rem;
+  --fs-body:    clamp(1rem, 1.2vw, 1.2rem);
+  --fs-sm:      0.9375rem;
+
+  --space-1: 0.5rem;  --space-2: 0.75rem; --space-3: 1rem;
+  --space-4: 1.5rem;  --space-5: 2rem;    --space-6: 3rem;
+  --space-7: 4.5rem;  --space-8: 7rem;
+
+  --r-card: 12px;
+  --r-btn: 10px;
+
+  --z-base: 0; --z-scene: 1; --z-content: 10; --z-sticky: 100;
+  --z-overlay: 200; --z-modal: 300; --z-toast: 400;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --font-display: 'Alexandria', system-ui, sans-serif;
+  --font-ui: 'Noto Sans Arabic', system-ui, sans-serif;
+  --font-log: 'Aref Ruqaa', Georgia, serif;
+}
+
+/* بديل للمتصفحات القديمة التي لا تدعم oklch */
+@supports not (color: oklch(0.5 0.1 200)) {
+  :root {
+    --ink-900: #0B1726; --ink-800: #122033; --ink-700: #1B2D44;
+    --ink-600: #2A4260; --ink-500: #3C5A7D;
+    --mist: #EDF3F7; --mist-dim: #B4C6D2; --mist-mut: #90A5B4;
+    --cyan: #59BEDA;
+    --sailor: #6BA4F5; --pirate: #EC5A5E; --cult: #E0AB2C; --cultist: #C385EF;
+    --card-yellow: #E0AB2C; --sea-green: #52BD7C;
+    --flash: #CFE2F5;
+  }
+}
+
+/* ---------- Reset ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+* { margin: 0; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  background: var(--ink-900);
+  color: var(--mist);
+  font-family: var(--font-ui);
+  font-size: var(--fs-body);
+  font-weight: 400;
+  line-height: 2.0;           /* الخط العربي يحتاج فراغًا رأسيًا أكبر للحركات والنقاط */
+  letter-spacing: 0;          /* الخط العربي متصل — لا تتبّع سالب أبدًا */
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow-x: clip;
+}
+
+img, svg, canvas { display: block; max-width: 100%; }
+
+h1, h2, h3 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 1.4;           /* العناوين العربية تحتاج أكثر من اللاتينية */
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+h1 { font-weight: 800; }
+
+p { text-wrap: pretty; }
+p + p { margin-top: 1em; }
+
+button, input, select { font: inherit; color: inherit; }
+
+/* ---------- التركيز ---------- */
+:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+:focus:not(:focus-visible) { outline: none; }
+
+/* ---------- أدوات ---------- */
+.wrap {
+  width: min(100% - 2.5rem, 68rem);
+  margin-inline: auto;
+}
+.prose { max-width: 60ch; }
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px;
+  padding: 0; overflow: hidden; clip-path: inset(50%);
+  white-space: nowrap; border: 0;
+}
+
+/* ---------- الأزرار ---------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0.7rem 1.5rem;
+  border-radius: var(--r-btn);
+  border: 1px solid var(--ink-500);
+  background: transparent;
+  color: var(--mist);
+  font-weight: 500;
+  line-height: 1.4;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 180ms var(--ease-out),
+              border-color 180ms var(--ease-out),
+              color 180ms var(--ease-out),
+              transform 180ms var(--ease-out);
+}
+.btn:hover { background: var(--ink-700); border-color: var(--cyan); }
+.btn:active { transform: translateY(1px); }
+
+.btn--primary {
+  background: var(--mist);
+  border-color: var(--mist);
+  color: var(--ink-900);
+  font-weight: 600;
+}
+.btn--primary:hover {
+  background: var(--cyan);
+  border-color: var(--cyan);
+  color: var(--ink-900);
+}
+
+.btn--lg { min-height: 52px; padding: 0.9rem 2rem; font-size: 1.05rem; }
+
+/* ---------- رقاقة الفصيل: لون + رمز + اسم (لا لون وحده أبدًا) ---------- */
+.chip {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  line-height: 1.6;
+  border: 1px solid currentColor;
+  background: color-mix(in oklab, currentColor 12%, transparent);
+}
+.chip--sailor  { color: var(--sailor); }
+.chip--pirate  { color: var(--pirate); }
+.chip--cult    { color: var(--cult); }
+.chip--cultist { color: var(--cultist); }
+.chip__glyph { width: 1em; height: 1em; flex: none; }
+
+/* ---------- بطاقة سطح ---------- */
+.panel {
+  background: var(--ink-800);
+  border: 1px solid var(--ink-600);
+  border-radius: var(--r-card);
+  padding: var(--space-4);
+}
+
+/* ---------- الحركة المخفضة ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

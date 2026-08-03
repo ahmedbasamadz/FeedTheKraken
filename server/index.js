@@ -18,6 +18,13 @@ app.get('/health', (_, res) => res.json({ ok: true }));
 
 const rooms = new Map(); // code -> GameRoom
 
+// إحصاءات عامة للصفحة الرئيسية — لا تكشف أي معلومة عن اللاعبين أو الأدوار
+app.get('/api/stats', (_, res) => {
+  let players = 0;
+  for (const room of rooms.values()) players += room.players.length;
+  res.json({ rooms: rooms.size, players });
+});
+
 function genCode() {
   const chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   let code;

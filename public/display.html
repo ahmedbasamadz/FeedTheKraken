@@ -3,225 +3,636 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Feed the Kraken - شاشة العرض</title>
+<meta name="theme-color" content="#0B1726">
+<title>شاشة العرض — أطعِم الكراكن</title>
+
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@400;700&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
-<style>
-:root{
-  --abyss:#0A161C; --deep:#0F222B; --panel:#15303A; --panel2:#112730; --line:#27434E;
-  --foam:#EAE4D3; --rope:#8FA3A8; --brass:#C9953E; --brass-hi:#E8B45A;
-  --sailor:#4E8FC7; --pirate:#C05450; --cult:#D9A441; --cultist:#6FA873;
-}
-*{box-sizing:border-box;margin:0;padding:0}
-body{
-  background:radial-gradient(1400px 700px at 50% -250px,#14323E 0%,transparent 60%),var(--abyss);
-  color:var(--foam);font-family:'Tajawal',sans-serif;min-height:100vh;overflow:hidden;
-}
-h1,h2{font-family:'Aref Ruqaa',serif}
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@600;700;800&family=Noto+Sans+Arabic:wght@400;500;600&family=Aref+Ruqaa:wght@400&display=swap" rel="stylesheet">
 
-/* دخول */
-#gate{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;gap:16px;text-align:center}
-#gate h1{font-size:52px;color:var(--brass)}
-#gate input{background:var(--deep);color:var(--foam);border:1px solid var(--line);border-radius:12px;
-  padding:16px;font-size:28px;text-align:center;letter-spacing:10px;width:240px;font-family:'Tajawal'}
-#gate button{background:var(--brass);color:#1A1206;border:0;border-radius:12px;padding:16px 40px;
-  font-size:20px;font-weight:800;font-family:'Tajawal';cursor:pointer}
-#gateErr{color:#D96459;min-height:24px}
-
-/* الشاشة */
-#screen{display:none;height:100vh;flex-direction:column;padding:18px;gap:14px}
-#topbar{display:flex;align-items:center;gap:24px}
-#title{font-size:30px;color:var(--brass)}
-#phaseBig{flex:1;text-align:center;background:var(--deep);border:1.5px solid var(--brass);color:var(--brass-hi);
-  border-radius:30px;padding:12px;font-weight:800;font-size:24px}
-#codeBig{font-family:'Aref Ruqaa';font-size:34px;color:var(--brass-hi);letter-spacing:10px}
-.tinfo{color:var(--rope);font-size:15px;text-align:center}
-.tinfo b{display:block;color:var(--foam);font-size:21px}
-
-#main{flex:1;display:grid;grid-template-columns:1fr 420px;gap:14px;min-height:0}
-#mapWrap{background:linear-gradient(180deg,var(--panel) 0%,var(--panel2) 100%);
-  border:1px solid var(--line);border-radius:16px;display:flex;align-items:center;justify-content:center;padding:10px;min-height:0}
-#mapSvg{max-height:100%;max-width:100%;height:100%}
-
-#side{display:flex;flex-direction:column;gap:14px;min-height:0}
-.panel{background:linear-gradient(180deg,var(--panel) 0%,var(--panel2) 100%);
-  border:1px solid var(--line);border-radius:16px;padding:14px}
-.panel h2{color:var(--brass);font-size:20px;margin-bottom:10px}
-#crew{flex:1;overflow-y:auto;min-height:0}
-.crewrow{display:flex;align-items:center;gap:10px;background:var(--deep);border:1px solid var(--line);
-  border-radius:10px;padding:9px 12px;margin-bottom:7px;font-size:16px}
-.crewrow.dead{opacity:.4}
-.crewrow .nm{font-weight:800;flex:1}
-.crewrow .role{color:var(--brass-hi);font-size:14px}
-.crewrow .guns{color:var(--brass-hi);font-weight:800}
-.badge{font-size:12px;border:1px solid var(--line);border-radius:5px;padding:1px 7px;color:var(--rope)}
-.resdots{display:inline-flex;gap:3px}
-.resdots i{width:10px;height:10px;border-radius:2px}
-.d-yellow{background:var(--cult)}.d-blue{background:var(--sailor)}.d-red{background:var(--pirate)}
-
-#eventBox{min-height:84px;font-size:17px;line-height:1.8}
-#eventBox .ev{color:var(--foam)}
-#eventBox .old{color:var(--rope);font-size:14px}
-
-/* الفوز */
-#winOverlay{position:fixed;inset:0;background:rgba(8,16,20,.95);display:none;flex-direction:column;
-  align-items:center;justify-content:center;gap:20px;z-index:50;text-align:center}
-#winOverlay h1{font-size:64px;color:var(--brass-hi)}
-#winFactions{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;max-width:900px;width:90%}
-#winFactions div{display:flex;justify-content:space-between;background:var(--panel);
-  border:1px solid var(--line);border-radius:12px;padding:14px 18px;font-size:19px}
-.chip{border-radius:6px;padding:3px 12px;font-weight:800}
-.f-sailor{background:var(--sailor)}.f-pirate{background:var(--pirate)}
-.f-cult_leader{background:var(--cult);color:#3A2A00}.f-cultist{background:var(--cultist)}
-@media(max-width:900px){#main{grid-template-columns:1fr}}
-</style>
+<link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="/sea-stage.css">
+<link rel="stylesheet" href="/display.css">
 </head>
+
 <body>
 
+<!-- الأيقونات المشتركة — مصدرٌ واحد لكل صفحات اللعبة -->
+<script src="/icons.js"></script>
+
+<!-- ============ عالم الرحلة ============
+     البحرُ نفسه الذي في الصفحة الرئيسية، أهدأ: بلا مطرٍ ولا برق.
+     الشاشةُ تبقى أمام الجميع ساعةً كاملة فلا تُشتِّت. -->
+<div class="sea-stage" aria-hidden="true">
+  <div class="fallback">
+    <div class="fallback__sky"></div>
+    <div class="fallback__sea"></div>
+
+    <svg class="fb-ship" viewBox="0 0 240 164" aria-hidden="true">
+      <g class="fb-ship__g">
+        <g fill="#243a52">
+          <rect x="66" y="44" width="3.2" height="66"/>
+          <rect x="117" y="20" width="3.6" height="90"/>
+          <rect x="167" y="52" width="3" height="58"/>
+          <rect x="46" y="47" width="44" height="2.8" rx="1.4"/>
+          <rect x="93" y="23" width="52" height="3" rx="1.5"/>
+          <rect x="147" y="55" width="43" height="2.6" rx="1.3"/>
+          <path d="M68 46 L26 108M68 46 L110 108M119 22 L74 108M119 22 L164 108M168 54 L136 108M168 54 L206 108"
+                stroke="#243a52" stroke-width="0.7" fill="none" opacity="0.55"/>
+        </g>
+        <g fill="#7d93aa">
+          <path d="M48 50q20-9 40 0v28q-20-8-40 0z"/>
+          <path d="M95 26q23-10 48 0v34q-23-9-48 0z"/>
+          <path d="M149 58q20-8 39 0v25q-20-7-39 0z"/>
+        </g>
+        <path fill="#16283c" d="M16 108h208q-4 22-26 32H58q-26-9-42-32z"/>
+        <path fill="#243a52" d="M20 102h200v7H20z"/>
+        <circle cx="212" cy="99" r="3" fill="#f2ede4"/>
+      </g>
+    </svg>
+
+    <div class="fallback__waves">
+      <svg viewBox="0 0 1200 300" preserveAspectRatio="none">
+        <path class="w1" d="M0 118c150-34 260 24 410 12s250-52 400-38 250 56 390 30v178H0Z"/>
+        <path class="w2" d="M0 168c170 30 280-26 430-16s260 46 400 34 250-40 370-16v130H0Z"/>
+        <path class="w3" d="M0 214c190-28 300 30 450 22s270-38 400-26 240 34 350 18v72H0Z"/>
+      </svg>
+    </div>
+  </div>
+</div>
+
+<!-- ============ الدخول ============ -->
 <div id="gate">
-  <h1>🐙 شاشة العرض المشتركة</h1>
-  <p style="color:var(--rope)">اعرض هذه الشاشة على التلفزيون - الجميع يرى اللوح العام</p>
-  <input id="code" placeholder="الكود" maxlength="4">
-  <button onclick="joinDisplay()">عرض</button>
-  <p id="gateErr"></p>
+  <svg class="ico ico--mark" aria-hidden="true"><use href="#i-kraken"/></svg>
+  <h1>شاشة العرض المشتركة</h1>
+  <p class="lede">اعرضها على التلفاز — يرى الجميع اللوحَ العام وحده، ولا تُكشف فيها هويّةٌ ولا ورقةٌ سرّية.</p>
+  <input id="code" placeholder="كود الغرفة" maxlength="4" inputmode="latin" autocomplete="off" aria-label="كود الغرفة">
+  <button onclick="joinDisplay()">
+    <svg class="ico" style="width:1.2rem;height:1.2rem" aria-hidden="true"><use href="#i-anchor"/></svg>
+    عرض
+  </button>
+  <p id="gateErr" role="status" aria-live="polite"></p>
 </div>
 
+<!-- ============ الشاشة ============ -->
 <div id="screen">
-  <div id="topbar">
-    <span id="title">🐙 Feed the Kraken</span>
-    <div id="phaseBig">—</div>
-    <div class="tinfo">أوراق السحب<b id="drawCount">-</b></div>
-    <div class="tinfo">الأعماق<b id="discardCount">-</b></div>
-    <span id="codeBig"></span>
-  </div>
-  <div id="main">
-    <div id="mapWrap">
-      <svg id="mapSvg" viewBox="-340 -640 680 700" aria-label="خريطة الرحلة"></svg>
+
+  <!-- شريط الرحلة -->
+  <header class="voyage-bar">
+    <div class="vb-brand">
+      <svg class="ico" aria-hidden="true"><use href="#i-kraken"/></svg>
+      <span>أطعِم الكراكن</span>
     </div>
-    <div id="side">
-      <div class="panel" style="flex:1;display:flex;flex-direction:column;min-height:0">
-        <h2>الطاقم</h2>
-        <div id="crew"></div>
+
+    <div class="vb-round" id="roundBox">—<span>الجولة</span></div>
+
+    <div class="vb-phase">
+      <div class="dial">
+        <svg viewBox="0 0 36 36" aria-hidden="true">
+          <circle class="dial__track" cx="18" cy="18" r="15.5"/>
+          <circle class="dial__fill" id="dialFill" cx="18" cy="18" r="15.5"/>
+        </svg>
+        <span class="dial__n" id="dialN"></span>
       </div>
-      <div class="panel">
-        <h2>آخر الأحداث</h2>
-        <div id="eventBox"></div>
+      <div class="vb-phase__text">
+        <div class="vb-phase__label">المرحلة الحالية</div>
+        <div class="vb-phase__name" id="phaseBig">—</div>
       </div>
     </div>
+
+    <div class="vb-stats">
+      <div class="vb-stat"><span>أوراق السحب</span><b id="drawCount">-</b></div>
+      <div class="vb-stat"><span>الأعماق</span><b id="discardCount">-</b></div>
+    </div>
+
+    <div class="vb-code" id="codeBig"></div>
+
+    <div class="vb-progress"><div class="vb-progress__fill" id="progFill"></div></div>
+  </header>
+
+  <div class="deck">
+
+    <!-- العمود الأيمن: الخريطة ثم الطاقم -->
+    <div class="deck__main">
+      <div class="map-holder">
+        <div class="map-stage" id="mapStage">
+          <div class="map-cam" id="mapCam">
+            <svg id="mapSvg" viewBox="-340 -640 680 700" aria-label="خريطة الرحلة"></svg>
+            <div class="map-wake" id="mapWake"></div>
+            <div class="map-node" id="mapNode"></div>
+          </div>
+          <svg class="map-rose" id="mapRose" aria-hidden="true"><use href="#i-compass"/></svg>
+        </div>
+      </div>
+
+      <div class="officers" id="officers"></div>
+      <div class="ribbon" id="crew"></div>
+    </div>
+
+    <!-- العمود الأيسر: سجلّ الأحداث -->
+    <section class="card feed">
+      <h2 class="card__head">
+        <svg class="ico" aria-hidden="true"><use href="#i-scroll"/></svg>
+        سجلّ الأحداث
+      </h2>
+      <div id="bannerHost"></div>
+      <div class="feed__list" id="eventBox"></div>
+    </section>
+
   </div>
 </div>
 
+<!-- مسرحُ الورقة الملعوبة -->
+<div class="card-stage" id="cardStage" aria-hidden="true"></div>
+
+<!-- مؤثّرات -->
+<div class="fx-flash" id="fxFlash" aria-hidden="true"></div>
+<div class="fx-smoke" id="fxSmoke" aria-hidden="true"></div>
+
+<!-- النهاية -->
 <div id="winOverlay">
   <h1 id="winTitle"></h1>
-  <p id="winReason" style="color:var(--rope);font-size:22px"></p>
-  <h2 style="color:var(--brass);font-size:26px">كشف الهويات</h2>
+  <p id="winReason"></p>
+  <h2>كشف الهويات</h2>
   <div id="winFactions"></div>
+  <div class="win-actions">
+    <button class="primary" onclick="startNewGame()">
+      <svg class="ico" aria-hidden="true"><use href="#i-anchor"/></svg>
+      بدء لعبة جديدة
+    </button>
+    <button onclick="exitDisplay()">
+      <svg class="ico" aria-hidden="true"><use href="#i-map"/></svg>
+      خروج
+    </button>
+  </div>
 </div>
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/ftk-map.js"></script>
 <script>
 const socket=io();
-let S=null;
+let S=null, prevS=null;
 const $=id=>document.getElementById(id);
-const PHASE_AR={lobby:'بهو الانتظار - انضموا بالكود!',pirate_gathering:'🤫 التجمع السري للقراصنة',
-appoint_team:'⚓ القبطان يعيّن فريق الملاحة',loyalty_commit:'⚔️ سؤال الولاء - المسدسات تقرر',
-post_reveal:'ما بعد كشف الأسلحة ⚔️',mutiny_tie:'تعادل في المطيانة!',nav_captain:'🧭 الملاحة: القبطان يختار بصمت',
-nav_lieutenant:'🧭 الملاحة: المساعد يختار بصمت',nav_navigator:'🧭 الملاحة: الملاح يحسم',
-map_action:'⚡ حدث الخريطة!',card_action:'🃏 حدث الورقة',cult_ritual:'🐙 طقس الطائفة - لا تنظروا!',
-game_over:'انتهت الرحلة'};
-const FACTION_AR={sailor:'بحّار ⚓',pirate:'قرصان 🏴‍☠️',cult_leader:'قائد الطائفة 🐙',cultist:'تابع 🟢'};
-const VIC_AR={PIRATE_VICTORY:'انتصار القراصنة 🏴‍☠️',SAILOR_VICTORY:'انتصار البحّارة ⚓',CULT_VICTORY:'انتصار الطائفة 🐙'};
-const NOTFROM_AR={pirate:'القراصنة',sailor:'البحّارة',cult:'الطائفة'};
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ico=(n,c)=>FTKIcons.svg(n,c||'ico');
 
+/* ===== ثوابت العرض — بلا إيموجي ===== */
+const PHASE_AR={
+  lobby:'بهو الانتظار', pirate_gathering:'التجمّع السرّي للقراصنة',
+  appoint_team:'القبطان يعيّن فريق الملاحة', loyalty_commit:'سؤال الولاء',
+  post_reveal:'ما بعد كشف المسدسات', mutiny_tie:'تعادل في التمرّد',
+  nav_captain:'الملاحة: القبطان يختار', nav_lieutenant:'الملاحة: المساعد يختار',
+  nav_navigator:'الملاحة: الملّاح يحسم', map_action:'حدث الخريطة',
+  card_action:'حدث الورقة', cult_ritual:'مراسم الطائفة', game_over:'انتهت الرحلة'};
+// موقع الطور داخل الجولة — عرضٌ فقط، لا يمسّ منطق اللعبة.
+// طولُ الرحلة يتبع إعدادات اللعبة، فلا يُثبَّت عددُ محطّاتٍ في النصّ.
+const RAIL_SPAN=8;
+const PHASE_META={
+  lobby:{step:0,stage:'قبل الإبحار',ico:'anchor'},
+  pirate_gathering:{step:0,stage:'قبل الإبحار',ico:'lantern'},
+  appoint_team:{step:1,stage:'تعيين الفريق',ico:'anchor'},
+  loyalty_commit:{step:2,stage:'سؤال الولاء',ico:'fist'},
+  post_reveal:{step:3,stage:'حسم التمرّد',ico:'swords'},
+  mutiny_tie:{step:3,stage:'حسم التمرّد',ico:'swords'},
+  nav_captain:{step:4,stage:'الملاحة',ico:'wheel'},
+  nav_lieutenant:{step:5,stage:'الملاحة',ico:'wheel'},
+  nav_navigator:{step:6,stage:'الملاحة',ico:'compass'},
+  map_action:{step:7,stage:'أحداث الرحلة',ico:'map'},
+  card_action:{step:7,stage:'أحداث الرحلة',ico:'cards'},
+  cult_ritual:{step:8,stage:'أحداث الرحلة',ico:'kraken'},
+  game_over:{step:8,stage:'نهاية الرحلة',ico:'skull'}};
+const FACTION_AR={sailor:'بحّار',pirate:'قرصان',cult_leader:'قائد أتباع الطائفة',cultist:'من أتباع الطائفة'};
+const VIC_AR={PIRATE_VICTORY:'انتصار القراصنة',SAILOR_VICTORY:'انتصار البحّارة',CULT_VICTORY:'انتصار الطائفة'};
+const WIN_CLASS={PIRATE_VICTORY:'win--pirate',SAILOR_VICTORY:'win--sailor',CULT_VICTORY:'win--cult'};
+const NOTFROM_AR={pirate:'القراصنة',sailor:'البحّارة',cult:'الطائفة'};
+const ACTION_AR={drunk:'سُكر',mermaid:'حورية',telescope:'تلسكوب',armed:'تسليح',disarmed:'نزع سلاح',cult_uprising:'نهوض الطائفة'};
+// المراحلُ التي تستحقّ سطرًا في السجلّ (الباقي يحمله شريطُ الرحلة)
+const PHASE_IN_FEED=new Set(['appoint_team','cult_ritual','game_over']);
+const COLOR_TINT={yellow:'warm',blue:'sailor',red:'pirate'};
+const COLOR_ICO={yellow:'kraken',blue:'anchor',red:'swords'};
+const ROLES=[
+  {key:'captain',   idKey:'captainId',    label:'القبطان',      ico:'anchor'},
+  {key:'lieutenant',idKey:'lieutenantId', label:'المساعد الأول', ico:'compass'},
+  {key:'navigator', idKey:'navigatorId',  label:'الملّاح',       ico:'map'}];
+
+const GUN_ICO=()=>ico('flintlock','ico-gun');
+const nameOf=id=>S?.players.find(p=>p.id===id)?.name||'؟';
+const initial=n=>String(n||'؟').trim().charAt(0)||'؟';
+
+/* ===== الخريطة ===== */
 FTKMap.build($('mapSvg'));
 
+/* ===== الدخول ===== */
 function joinDisplay(){
   socket.emit('display:join',{code:$('code').value},(r)=>{
     if(!r.ok) return $('gateErr').textContent=r.error;
     localStorage.setItem('ftk_display_code',r.code);
-    $('gate').style.display='none'; $('screen').style.display='flex';
+    enterScreen();
   });
 }
+function enterScreen(){ $('gate').style.display='none'; $('screen').style.display='flex'; }
+$('code').addEventListener('keydown',e=>{ if(e.key==='Enter') joinDisplay(); });
+
 const saved=localStorage.getItem('ftk_display_code');
-if(saved){
-  socket.emit('display:join',{code:saved},(r)=>{
-    if(r.ok){ $('gate').style.display='none'; $('screen').style.display='flex'; }
-  });
-}
+if(saved){ socket.emit('display:join',{code:saved},(r)=>{ if(r.ok) enterScreen(); }); }
 socket.io.on('reconnect',()=>{
   const cd=localStorage.getItem('ftk_display_code');
   if(cd) socket.emit('display:join',{code:cd},()=>{});
 });
 
-socket.on('state',(s)=>{ S=s; render(); });
+socket.on('state',(s)=>{ prevS=S; S=s; render(); });
 
-// [F06/Floging] إشعارات الأحداث العامة (نتائج Map Actions العامة)
+// [F06] إشعارات الأحداث العامة (نتائج Map Actions)
 socket.on('public_toast',(d)=>{
-  const box=$('eventBox');
-  const ev=document.createElement('div');
-  ev.className='ev';
-  ev.style.color='var(--brass-hi)';
-  ev.style.fontWeight='800';
-  ev.textContent=`${d.title||''} ${d.message||''}`;
-  if(box) box.prepend(ev);
-  // يختفي من قمة السجل بعد 12 ثانية (يبقى في سجل اللعبة العام)
-  setTimeout(()=>{ if(ev&&ev.parentNode) ev.style.opacity='0.6'; }, 12000);
+  pushEvent({ico:'alert',tint:'warm',title:esc(d.title||'حدثٌ على ظهر السفينة'),body:esc(d.message||'')});
+  banner('alert','warm', d.message||d.title||'حدثٌ على ظهر السفينة');
 });
 
+/* ============================================================
+   العرض
+   ============================================================ */
+
 function render(){
+  if(!S) return;
   $('codeBig').textContent=S.code;
-  $('phaseBig').textContent=PHASE_AR[S.phase]||S.phase;
   $('drawCount').textContent=S.drawPileCount;
   $('discardCount').textContent=S.discardPileCount;
+
+  // شريط الرحلة
+  const meta=PHASE_META[S.phase]||{step:0,stage:''};
+  $('phaseBig').textContent=PHASE_AR[S.phase]||S.phase;
+  // رقم الجولة مشتقّ: مجموعُ السِّيَر = عددُ أوراق الملاحة المكشوفة = جولاتٌ تمّت.
+  // (لا يخزّن الخادم رقمَ جولة، ولا نطلب منه واحدًا.)
+  const done=(S.players||[]).reduce((n,p)=>n+((p.resumes||[]).length),0);
+  $('roundBox').innerHTML=`${done+1}<span>الجولة</span>`;
+  const ratio=Math.min(1,meta.step/RAIL_SPAN);
+  $('dialFill').style.strokeDashoffset=(97.4*(1-ratio)).toFixed(2);
+  $('dialN').innerHTML=ico(meta.ico||'compass','ico');
+  $('progFill').style.width=(ratio*100).toFixed(1)+'%';
+
   FTKMap.update($('mapSvg'),S);
+  renderCrew();
 
-  // الطاقم
-  const sorted=[...S.players].sort((a,b)=>a.seat-b.seat);
-  $('crew').innerHTML=sorted.map(p=>{
-    let role='';
-    if(p.id===S.captainId) role='⚓ قبطان';
-    else if(p.id===S.lieutenantId) role='⭐ مساعد';
-    else if(p.id===S.navigatorId) role='🧭 ملاح';
-    else if(p.offDuty) role='💤';
-    const badges=[];
-    if(p.offDuty) badges.push('<span class="badge">💤 خارج الخدمة</span>');
-    if(p.tongueCut) badges.push('<span class="badge">🗡️ بلا لسان</span>');
-    if(p.floggingResult) badges.push(`<span class="badge">ليس ${NOTFROM_AR[p.floggingResult]||''}</span>`);
-    if(p.characterRevealed) badges.push('<span class="badge">🃏</span>');
-    if(!p.alive) badges.push(`<span class="badge">${p.eliminated==='kraken'?'🐙 أُكل':'🌊 قفز'}</span>`);
-    const dots=(p.resumes||[]).map(r=>`<i class="d-${r.color}"></i>`).join('');
-    const committed=(S.mutinyCommittedIds||[]).includes(p.id)&&S.phase==='loyalty_commit'?'✊':'';
-    return `<div class="crewrow ${p.alive?'':'dead'}">
-      <span class="nm">${p.name} ${committed}</span>
-      <span class="role">${role}</span>
-      ${badges.join('')}
-      <span class="resdots">${dots}</span>
-      <span class="guns">🔫${p.guns}</span>
-    </div>`;
-  }).join('');
+  // الأحداث المشتقّة من الفارق بين لقطتين
+  const events=deriveEvents(prevS,S);
+  for(const e of events) handleEvent(e);
 
-  // الأحداث (آخر 3 من السجل العام)
-  const logs=(S.log||[]).slice(-3).reverse();
-  $('eventBox').innerHTML=logs.map((l,i)=>`<div class="${i===0?'ev':'old'}">${l.msg}</div>`).join('');
+  renderWin();
+}
 
-  // كشف المطيانة على الشاشة الكبيرة
-  if(S.mutinyRevealed&&S.phase!=='appoint_team'){
-    const rows=Object.entries(S.mutinyRevealed).map(([pid,n])=>{
-      const p=S.players.find(q=>q.id===pid);
-      return n>0?`${p?.name}: ${n}🔫`:null;
-    }).filter(Boolean);
-    if(rows.length) $('eventBox').innerHTML=`<div class="ev">⚔️ المسدسات المكشوفة: ${rows.join(' | ')}</div>`+$('eventBox').innerHTML;
+/* ---------- الطاقم: ثلاثة مناصب ثابتة + شريط ---------- */
+
+function officerHTML(role,p){
+  if(!p) return `<article class="officer is-empty" data-role="${role.key}" data-slot="${role.key}">
+    <div class="seal">—</div>
+    <div class="officer__role">${ico(role.ico,'ico')}<span>${role.label}</span></div>
+    <div class="officer__name">لم يُعيَّن بعد</div>
+    <div class="officer__meta"></div></article>`;
+  const st=[];
+  if(!p.alive) st.push(p.eliminated==='kraken'?'أُكل':'غادر السفينة');
+  else if(p.offDuty) st.push('استراحة');
+  else st.push('على المتن');
+  if(p.tongueCut) st.push('بلا لسان');
+  return `<article class="officer" data-role="${role.key}" data-slot="${role.key}" data-pid="${esc(p.id)}">
+    <div class="seal">${esc(initial(p.name))}</div>
+    <div class="officer__role">${ico(role.ico,'ico')}<span>${role.label}</span></div>
+    <div class="officer__name">${esc(p.name)}</div>
+    <div class="officer__meta">
+      <span class="seat-no">مقعد ${(p.seat??0)+1}</span>
+      <span>${GUN_ICO()}${p.guns??0}</span>
+      <span>${esc(st.join(' · '))}</span>
+    </div></article>`;
+}
+
+function crewCardHTML(p){
+  const cls=[!p.alive?'is-dead':'',p.offDuty?'is-rest':''].filter(Boolean).join(' ');
+  const st=!p.alive?(p.eliminated==='kraken'?'أُكل':'غادر'):(p.offDuty?'استراحة':'حيّ');
+  return `<article class="crew-card ${cls}" data-slot="ribbon" data-pid="${esc(p.id)}">
+    <div class="seal">${esc(initial(p.name))}</div>
+    <div class="crew-card__name">${esc(p.name)}</div>
+    <div class="crew-card__meta">
+      <span class="seat-no">${(p.seat??0)+1}</span>
+      <span>${GUN_ICO()}${p.guns??0}</span>
+      <span>${st}</span>
+    </div></article>`;
+}
+
+// FLIP: قياسٌ واحد قبل الكتابة، وقياسٌ واحد بعدها. لا تناوبَ بين القراءة والكتابة.
+// المستطيلاتُ تُحفظ ليستعملها ‎flyBadge‎: القياسُ أثناء طيران البطاقة يعطي
+// مواضعَ محوَّلة، فنقرأ من لقطتَي الـFLIP بدل قياسٍ جديد.
+let rectsBefore=new Map(), rectsAfter=new Map();
+function renderCrew(){
+  const before=new Map();
+  document.querySelectorAll('[data-pid]').forEach(el=>before.set(el.dataset.pid,el.getBoundingClientRect()));
+
+  const by=Object.fromEntries((S.players||[]).map(p=>[p.id,p]));
+  const officerIds=ROLES.map(r=>S[r.idKey]).filter(Boolean);
+  $('officers').innerHTML=ROLES.map(r=>officerHTML(r,by[S[r.idKey]])).join('');
+  $('crew').innerHTML=[...(S.players||[])]
+    .filter(p=>!officerIds.includes(p.id))
+    .sort((a,b)=>a.seat-b.seat)
+    .map(crewCardHTML).join('') || '<p class="crew-card__meta" style="padding:.5rem">لا أحدَ على المتن بعد.</p>';
+
+  const after=new Map();
+  document.querySelectorAll('[data-pid]').forEach(el=>after.set(el.dataset.pid,el.getBoundingClientRect()));
+  rectsBefore=before; rectsAfter=after;
+
+  if(REDUCED) return;
+  document.querySelectorAll('[data-pid]').forEach(el=>{
+    const r0=before.get(el.dataset.pid); if(!r0) return;
+    const r1=after.get(el.dataset.pid); if(!r1) return;
+    const dx=r0.left-r1.left, dy=r0.top-r1.top;
+    const sx=r1.width?r0.width/r1.width:1, sy=r1.height?r0.height/r1.height:1;
+    if(Math.abs(dx)<2&&Math.abs(dy)<2&&Math.abs(sx-1)<0.02&&Math.abs(sy-1)<0.02) return;
+    el.classList.add('is-flying');
+    el.style.transformOrigin='top left';
+    el.style.transition='none';
+    el.style.transform=`translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`;
+    requestAnimationFrame(()=>{
+      el.style.transition='transform 700ms cubic-bezier(0.16,1,0.3,1)';
+      el.style.transform='';
+      el.addEventListener('transitionend',()=>{
+        el.style.transition=el.style.transform=el.style.transformOrigin='';
+        el.classList.remove('is-flying');
+      },{once:true});
+    });
+  });
+}
+
+/* ---------- أثرُ الإبحار ----------
+   لا تقريبَ ولا إزاحة: اللوحُ يُعرض كاملًا دائمًا. الإحساسُ بالحركة يأتي
+   من الموجة وهالةِ العقدة ونبضةِ الإطار ودورانِ البوصلة — كلُّها فوق
+   اللوح أو حوله، لا تقصّ منه شيئًا. */
+function shipMoved(){
+  const pt=FTKMap.shipPoint(S);
+  if(!pt||REDUCED) return;
+  const stage=$('mapStage');
+  stage.classList.remove('is-pulse'); void stage.offsetWidth; stage.classList.add('is-pulse');
+  // الموجةُ والعقدة بإحداثيات اللوح
+  const wake=$('mapWake'), node=$('mapNode');
+  [[wake,'--wx','--wy'],[node,'--nx','--ny']].forEach(([el,kx,ky])=>{
+    el.style.setProperty(kx,(pt.x*100).toFixed(2)+'%');
+    el.style.setProperty(ky,(pt.y*100).toFixed(2)+'%');
+    el.classList.remove('is-on'); void el.offsetWidth; el.classList.add('is-on');
+  });
+  const rose=$('mapRose');
+  rose.style.setProperty('--rose','8deg');
+  setTimeout(()=>rose.style.setProperty('--rose','0deg'),620);
+}
+
+/* ============================================================
+   اشتقاق الأحداث — دالّةٌ صافية فوق لقطتين. تقرأ ولا تُرسل شيئًا.
+   ============================================================ */
+
+function deriveEvents(a,b){
+  const out=[];
+  if(!a||!b) return out;
+
+  if(b.lastPlayedCard&&b.lastPlayedCard.timestamp!==a.lastPlayedCard?.timestamp)
+    out.push({kind:'navcard',card:b.lastPlayedCard});
+  if(b.lastActivatedCharacter&&b.lastActivatedCharacter.timestamp!==a.lastActivatedCharacter?.timestamp)
+    out.push({kind:'charcard',c:b.lastActivatedCharacter});
+
+  if(b.captainId&&b.captainId!==a.captainId) out.push({kind:'captain',id:b.captainId,from:a.captainId});
+  if(b.lieutenantId&&b.lieutenantId!==a.lieutenantId) out.push({kind:'role',id:b.lieutenantId,role:ROLES[1]});
+  if(b.navigatorId&&b.navigatorId!==a.navigatorId) out.push({kind:'role',id:b.navigatorId,role:ROLES[2]});
+
+  if(b.mutinyRevealed&&!a.mutinyRevealed)
+    out.push({kind:'mutiny',map:b.mutinyRevealed,doubled:b.troublemakerTarget});
+
+  const pa=Object.fromEntries((a.players||[]).map(p=>[p.id,p]));
+  const gunDeltas=[];
+  for(const p of b.players||[]){
+    const q=pa[p.id]; if(!q) continue;
+    if(q.alive&&!p.alive) out.push({kind:'out',p});
+    if(!q.tongueCut&&p.tongueCut) out.push({kind:'tongue',p});
+    if(!q.floggingResult&&p.floggingResult) out.push({kind:'flog',p});
+    if(!q.offDuty&&p.offDuty) out.push({kind:'rest',p});
+    // توزيعُ المسدسات الأوّل يقع عند مغادرة البهو — ستّةُ أسطرٍ بلا معنى
+    if(q.guns!==p.guns&&a.phase!=='lobby') gunDeltas.push({p,from:q.guns,to:p.guns});
   }
+  // نقلُ مسدس: خسارةٌ واحدة تقابل مكسبًا واحدًا بالقدر نفسه
+  const up=gunDeltas.filter(d=>d.to>d.from), down=gunDeltas.filter(d=>d.to<d.from);
+  if(up.length===1&&down.length===1&&(up[0].to-up[0].from)===(down[0].from-down[0].to)){
+    out.push({kind:'transfer',from:down[0].p,to:up[0].p,n:up[0].to-up[0].from});
+  } else gunDeltas.forEach(d=>out.push({kind:'guns',...d}));
 
-  // الفوز
-  if(S.winner){
-    $('winOverlay').style.display='flex';
-    $('winTitle').textContent=VIC_AR[S.winner]||S.winner;
-    $('winReason').textContent=S.winReason||'';
-    $('winFactions').innerHTML=S.players.map(p=>
-      `<div><span>${p.name}</span><span class="chip f-${p.faction}">${FACTION_AR[p.faction]||'؟'}</span></div>`).join('');
-  } else $('winOverlay').style.display='none';
+  if(b.shipHex!==a.shipHex) out.push({kind:'sail',hex:b.shipHex});
+  // المرحلةُ معروضةٌ أصلًا في شريط الرحلة بأكبر خطٍّ على الشاشة، فلا تُكرَّر
+  // في السجلّ إلا عند مفصلٍ حقيقيّ: بدايةُ جولة، أو نهايةُ الرحلة.
+  if(b.phase!==a.phase&&PHASE_IN_FEED.has(b.phase)) out.push({kind:'phase',phase:b.phase,from:a.phase});
+  return out;
+}
+
+/* ---------- وجوه الأوراق ---------- */
+function navFaceHTML(card,w){
+  const t=COLOR_TINT[card.color]||'info';
+  return `<div class="navface tint--${t}" style="--card-w:${w}">
+    ${ico(COLOR_ICO[card.color]||'cards','ico')}
+    <b>${esc(ACTION_AR[card.action]||card.action||'')}</b></div>`;
+}
+function charFaceHTML(id,w){
+  return `<img class="charface" style="--card-w:${w}" src="/cards/${encodeURIComponent(id)}.png"
+    alt="بطاقة الشخصية" loading="lazy" decoding="async"
+    onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'navface tint--info',style:'--card-w:${w}',innerHTML:'<b>بطاقة شخصية</b>'}))">`;
+}
+
+/* ---------- التعامل مع حدث ---------- */
+function handleEvent(e){
+  switch(e.kind){
+    case 'navcard': {
+      const t=COLOR_TINT[e.card.color]||'info';
+      stageCard(navFaceHTML(e.card,'17rem'),`كشفها ${esc(e.card.navigatorName)}`,t,()=>
+        pushEvent({ico:'cards',tint:t,title:'ورقة ملاحة مكشوفة',
+          body:`كشفها ${esc(e.card.navigatorName)} — ${esc(ACTION_AR[e.card.action]||e.card.action||'')}`,
+          art:navFaceHTML(e.card,'4.4rem')}));
+      break;
+    }
+    case 'charcard': {
+      stageCard(charFaceHTML(e.c.characterId,'17rem'),`كشفها ${esc(e.c.playerName)}`,'info',()=>
+        pushEvent({ico:'cards',tint:'info',title:`كشف ${esc(e.c.playerName)} بطاقةَ شخصيته`,
+          body:`${esc(e.c.characterNameAr||'')}${e.c.targetText?' — '+esc(e.c.targetText):''}`,
+          art:charFaceHTML(e.c.characterId,'4.4rem')}));
+      break;
+    }
+    case 'captain':
+      pushEvent({ico:'crown',tint:'info',title:`أصبح ${esc(nameOf(e.id))} قبطانًا`,body:'انتقلت القيادة إلى يدٍ جديدة.'});
+      banner('crown','info',`القيادة الآن لـ${nameOf(e.id)}`);
+      flyBadge(e.from,e.id);
+      break;
+    case 'role':
+      pushEvent({ico:e.role.ico,tint:'info',title:`${e.role.label}: ${esc(nameOf(e.id))}`,body:'عُيّن في فريق الملاحة.'});
+      break;
+    case 'mutiny': {
+      const rows=Object.entries(e.map).map(([pid,n])=>{
+        const x=e.doubled===pid?n*2:n;
+        return `${esc(nameOf(pid))}: ${x}${e.doubled===pid?' (×2)':''}`;
+      }).join(' · ');
+      pushEvent({ico:'swords',tint:'pirate',title:'كُشفت المسدسات',body:rows||'لا أحدَ كشف مسدسًا.'});
+      banner('swords','pirate','تمرّد! كُشفت المسدسات');
+      mutinyFx();
+      break;
+    }
+    case 'out':
+      pushEvent({ico:e.p.eliminated==='kraken'?'kraken':'wave',tint:'pirate',
+        title:`${esc(e.p.name)} غادر الرحلة`,
+        body:e.p.eliminated==='kraken'?'ابتلعه الكراكن.':'قفز من على ظهر السفينة.'});
+      break;
+    case 'tongue':
+      pushEvent({ico:'blade',tint:'pirate',title:`${esc(e.p.name)} بلا لسان`,body:'لن يتكلّم بعد الآن.'});
+      break;
+    case 'flog':
+      pushEvent({ico:'scroll',tint:'warm',title:`جُلد ${esc(e.p.name)}`,
+        body:`تبيّن أنّه ليس من ${esc(NOTFROM_AR[e.p.floggingResult]||e.p.floggingResult||'')}.`});
+      break;
+    case 'rest':
+      pushEvent({ico:'rest',tint:'info',title:`${esc(e.p.name)} في استراحة`,body:'لا يُعيَّن في الملاحة القادمة.'});
+      break;
+    case 'transfer':
+      pushEvent({ico:'flintlock',tint:'warm',title:'انتقل سلاح',
+        body:`${esc(e.from.name)} ← ${esc(e.to.name)} · ${e.n} مسدس`});
+      break;
+    case 'guns':
+      pushEvent({ico:'flintlock',tint:'info',
+        title:`مسدسات ${esc(e.p.name)}: ${e.to}`,
+        body:e.to>e.from?`زادت ${e.to-e.from}.`:`نقصت ${e.from-e.to}.`});
+      break;
+    case 'sail':
+      shipMoved();
+      break;
+    case 'phase': {
+      const m=PHASE_META[e.phase]||{};
+      pushEvent({ico:m.ico||'hourglass',tint:e.phase==='cult_ritual'?'cult':'info',
+        title:PHASE_AR[e.phase]||e.phase,body:m.stage||''});
+      if(e.phase==='appoint_team'&&e.from&&e.from!=='pirate_gathering')
+        banner('hourglass','info','جولةٌ جديدة');
+      break;
+    }
+  }
+}
+
+/* ---------- سجلّ الأحداث ---------- */
+const FEED_MAX=10;
+function pushEvent(e){
+  const box=$('eventBox');
+  const el=document.createElement('article');
+  el.className='event tint--'+(e.tint||'info');
+  el.innerHTML=`${ico(e.ico||'scroll','event__ico')}
+    <div class="event__title">${e.title||''}</div>
+    <div class="event__body">${e.body||''}</div>
+    ${e.art?`<div class="event__art">${e.art}</div>`:''}`;
+  box.prepend(el);
+  [...box.children].forEach((c,i)=>c.classList.toggle('is-old',i>0));
+  while(box.children.length>FEED_MAX) box.lastElementChild.remove();
+  return el;
+}
+
+/* ---------- اللافتات ---------- */
+let bannerTimer=null;
+function banner(icoName,tint,text){
+  const host=$('bannerHost');
+  host.innerHTML=`<div class="banner tint--${tint}">${ico(icoName,'ico')}<span>${esc(text)}</span></div>`;
+  clearTimeout(bannerTimer);
+  bannerTimer=setTimeout(()=>{
+    const b=host.firstElementChild; if(!b) return;
+    b.classList.add('is-out');
+    setTimeout(()=>{ if(host.firstElementChild===b) host.innerHTML=''; },400);
+  },3500);
+}
+
+/* ---------- مسرح الورقة ---------- */
+let stageBusy=false; const stageQ=[];
+function stageCard(art,cap,tint,done){
+  if(REDUCED){ done&&done(); return; }
+  stageQ.push({art,cap,tint,done});
+  if(!stageBusy) nextStage();
+}
+function nextStage(){
+  const it=stageQ.shift();
+  if(!it){ stageBusy=false; return; }
+  stageBusy=true;
+  const st=$('cardStage');
+  st.innerHTML=`<div><div class="play-card tint--${it.tint}">${it.art}</div>
+    <p class="play-card__cap">${it.cap}</p></div>`;
+  st.classList.add('is-on');
+  setTimeout(()=>{
+    const card=st.querySelector('.play-card');
+    const from=card.getBoundingClientRect();
+    const evEl=it.done&&it.done();               // البطاقة تدخل السجلّ الآن
+    const target=evEl&&evEl.querySelector('.event__art>*');
+    if(target){
+      const to=target.getBoundingClientRect();
+      card.style.transformOrigin='top left';
+      card.animate([
+        {transform:'none',opacity:1},
+        {transform:`translate(${to.left-from.left}px, ${to.top-from.top}px) scale(${to.width/from.width})`,opacity:0}
+      ],{duration:620,easing:'cubic-bezier(0.16,1,0.3,1)',fill:'forwards'});
+      const cap=st.querySelector('.play-card__cap');
+      if(cap) cap.animate([{opacity:1},{opacity:0}],{duration:300,fill:'forwards'});
+    }
+    setTimeout(()=>{ st.classList.remove('is-on'); st.innerHTML=''; nextStage(); },660);
+  },2200);
+}
+
+/* ---------- شارة القيادة المسافرة ---------- */
+function flyBadge(fromId,toId){
+  if(REDUCED) return;
+  // من موضع القبطان السابق قبل إعادة البناء، إلى موضع الجديد بعدها
+  const r1=rectsAfter.get(toId);
+  const r0=rectsBefore.get(fromId)||rectsBefore.get(toId)||r1;
+  if(!r1||!r0) return;
+  const b=document.createElement('div');
+  b.className='badge-fly';
+  b.innerHTML=ico('crown','ico');
+  document.body.appendChild(b);
+  const size=b.getBoundingClientRect();
+  const cx=r=>r.left+r.width/2-size.width/2, cy=r=>r.top+r.height/2-size.height/2;
+  b.style.left='0'; b.style.top='0';
+  b.animate([
+    {transform:`translate(${cx(r0)}px, ${cy(r0)}px) scale(.6) rotate(0deg)`,opacity:0},
+    {transform:`translate(${(cx(r0)+cx(r1))/2}px, ${Math.min(cy(r0),cy(r1))-40}px) scale(1.25) rotate(180deg)`,opacity:1,offset:.55},
+    {transform:`translate(${cx(r1)}px, ${cy(r1)}px) scale(1) rotate(360deg)`,opacity:0}
+  ],{duration:1100,easing:'cubic-bezier(0.16,1,0.3,1)',fill:'forwards'})
+   .addEventListener('finish',()=>b.remove());
+}
+
+/* ---------- مؤثّر التمرّد ---------- */
+function mutinyFx(){
+  if(REDUCED) return;
+  const f=$('fxFlash'), s=$('fxSmoke');
+  f.classList.remove('is-on'); void f.offsetWidth; f.classList.add('is-on');
+  setTimeout(()=>{ s.classList.remove('is-on'); void s.offsetWidth; s.classList.add('is-on'); },160);
+}
+
+/* ---------- الخروج وبدء لعبة جديدة ---------- */
+// لعبةٌ جديدة: تعود الشاشةُ إلى البوّابة لاستقبال كودٍ جديد دون مغادرة الصفحة.
+function startNewGame(){
+  localStorage.removeItem('ftk_display_code');
+  S=prevS=null;
+  $('winOverlay').style.display='none';
+  $('eventBox').innerHTML=''; $('bannerHost').innerHTML='';
+  $('screen').style.display='none';
+  $('gate').style.display='flex';
+  $('code').value=''; $('gateErr').textContent='';
+  $('code').focus();
+}
+function exitDisplay(){
+  localStorage.removeItem('ftk_display_code');
+  if(socket) socket.disconnect();
+  window.location.href='/';
+}
+
+/* ---------- النهاية ---------- */
+function renderWin(){
+  const o=$('winOverlay');
+  if(!S.winner){ o.style.display='none'; return; }
+  o.style.display='flex';
+  o.className=WIN_CLASS[S.winner]||'';
+  $('winTitle').textContent=VIC_AR[S.winner]||S.winner;
+  $('winReason').textContent=S.winReason||'';
+  $('winFactions').innerHTML=S.players.map(p=>
+    `<div><span>${esc(p.name)}</span><span class="f-${esc(p.faction||'unknown')}">${esc(FACTION_AR[p.faction]||'؟')}</span></div>`).join('');
 }
 </script>
 </body>

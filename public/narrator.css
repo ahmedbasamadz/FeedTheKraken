@@ -1,0 +1,660 @@
+/* ============================================================
+   Feed the Kraken — لوحة الراوي
+   طاولةُ قيادةِ القبطان، لا لوحةُ تحكّمٍ إدارية.
+
+   تُحمَّل بعد ‎site.css‎ و‎sea-stage.css‎ وتبني فوقهما.
+   لا رموزَ لونية جديدة: كلُّ لونٍ هنا مشتقٌّ من رموز ‎site.css‎.
+   المرجع: DESIGN.md
+   ============================================================ */
+
+:root {
+  /* المشهد ثابتٌ خلف لوحةِ عمل: لا تمرير يقوده، فالحجابُ يستقرّ عند قيمةٍ
+     واحدة تُبقي النصَّ مقروءًا فوق أعقد إطارٍ في البحر. */
+  --voyage-p: 0.55;
+
+  /* دلالاتٌ ثانوية — أسماءٌ للمعنى لا ألوانٌ جديدة */
+  --ok:     var(--sea-green); /* أخضرُ بحرٍ — تأكيد، لا إشارةَ فصيل */
+  --info:   var(--cyan);      /* سماويٌّ — انتظارٌ وتركيز */
+  --danger: var(--pirate);    /* قرمزٌ داكن — إتلاف */
+
+  /* النحاس مادةٌ لا إشارة.
+     كرومتُه 0.07 مقابل 0.16 لأصفر الطائفة، ولا يظهر إلا خيطًا أو زاويةً
+     بشفافية ≤40% — عتادُ الألواح. لا نصَّ به ولا زرَّ ولا تعبئة، كي تبقى
+     القاعدة قائمة: اللونُ المشبع يعني فصيلًا. (DESIGN.md §Color) */
+  --brass: oklch(0.68 0.07 78);
+
+  --r-pill: 999px;
+}
+
+@supports not (color: oklch(0.5 0.1 200)) {
+  :root { --brass: #A6875D; }
+}
+
+/* ============================================================
+   1 · الهيكل — المشهد تحت، والعمل فوقه
+   ============================================================ */
+
+body { min-height: 100svh; }
+
+/* كلُّ محتوى الصفحة فوق البحر */
+#gate, #app, .skip { position: relative; z-index: var(--z-content); }
+
+/* حجابٌ ثالثٌ خاصٌّ بلوحة العمل: البحرُ يبقى حيًّا لكنّه يغيب خطوةً إضافية
+   خلف الضباب كي يُقرأ النصُّ الكثيف فوقه ساعةً كاملة دون إجهاد. */
+.sea-stage::after { backdrop-filter: blur(3px); }
+
+/* لا برقَ في لوحة الراوي: ومضةٌ أثناء قراءة حالةٍ سرّية تُشتّت، والصفحةُ
+   تبقى مفتوحةً ستّين دقيقة. الأمواجُ والتمايلُ يكفيان لبقاء العالم حيًّا. */
+.fallback__flash { display: none; }
+
+.shell { width: min(100% - 2.5rem, 90rem); margin-inline: auto; }
+
+.hidden { display: none !important; }
+
+/* ============================================================
+   2 · الأزرار — امتدادٌ لـ‎.btn‎ يشمل الأزرارَ المولّدة من الجافاسكربت
+   (القوالبُ تُصدر <button class="primary"> بلا ‎.btn‎، فنُلبس العنصرَ نفسه)
+   ============================================================ */
+
+button, .btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0.65rem 1.35rem;
+  border-radius: var(--r-btn);
+  border: 1px solid var(--ink-500);
+  background: transparent;
+  color: var(--mist);
+  font-family: var(--font-ui);
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.4;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 180ms var(--ease-out),
+              border-color 180ms var(--ease-out),
+              color 180ms var(--ease-out),
+              transform 180ms var(--ease-out);
+}
+button:hover, .btn:hover { background: var(--ink-700); border-color: var(--cyan); }
+button:active, .btn:active { transform: translateY(1px); }
+
+button.primary, .btn--primary {
+  background: var(--mist); border-color: var(--mist);
+  color: var(--ink-900); font-weight: 600;
+}
+button.primary:hover, .btn--primary:hover {
+  background: var(--cyan); border-color: var(--cyan); color: var(--ink-900);
+}
+
+button.danger, .btn--danger { border-color: var(--danger); color: var(--danger); }
+button.danger:hover, .btn--danger:hover {
+  background: color-mix(in oklab, var(--danger) 16%, transparent);
+  border-color: var(--danger);
+}
+
+.btn--lg { min-height: 52px; padding: 0.9rem 2rem; font-size: 1.05rem; }
+.btn--sm { min-height: 38px; padding: 0.35rem 0.8rem; font-size: var(--fs-sm); gap: 0.35rem; }
+
+button:disabled, .btn:disabled {
+  opacity: 0.38; cursor: not-allowed;
+}
+button:disabled:hover { background: transparent; border-color: var(--ink-500); transform: none; }
+button.primary:disabled:hover { background: var(--mist); border-color: var(--mist); }
+
+input, select {
+  min-height: 46px;
+  background: color-mix(in oklab, var(--ink-900) 70%, transparent);
+  color: var(--mist);
+  border: 1px solid var(--ink-500);
+  border-radius: var(--r-btn);
+  padding: 0.55rem 0.85rem;
+  font-family: var(--font-ui);
+}
+input::placeholder { color: var(--mist-mut); }
+input:focus-visible, select:focus-visible { border-color: var(--mist); }
+
+/* ============================================================
+   3 · البطاقة — لغةٌ واحدة لكل الأسطح
+   نصفُ قطرٍ واحد، حدٌّ واحد، حشوةٌ واحدة، رأسٌ واحد، عتادُ نحاسٍ واحد.
+   ============================================================ */
+
+.card {
+  position: relative;
+  background: color-mix(in oklab, var(--ink-800) 82%, transparent);
+  backdrop-filter: blur(14px) saturate(1.1);
+  border: 1px solid var(--ink-600);
+  border-radius: var(--r-card);
+  padding: var(--space-4);
+  transition: border-color 180ms var(--ease-out), background-color 180ms var(--ease-out);
+}
+.card:hover { border-color: var(--ink-500); }
+
+/* عتادُ النحاس — زاويتان لا إطار. تُقرأ معدنًا بطرفِ العين وتختفي عند التدقيق. */
+.card::before, .card::after {
+  content: ""; position: absolute; width: 14px; height: 14px;
+  border: 0 solid var(--brass); opacity: 0.4; pointer-events: none;
+}
+.card::before {
+  inset-block-start: 9px; inset-inline-start: 9px;
+  border-block-start-width: 1px; border-inline-start-width: 1px;
+  border-start-start-radius: 5px;
+}
+.card::after {
+  inset-block-end: 9px; inset-inline-end: 9px;
+  border-block-end-width: 1px; border-inline-end-width: 1px;
+  border-end-end-radius: 5px;
+}
+
+.card__head {
+  display: flex; align-items: center; gap: var(--space-2);
+  font-family: var(--font-display); font-size: var(--fs-h3); font-weight: 700;
+  line-height: 1.4; color: var(--mist);
+  padding-bottom: var(--space-2); margin-bottom: var(--space-3);
+  border-bottom: 1px solid var(--ink-600);
+}
+.card__head .ico { width: 21px; height: 21px; flex: none; color: var(--mist-mut); }
+.card__hint {
+  margin-inline-start: auto;
+  font-family: var(--font-ui); font-size: var(--fs-sm); font-weight: 400;
+  color: var(--mist-mut);
+}
+
+/* أيقونات بحرية — خطٌّ واحد بسماكة 1.5 مثل أيقونات الصفحة الرئيسية */
+.ico { width: 24px; height: 24px; flex: none; }
+
+/* ============================================================
+   4 · شريط الدفّة — الرأس الثابت
+   ============================================================ */
+
+.helm-bar {
+  position: sticky; top: 0; z-index: var(--z-sticky);
+  display: flex; align-items: center; gap: var(--space-4);
+  padding: var(--space-2) max(1.25rem, 2vw);
+  background: color-mix(in oklab, var(--ink-900) 86%, transparent);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--ink-600);
+}
+.helm-bar__brand {
+  display: flex; align-items: center; gap: 0.55rem;
+  font-family: var(--font-display); font-size: 1rem; font-weight: 600;
+  color: var(--mist); text-decoration: none; white-space: nowrap;
+}
+.helm-bar__brand .ico { width: 26px; height: 26px; color: var(--mist); }
+
+.room {
+  display: flex; flex-direction: column; gap: 0.1rem;
+  padding-inline: var(--space-3);
+  border-inline: 1px solid var(--ink-600);
+}
+.room__label { font-size: 0.8125rem; color: var(--mist-mut); line-height: 1.4; }
+#roomCode {
+  font-family: var(--font-display); font-weight: 800; font-size: 1.9rem;
+  line-height: 1.1; color: var(--mist); letter-spacing: 0.3em;
+  /* الكودُ لاتينيٌّ دائمًا — التتبّعُ هنا مسموح، وممنوعٌ على العربية */
+  padding-inline-end: 0.3em;
+}
+
+.stats {
+  display: flex; align-items: center; gap: var(--space-4);
+  margin-inline-end: auto;
+  overflow-x: auto; scrollbar-width: none;
+}
+.stats::-webkit-scrollbar { display: none; }
+.stat { display: flex; flex-direction: column; gap: 0.1rem; white-space: nowrap; }
+.stat__label { font-size: 0.8125rem; color: var(--mist-mut); line-height: 1.4; }
+.stat b { font-size: 1.05rem; font-weight: 600; color: var(--mist-dim); line-height: 1.4; }
+
+/* ============================================================
+   5 · بطلُ المرحلة — أهمُّ ما على الشاشة
+   ============================================================ */
+
+.phase-hero {
+  position: relative; overflow: hidden;
+  padding: var(--space-5);
+  background:
+    radial-gradient(90% 130% at 50% 0%, color-mix(in oklab, var(--ink-700) 62%, transparent) 0%, transparent 72%),
+    color-mix(in oklab, var(--ink-800) 82%, transparent);
+}
+.phase-hero__eyebrow {
+  display: flex; align-items: center; gap: 0.5rem;
+  font-size: var(--fs-sm); color: var(--mist-mut);
+  margin-bottom: var(--space-1);
+}
+.phase-hero__eyebrow .ico { width: 18px; height: 18px; }
+
+.phase-hero__title {
+  font-family: var(--font-display); font-weight: 700;
+  font-size: var(--fs-h1); line-height: 1.3;
+  color: var(--mist);
+  text-wrap: balance;
+}
+.phase-hero__sub {
+  margin-top: var(--space-1);
+  font-size: var(--fs-body); line-height: 1.9; color: var(--mist-dim);
+  max-width: 60ch;
+}
+.phase-hero__sub b { color: var(--mist); font-weight: 600; }
+
+/* انتقالُ المرحلة — الخارجُ يعلو ويخفت، والداخلُ يهبط ويظهر */
+.phase-hero__body { animation: phase-in 500ms var(--ease-out) both; }
+@keyframes phase-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* مؤشّر التقدّم — تسعُ محطّاتٍ في الجولة */
+.rail {
+  display: flex; align-items: center; gap: var(--space-2);
+  margin-top: var(--space-4);
+  font-size: var(--fs-sm); color: var(--mist-mut);
+}
+.rail__track {
+  flex: 1; height: 3px; border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--ink-600) 80%, transparent);
+  overflow: hidden;
+}
+.rail__fill {
+  height: 100%; width: 0;
+  background: linear-gradient(to left, var(--cyan), color-mix(in oklab, var(--cyan) 45%, var(--brass)));
+  border-radius: var(--r-pill);
+  transition: width 500ms var(--ease-out);
+}
+.rail__step { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* صندوقُ الانتظار — التعليمةُ الفعلية، أبرزُ ما في البطل بعد العنوان */
+.pendbox {
+  display: flex; align-items: flex-start; gap: var(--space-2);
+  margin-top: var(--space-4);
+  padding: var(--space-3);
+  border: 1px solid color-mix(in oklab, var(--info) 45%, transparent);
+  border-radius: var(--r-card);
+  background: color-mix(in oklab, var(--info) 9%, transparent);
+  color: var(--mist-dim); line-height: 1.85;
+  animation: pend-in 400ms var(--ease-out) both;
+}
+.pendbox b { color: var(--mist); font-weight: 600; }
+@keyframes pend-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: none; }
+}
+
+.phase-hero__actions {
+  display: flex; flex-wrap: wrap; gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+/* نبضةُ الانتظار — من الصفحة الرئيسية نفسها */
+.waiting-dot {
+  display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--info); flex: none;
+  box-shadow: 0 0 0 0 color-mix(in oklab, var(--info) 60%, transparent);
+  animation: pulse 2.4s ease-out infinite;
+}
+@keyframes pulse {
+  0%   { box-shadow: 0 0 0 0 color-mix(in oklab, var(--info) 55%, transparent); }
+  70%  { box-shadow: 0 0 0 8px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+
+/* سجلُّ الالتزام في سؤال الولاء */
+.phase-hero__ledger {
+  margin-top: var(--space-3);
+  border: 1px solid var(--ink-600); border-radius: 10px;
+  background: color-mix(in oklab, var(--ink-900) 40%, transparent);
+  padding: var(--space-1) var(--space-2);
+}
+.commitrow {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid color-mix(in oklab, var(--ink-600) 70%, transparent);
+  font-size: 1rem;
+}
+.commitrow:last-of-type { border-bottom: 0; }
+.commitrow b { color: var(--mist); font-weight: 600; }
+.commitrow .is-done { color: var(--ok); }
+.commitrow .is-wait { color: var(--mist-mut); }
+
+/* رايةُ النصر — اللونُ المشبع هنا يعني فصيلًا فعلًا، فهو استعمالٌ مشروع */
+.winbanner {
+  text-align: center;
+  border-color: color-mix(in oklab, var(--win, var(--cult)) 55%, transparent);
+  background:
+    radial-gradient(90% 130% at 50% 0%, color-mix(in oklab, var(--win, var(--cult)) 16%, transparent) 0%, transparent 72%),
+    color-mix(in oklab, var(--ink-800) 86%, transparent);
+}
+.winbanner__title {
+  font-family: var(--font-display); font-weight: 800; font-size: var(--fs-h2);
+  line-height: 1.35; color: var(--mist);
+}
+.winbanner__reason { margin-top: var(--space-1); color: var(--mist-dim); }
+.winbanner__actions {
+  display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: center;
+  margin-top: var(--space-4);
+}
+.win--sailor  { --win: var(--sailor); }
+.win--pirate  { --win: var(--pirate); }
+.win--cult    { --win: var(--cult); }
+
+/* ============================================================
+   6 · الطاقم — بطاقات لا صفوف
+   ============================================================ */
+
+.crew { display: grid; gap: var(--space-2); }
+
+.pcard {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  grid-template-areas: "seat id guns" "seat meta meta";
+  gap: 0.45rem var(--space-3);
+  align-items: center;
+  padding: var(--space-3);
+  border: 1px solid var(--ink-600);
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--ink-900) 45%, transparent);
+  line-height: 1.7;
+  transition: border-color 180ms var(--ease-out), background-color 180ms var(--ease-out);
+}
+.pcard:hover { border-color: var(--ink-500); }
+
+/* المقعد — دائرةُ الصفحة الرئيسية نفسها */
+.pcard__seat {
+  grid-area: seat;
+  width: 42px; height: 42px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--ink-700); border: 1px solid var(--ink-500);
+  font-family: var(--font-display); font-weight: 600; font-size: 0.95rem;
+  color: var(--mist-dim);
+  transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out),
+              border-color 180ms var(--ease-out);
+}
+
+.pcard__id {
+  grid-area: id;
+  display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap;
+}
+.pcard__name {
+  font-family: var(--font-display); font-weight: 600; font-size: 1.1rem;
+  line-height: 1.4; color: var(--mist);
+}
+.pcard__meta {
+  grid-area: meta;
+  display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;
+}
+
+/* حاملُ منصبٍ الآن: خيطٌ سماويٌّ على حافة البدء — لا شريطٌ سميك (DESIGN.md) */
+.pcard.is-duty { border-inline-start-color: var(--info); }
+.pcard.is-duty .pcard__seat {
+  background: var(--mist); border-color: var(--mist); color: var(--ink-900);
+}
+
+/* الموت يُقرأ بالرمادِ وبالنصِّ معًا، لا بالشفافية وحدها */
+.pcard.dead { filter: grayscale(1); opacity: 0.55; }
+
+/* وميضُ تغيّرِ حالة — يلفت دون أن يقاطع */
+.pcard.is-changed { animation: card-glow 600ms var(--ease-out); }
+@keyframes card-glow {
+  0%   { border-color: var(--info); background: color-mix(in oklab, var(--info) 14%, transparent); }
+  100% { border-color: var(--ink-600); background: color-mix(in oklab, var(--ink-900) 45%, transparent); }
+}
+
+/* الفصائل — لونٌ + رمزٌ + اسم. تُلبَس على ‎.chip‎ من ‎site.css‎ */
+.f-sailor      { color: var(--sailor); }
+.f-pirate      { color: var(--pirate); }
+.f-cult_leader { color: var(--cult); }
+.f-cultist     { color: var(--cultist); }
+.f-unknown     { color: var(--mist-mut); }
+
+.chip { white-space: nowrap; }
+
+/* شارات الحالة */
+.badge {
+  display: inline-flex; align-items: center; gap: 0.3rem;
+  padding: 0.1rem 0.55rem;
+  border: 1px solid var(--ink-600); border-radius: 6px;
+  font-size: var(--fs-sm); line-height: 1.7; color: var(--mist-mut);
+  white-space: nowrap;
+}
+.badge.role  { border-color: color-mix(in oklab, var(--info) 50%, transparent); color: var(--info); }
+.badge.warn  { border-color: color-mix(in oklab, var(--danger) 55%, transparent); color: var(--danger); }
+
+/* أيقونة المسدس — رمزٌ واحد لكل موضعٍ تُعدّ فيه المسدسات.
+   ‎display:inline-block‎ ضروري: ‎site.css‎ يجعل كلَّ ‎svg‎ كتلةً، فلولاه
+   لانكسرت الأيقونةُ سطرًا وحدها داخل النصّ. المقاس بالـem ليتبع سياقه،
+   واللون موروثٌ فتأخذ لونَ السطر الذي تعيش فيه. */
+.ico-gun {
+  display: inline-block; vertical-align: -0.22em;
+  width: 1.15em; height: 1.15em; flex: none;
+}
+
+/* المسدسات — أيقونةٌ تُسمّي، وأقراصٌ تُعدّ بلمحة، ورقمٌ يحسم */
+.guns { grid-area: guns; display: flex; align-items: center; gap: 4px; }
+/* هنا الأيقونة عنوانٌ للحقل لا قيمةٌ فيه، فتخفت وحدها دون سائر المواضع */
+.guns .ico-gun { width: 19px; height: 19px; color: var(--mist-mut); margin-inline-end: 3px; }
+.gun { width: 8px; height: 18px; border-radius: 2px; background: var(--ink-500); }
+.gun.is-out { background: var(--mist); }
+.guns__n {
+  margin-inline-start: 0.35rem; font-size: var(--fs-sm);
+  color: var(--mist-mut); font-variant-numeric: tabular-nums;
+}
+
+/* السِّيَر (résumés) */
+.resdots { display: inline-flex; gap: 3px; align-items: center; }
+.resdots i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+.d-yellow { background: var(--card-yellow); }
+.d-blue   { background: var(--sailor); }
+.d-red    { background: var(--pirate); }
+
+.empty { color: var(--mist-mut); font-size: var(--fs-sm); }
+
+/* ============================================================
+   7 · الخريطة وأوراق الملاحة
+   ============================================================ */
+
+.map-card { padding: var(--space-3); }
+#mapSvg { width: 100%; height: auto; display: block; border-radius: 8px; }
+
+.note {
+  margin-top: var(--space-2);
+  font-size: var(--fs-sm); line-height: 1.7; color: var(--mist-mut);
+}
+
+.navgroup + .navgroup { margin-top: var(--space-3); }
+.navgroup__label { font-size: var(--fs-sm); color: var(--mist-mut); }
+.navhand { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.35rem; }
+.navcard {
+  display: inline-flex; align-items: center; gap: 0.35rem;
+  padding: 0.3rem 0.7rem; border-radius: 8px;
+  font-size: var(--fs-sm); font-weight: 500; line-height: 1.7;
+  border: 1px solid currentColor;
+  background: color-mix(in oklab, currentColor 14%, transparent);
+  white-space: nowrap;
+}
+.nc-yellow { color: var(--card-yellow); }
+.nc-blue   { color: var(--sailor); }
+.nc-red    { color: var(--pirate); }
+
+/* ============================================================
+   8 · أدوات الراوي — مطويّة حتى تُطلب
+   ============================================================ */
+
+.tools > summary {
+  display: flex; align-items: center; gap: var(--space-2);
+  font-family: var(--font-display); font-size: var(--fs-h3); font-weight: 700;
+  line-height: 1.4; color: var(--mist);
+  cursor: pointer; list-style: none;
+  min-height: 44px;
+}
+.tools > summary::-webkit-details-marker { display: none; }
+.tools > summary .ico { width: 21px; height: 21px; color: var(--mist-mut); }
+.tools > summary::after {
+  content: "▾"; margin-inline-start: auto; color: var(--mist-mut);
+  font-size: 1rem; transition: transform 180ms var(--ease-out);
+}
+.tools[open] > summary::after { transform: rotate(180deg); }
+.tools[open] > summary {
+  padding-bottom: var(--space-2); margin-bottom: var(--space-3);
+  border-bottom: 1px solid var(--ink-600);
+}
+
+.tools__section + .tools__section { margin-top: var(--space-4); }
+.tools__section > h3 {
+  font-family: var(--font-display); font-size: 1.1rem; font-weight: 600;
+  color: var(--mist-dim); margin-bottom: var(--space-2);
+}
+
+.trow {
+  display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--ink-600); border-radius: 10px;
+  background: color-mix(in oklab, var(--ink-900) 45%, transparent);
+}
+.trow + .trow { margin-top: 0.4rem; }
+.trow__name {
+  font-family: var(--font-display); font-weight: 600; font-size: 1rem;
+  color: var(--mist); min-width: 7rem;
+}
+.trow__spacer { flex: 1; }
+.trow.dead { filter: grayscale(1); opacity: 0.55; }
+
+.btnrow { display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center; }
+
+.stepper { display: inline-flex; align-items: center; gap: 0.35rem; }
+.stepper button { min-height: 38px; min-width: 38px; padding: 0; font-size: 1.1rem; }
+.stepper output {
+  min-width: 2.25rem; text-align: center;
+  font-variant-numeric: tabular-nums; color: var(--mist-dim);
+}
+
+/* ============================================================
+   9 · سجلّ القبطان
+   ============================================================ */
+
+#log {
+  max-height: 17rem; overflow-y: auto;
+  scrollbar-width: thin; scrollbar-color: var(--ink-500) transparent;
+}
+#log > div {
+  padding: 0.4rem 0.55rem;
+  border-bottom: 1px solid color-mix(in oklab, var(--ink-600) 55%, transparent);
+  font-size: var(--fs-sm); line-height: 1.8; color: var(--mist-dim);
+  animation: log-in 300ms var(--ease-out) both;
+}
+#log > div:last-child { border-bottom: 0; }
+/* السطرُ السرّي بخطّ دفتر القبطان — لا بلونِ فصيل، كي لا تُقرأ الأسرارُ
+   إشارةَ طائفة. الرمزُ 🔒 يحمل المعنى، والخطُّ يحمل النبرة. */
+#log .secret { font-family: var(--font-log); font-size: 1.05rem; color: var(--mist); }
+#log time {
+  margin-inline-start: 0.5rem;
+  font-size: 0.8125rem; color: var(--mist-mut);
+  font-variant-numeric: tabular-nums;
+}
+@keyframes log-in {
+  from { opacity: 0; transform: translateX(0.75rem); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* ============================================================
+   10 · منطقة الخطر — معزولةٌ عمدًا عن الإجراءات اليومية
+   ============================================================ */
+
+.danger-zone {
+  border-color: color-mix(in oklab, var(--danger) 40%, var(--ink-600));
+  background:
+    radial-gradient(90% 130% at 50% 100%, color-mix(in oklab, var(--danger) 8%, transparent) 0%, transparent 70%),
+    color-mix(in oklab, var(--ink-800) 82%, transparent);
+}
+.danger-zone .card__head { color: var(--danger); border-bottom-color: color-mix(in oklab, var(--danger) 30%, var(--ink-600)); }
+.danger-zone .card__head .ico { color: var(--danger); }
+.danger-zone::before, .danger-zone::after { border-color: var(--danger); opacity: 0.3; }
+.danger-zone__note { color: var(--mist-mut); font-size: var(--fs-sm); margin-bottom: var(--space-3); }
+
+/* ============================================================
+   11 · شاشة الدخول
+   ============================================================ */
+
+#gate {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-height: 100svh; gap: var(--space-4);
+  padding: var(--space-5) max(1.25rem, 4vw); text-align: center;
+}
+/* لا لوحَ هنا يحمل النصّ، فيحتاج البحرُ ظلًّا موضعيًا تحت الكلام وحده */
+#gate::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(58% 48% at 50% 45%,
+    color-mix(in oklab, var(--ink-900) 62%, transparent) 0%, transparent 76%);
+}
+#gate .ico--mark { width: 64px; height: 64px; color: var(--mist); }
+#gate h1 { font-size: var(--fs-h1); }
+#gate .lede { color: var(--mist-dim); max-width: 46ch; }
+.gate-panel {
+  display: grid; gap: var(--space-3);
+  width: min(100%, 26rem); text-align: start;
+}
+.gate-panel hr { border: 0; border-top: 1px solid var(--ink-600); margin: 0; }
+.gate-mode {
+  display: flex; align-items: center; gap: 0.65rem;
+  padding: 0.75rem var(--space-3);
+  border: 1px solid var(--ink-600); border-radius: var(--r-btn);
+  background: color-mix(in oklab, var(--ink-900) 45%, transparent);
+  font-size: var(--fs-sm); color: var(--mist-dim);
+  cursor: pointer;
+}
+.gate-mode input { min-height: 0; accent-color: var(--cyan); }
+.gate-row { display: flex; gap: var(--space-2); }
+/* التتبّعُ للكود اللاتيني وحده — النائبُ عربيٌّ متّصل فيعود إلى الصفر */
+.gate-row input { flex: 1; text-align: center; letter-spacing: 0.3em; text-transform: uppercase; }
+.gate-row input::placeholder { letter-spacing: 0; text-transform: none; }
+#gateErr { color: var(--danger); min-height: 1.5em; font-size: var(--fs-sm); }
+
+/* ============================================================
+   12 · التخطيط — ترتيبٌ خطّيّ في الـDOM، طاولةُ قيادةٍ على الشاشة
+   ============================================================ */
+
+/* الجافاسكربت يضبط ‎display:flex‎ عند الدخول — الاتجاهُ مُعرَّفٌ هنا سلفًا */
+#app { display: none; flex-direction: column; }
+
+.deck-wrap {
+  display: flex; flex-direction: column; gap: var(--space-4);
+  padding-block: var(--space-4) var(--space-6);
+}
+
+.deck { display: grid; gap: var(--space-4); }
+.deck__side { display: grid; gap: var(--space-4); align-content: start; }
+
+@media (min-width: 62rem) {
+  .deck { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+}
+
+/* لوحيّ */
+@media (max-width: 61.99rem) {
+  .phase-hero { padding: var(--space-4); }
+}
+
+/* جوّال */
+@media (max-width: 48rem) {
+  .shell { width: min(100% - 1.5rem, 100%); }
+  .helm-bar { gap: var(--space-2); padding-inline: 1rem; flex-wrap: wrap; }
+  .helm-bar__brand span { display: none; }
+  .room { padding-inline: var(--space-2); border-inline: 0; }
+  #roomCode { font-size: 1.5rem; }
+  .stats { order: 3; width: 100%; gap: var(--space-3); padding-bottom: 0.25rem; }
+  .phase-hero__title { font-size: var(--fs-h2); }
+  .pcard { grid-template-columns: auto 1fr; grid-template-areas: "seat id" "seat guns" "meta meta"; }
+  .card { padding: var(--space-3); }
+}
+
+/* ============================================================
+   13 · الحركة المخفَّضة
+   (‎site.css‎ يوقف المدد عالميًا؛ هنا نضمن ظهورَ كل شيء ساكنًا وواضحًا)
+   ============================================================ */
+
+@media (prefers-reduced-motion: reduce) {
+  .phase-hero__body, .pendbox, #log > div { animation: none; opacity: 1; transform: none; }
+  .waiting-dot { animation: none; box-shadow: 0 0 0 3px color-mix(in oklab, var(--info) 30%, transparent); }
+  .pcard.is-changed { animation: none; }
+  .rail__fill { transition: none; }
+  .card, .sea-stage::after { backdrop-filter: none; }
+  .card { background: var(--ink-800); }
+}

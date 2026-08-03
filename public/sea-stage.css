@@ -1,0 +1,154 @@
+/* ============================================================
+   Feed the Kraken — عالم الرحلة (المشهد المشترك)
+   استُخرج من index.html كي تتشارك الصفحاتُ البحرَ نفسه.
+   المرجع: DESIGN.md
+
+   عقدُ الاستعمال:
+   1) انسخ كتلة <div class="sea-stage" aria-hidden="true">…</div> إلى <body>
+      مباشرةً (لا داخل عنصرٍ موضَّع — انظر التعليق في index.html).
+   2) ارفع محتوى الصفحة فوق المشهد: `position: relative; z-index: 1`.
+   3) اضبط ‏--voyage-p (0→1) لتعميق الحجاب. الصفحةُ الرئيسية تربطه بالتمرير،
+      وصفحاتُ العمل تثبّته على قيمةٍ واحدة.
+   ============================================================ */
+
+/* المشهد عالمٌ واحد ثابت خلف المستند كله، لا خلفيةٌ لقسمٍ بعينه */
+.sea-stage {
+  position: fixed; inset: 0; z-index: 0;
+  pointer-events: none;
+}
+
+/* حجاب القراءة — يشتدّ كلما غاصت الرحلة.
+   التركيب يضع الشمس ومسار اللمعان يسارًا والنصّ العربي يمينًا، فالتدرّج
+   أغمقُ جهة اليمين حيث يبدأ النص (RTL) وأشفُّ يسارًا حيث يُرى المشهد. */
+.sea-stage::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(to left,
+    color-mix(in oklab, var(--ink-900) 82%, transparent) 0%,
+    color-mix(in oklab, var(--ink-900) 44%, transparent) 46%,
+    transparent 78%);
+  /* السقف 0.66: الحجابان يتراكمان، ولو بلغا الذروةَ معًا لأطفآ المشهدَ
+     تمامًا عند القاع — والقاعدة أن لا لحظةَ سوداء في الرحلة كلها. */
+  opacity: calc(0.30 + 0.36 * var(--voyage-p, 0));
+}
+
+/* الحجاب العمودي الثاني: قاعٌ داكن يشتدّ مع الغوص فتذوب الصفحة في الهاوية.
+   منفصل عن الحجاب الجانبي (::after) كي يُدار كلٌّ منهما على حدة. */
+.sea-stage::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg,
+    color-mix(in oklab, var(--ink-900) 55%, transparent) 0%,
+    transparent 22%, transparent 58%,
+    color-mix(in oklab, var(--ink-900) 40%, transparent) 88%,
+    color-mix(in oklab, var(--ink-900) 62%, transparent) 100%);
+  opacity: calc(0.45 + 0.25 * var(--voyage-p, 0));
+}
+
+#storm { width: 100%; height: 100%; opacity: 0; transition: opacity 1.2s var(--ease-out); }
+#storm.is-ready { opacity: 1; }
+
+/* البديل — مبني أولًا، يعمل بلا WebGL إطلاقًا */
+.fallback { position: absolute; inset: 0; overflow: hidden; }
+.fallback__sky {
+  position: absolute; inset: 0;
+  background:
+    /* الضياءات ملتصقة بالأفق ومنخفضة الشدّة: أضواءٌ بعيدة لا غروبُ شمس */
+    radial-gradient(40% 16% at 50% 73%, color-mix(in oklab, var(--cult) 30%, transparent) 0%, transparent 70%),
+    radial-gradient(30% 13% at 1% 73%, color-mix(in oklab, var(--pirate) 34%, transparent) 0%, transparent 70%),
+    radial-gradient(30% 13% at 99% 73%, color-mix(in oklab, var(--sailor) 34%, transparent) 0%, transparent 70%),
+    linear-gradient(180deg, #071426 0%, #0d2237 52%, #1d4463 71%, #14304a 100%);
+}
+
+/* المطر: خطوط حقيقية، طبقتان بسرعتين */
+.fb-rain { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.5; }
+.fb-rain g { animation: fbrain 0.9s linear infinite; }
+.fb-rain__b { animation-duration: 1.35s; opacity: 0.65; }
+@keyframes fbrain {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(-14px, 300px, 0); }
+}
+
+/* خط الماء: مرجع واحد تُبنى عليه الأمواج والسفينة والبحر معًا */
+.fallback { --waterline: 26%; }
+
+/* البحر تحت خط الماء — بدونه ينتهي البحرُ عند حافة الأمواج وتظهر السماء أسفله */
+/* البحر أغمقُ من السماء دائمًا — إن صار أفتحَ منها انقلب المشهدُ إلى ضباب */
+.fallback__sea {
+  position: absolute; inset-inline: 0; bottom: 0; height: var(--waterline);
+  background: linear-gradient(180deg, #16374f 0%, #0d2338 55%, #081727 100%);
+}
+
+/* السفينة — على الجانب المقابل لبداية النص كي لا تختفي خلفه */
+.fb-ship {
+  position: absolute;
+  inset-inline-end: 5%;
+  inset-inline-start: auto;
+  bottom: calc(var(--waterline) - 3%);
+  width: min(46%, 330px);
+  height: auto;
+}
+.fb-ship__g {
+  transform-origin: 50% 90%;
+  animation: fbbob 7s ease-in-out infinite alternate;
+}
+@keyframes fbbob {
+  from { transform: translateY(5px) rotate(-2.2deg); }
+  to   { transform: translateY(-5px) rotate(2.2deg); }
+}
+
+/* الأمواج — قيم لونية متباينة كي تُقرأ فعلًا لا أن تذوب في السواد */
+.fallback__waves {
+  position: absolute; inset-inline: -25%;
+  bottom: calc(var(--waterline) - 16%); height: 22%;
+}
+.fallback__waves svg { width: 100%; height: 100%; }
+/* الأبعد أفتح، والأقرب أغمق — تدرّجٌ يعطي عمقًا */
+.fallback__waves .w1 { fill: #2b5c80; animation: drift 19s ease-in-out infinite alternate; }
+.fallback__waves .w2 { fill: #1a3d5a; animation: drift 13s ease-in-out infinite alternate-reverse; }
+.fallback__waves .w3 { fill: #0e2439; animation: drift 9s  ease-in-out infinite alternate; }
+@keyframes drift { from { transform: translate3d(-3%, 5px, 0); } to { transform: translate3d(3%, -5px, 0); } }
+
+/* البرق — فوق كل شيء */
+.fallback__flash {
+  position: absolute; inset: 0;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--flash) 60%, transparent), transparent 66%);
+  opacity: 0;
+  animation: fbflash 17s var(--ease-out) infinite;
+}
+@keyframes fbflash {
+  0%, 3.0%, 100% { opacity: 0; }
+  0.5% { opacity: 0.5; }
+  1.2% { opacity: 0.08; }
+  1.8% { opacity: 0.42; }
+}
+
+/* على الشاشات الضيّقة النصُّ الطويل يملأ الشاشة، فلا مكانَ لمشهدٍ كامل.
+   القرار: البحرُ شريطٌ رفيع أسفلَ الشاشة والسفينةُ فيه، والأجواءُ تأتي من
+   السماء والمطر والضياءات. الأولوية للقراءة لا للمنظر. */
+@media (max-width: 48rem) {
+  .fallback { --waterline: 20%; }
+  .fb-ship {
+    width: min(54%, 200px);
+    bottom: calc(var(--waterline) - 2%);
+    inset-inline-end: 4%;
+  }
+  .fallback__sky {
+    background:
+      radial-gradient(56% 9% at 50% 80%, color-mix(in oklab, var(--cult) 28%, transparent) 0%, transparent 70%),
+      radial-gradient(40% 8% at 0% 80%, color-mix(in oklab, var(--pirate) 32%, transparent) 0%, transparent 70%),
+      radial-gradient(40% 8% at 100% 80%, color-mix(in oklab, var(--sailor) 32%, transparent) 0%, transparent 70%),
+      linear-gradient(180deg, #071426 0%, #0d2237 55%, #1a3d59 79%, #14304a 100%);
+  }
+  /* على الجوال النصُّ يمرّ فوق عرض الشاشة كاملًا، فالحجاب الجانبي
+     (المبنيّ على تخطيط RTL أفقي) لا معنى له — يُستبدل بحجابٍ متجانس. */
+  .sea-stage::after {
+    background: color-mix(in oklab, var(--ink-900) 62%, transparent);
+    opacity: calc(0.5 + 0.4 * var(--voyage-p, 0));
+  }
+  .sea-stage::before { opacity: calc(0.6 + 0.4 * var(--voyage-p, 0)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fallback__flash, .fallback__waves .w1, .fallback__waves .w2, .fallback__waves .w3,
+  .fb-rain g, .fb-ship__g { animation: none; }
+  .fallback__flash { opacity: 0.06; }
+}

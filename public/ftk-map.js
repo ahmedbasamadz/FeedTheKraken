@@ -298,5 +298,17 @@ window.FTKMap = (function () {
     if (!animFrame) animateShip();
   }
 
-  return { build, update };
+  // موقع السفينة ككسورٍ من أبعاد اللوح (0..1) — قراءةٌ فقط.
+  // تستعملها شاشة العرض لتحريك الكاميرا بـtransform دون إعادة رسم.
+  // لا تمسّ الرسم ولا الحالة.
+  function shipPoint(state) {
+    if (!canvas) return null;
+    const hexes = getHexes(state);
+    const hex = state && state.shipHex ? hexes[state.shipHex] : null;
+    if (!hex) return null;
+    const { cx, cy } = pixelOf(hex);
+    return { x: cx / canvas.width, y: cy / canvas.height };
+  }
+
+  return { build, update, shipPoint };
 })();
