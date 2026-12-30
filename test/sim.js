@@ -114,8 +114,8 @@ function playOneGame(numPlayers, verbose = false) {
         } else if (ritual === 'cult_cabin_search' && leader) {
           room.cultAckCabinSearch(leader.id);
         } else if (ritual === 'conversion' && leader && leader.alive) {
-          const convertible = room.alivePlayers.filter(p =>
-            !p.examined && p.faction !== 'cult_leader' && p.faction !== 'cultist');
+          // قرار إغلاق المرحلة 5: من يبدو للقائد قابلاً، ومنهم العضو الأصلي الذي لا يعرفه في لعبة 11
+          const convertible = room.convertiblePlayers();
           if (convertible.length > 0) room.cultConvert(leader.id, rand(convertible).id);
           else room.cultSkipRitual(leader.id);
         } else {

@@ -98,10 +98,38 @@ const STARTING_GUNS = 3;
 const TOTAL_GUNS = 40; // [إصلاح #14] الاحتياطي الفيزيائي الكامل (قواعد ص2)
 const RESHUFFLE_THRESHOLD = 4; // أقل من 4 أوراق قبل الملاحة → إعادة خلط
 const SUPPLY_REFILL_TO = 3;
+const OFFLINE_WAIT_MS = 30000; // [قرار 1 و2] مهلة اللاعب المنقطع قبل أن يتصرف الخادم بدلاً منه
+const REFRESH_GAP_MS = 5000;   // [ص3] خروج نظيف ورجوع خلالها = تحديث صفحة، لا انقطاع جماعي
+
+// رمز الرجوع الذي يصدره الراوي [ف31]: مرة واحدة وخمس دقائق على الأكثر
+const NARRATOR_CODE_MS = 5 * 60 * 1000;
+
+// [ف33] حدود المحاولات الخاطئة. أرقام قابلة للضبط، وليست الحماية الوحيدة: كود الغرفة لا يفتح مقعداً أصلاً
+const LIMIT_WINDOW_MS = 60 * 1000;
+const ROOM_TRIES = { connection: 10, network: 60 };             // كود غرفة خاطئ
+const RECOVERY_WINDOW_MS = 5 * 60 * 1000;
+const RECOVERY_TRIES = { connection: 5, network: 20, room: 30 }; // رمز رجوع أو مفتاح خاطئ
+// عدد الوسطاء الموثوقين أمام الخادم. صفر: لا نصدّق عنوان المتصل الذي تكتبه الرسالة نفسها.
+// على استضافة خلف وسيط يُضبط TRUSTED_PROXIES بعد التأكد من عددهم، وإلا عُدّ كل اللاعبين شبكة واحدة (والخادم ينبّه في سجله)
+const TRUSTED_PROXIES = Math.max(0, Math.trunc(Number(process.env.TRUSTED_PROXIES)) || 0);
+const SHARED_RECOVERY_FACTOR = 10; // رموز الرجوع خلف وسيط غير معروف: حد أوسع كي لا يمنع شخص واحد رجوع غيره. الرمز 80 بت فلا يُخمَّن
+
+// انقطع الاتصال أثناء الرجوع بالرمز: المدة التي يستطيع فيها الجهاز نفسه إعادة طلبه
+const RECOVERY_RETRY_MS = 5 * 60 * 1000;
+const NAME_MAX = 20; // نفس حد صفحة الدخول
+
+// [ف34] غرفة الانتظار فقط: مقعد من انقطع محجوز له هذه المدة، ثم يفضى المقعد والاسم
+const LOBBY_HOLD_MS = 30 * 1000;
+
+// [E14][ف35] عمر الغرفة في الذاكرة
+const ROOM_IDLE_MS = 60 * 60 * 1000;   // لعبة جارية أو منتظرة: ساعة متصلة بلا لاعب أو راوٍ
+const ROOM_RESULT_MS = 30 * 60 * 1000; // لعبة انتهت: نصف ساعة من نهايتها، أياً كان المتصل
 
 module.exports = {
+  LOBBY_HOLD_MS, ROOM_IDLE_MS, ROOM_RESULT_MS,
+  RECOVERY_RETRY_MS, NAME_MAX, NARRATOR_CODE_MS, LIMIT_WINDOW_MS, ROOM_TRIES, RECOVERY_WINDOW_MS, RECOVERY_TRIES, TRUSTED_PROXIES, SHARED_RECOVERY_FACTOR,
   FACTIONS, TEAM_COMPOSITIONS, COLORS, NAV_ACTIONS, CULT_RITUALS, MAP_ACTIONS,
   mutinyThreshold, offDutyRoles,
   buildLongJourneyDeck, buildCultRitualDeck,
-  STARTING_GUNS, TOTAL_GUNS, RESHUFFLE_THRESHOLD, SUPPLY_REFILL_TO,
+  STARTING_GUNS, TOTAL_GUNS, RESHUFFLE_THRESHOLD, SUPPLY_REFILL_TO, OFFLINE_WAIT_MS, REFRESH_GAP_MS,
 };

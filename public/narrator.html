@@ -88,6 +88,7 @@
     <hr>
     <div class="gate-row">
       <input id="reclaimCode" placeholder="كود غرفة قائمة" maxlength="4" inputmode="latin" autocomplete="off" aria-label="كود غرفة قائمة">
+      <input id="reclaimKey" placeholder="رمز الاسترجاع" maxlength="16" inputmode="latin" autocomplete="off" aria-label="رمز استرجاع الراوي">
       <button id="btnReclaim">استرجاع</button>
     </div>
   </div>
@@ -108,6 +109,8 @@
     <div class="room">
       <span class="room__label">كود الغرفة</span>
       <span id="roomCode">----</span>
+      <button class="btn--sm" id="btnKey" title="سرّي: يفتح لوحة الراوي من جهاز آخر">رمز الاسترجاع</button>
+      <span id="narratorKey" dir="ltr" hidden></span>
     </div>
 
     <div class="stats">
@@ -118,6 +121,9 @@
       <div class="stat"><span class="stat__label">خط الإمداد</span><b id="supplyState">-</b></div>
     </div>
   </header>
+  <div id="recBox" role="status" hidden style="margin:.6rem;padding:.8rem;border:1px solid currentColor;border-radius:10px">
+    <p id="recText"></p><button class="btn--sm" onclick="hideRec()">إخفاء الرمز</button>
+  </div>
 
   <div class="shell deck-wrap">
 
@@ -135,6 +141,7 @@
         <h1 class="phase-hero__title" id="phaseChip">—</h1>
         <div id="pendingBox" class="pendbox hidden"></div>
         <div id="phaseControls"></div>
+        <p id="waitingFor" class="muted" role="status" hidden></p>
       </div>
 
       <div class="rail" id="phaseRail">
@@ -220,6 +227,7 @@
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/ftk-map.js"></script>
+<script src="/conn.js"></script>
 <script>
 const socket = io();
 let S = null; // آخر حالة
@@ -292,24 +300,78 @@ $('btnCreate').onclick=()=>{
   const mode='long';
   socket.emit('narrator:create_room',{mode},(r)=>{
     if(!r.ok) return $('gateErr').textContent=r.error;
-    localStorage.setItem('ftk_narrator_code', r.code);
-    enterApp();
+    saveNarrator(r.code, r.narratorKey);
+    enterApp(r);
   });
 };
 $('btnReclaim').onclick=()=>{
   const code=$('reclaimCode').value.trim().toUpperCase();
-  socket.emit('narrator:reclaim',{code},(r)=>{
+  const key=$('reclaimKey').value.trim().toUpperCase();
+  socket.emit('narrator:reclaim',{code,key},(r)=>{
     if(!r.ok) return $('gateErr').textContent=r.error;
-    localStorage.setItem('ftk_narrator_code', code);
-    enterApp();
+    saveNarrator(code, key);
+    enterApp(r);
   });
 };
-$('reclaimCode').addEventListener('keydown',e=>{ if(e.key==='Enter') $('btnReclaim').click(); });
-// محاولة استرجاع تلقائية
-const saved = localStorage.getItem('ftk_narrator_code');
-if(saved){ socket.emit('narrator:reclaim',{code:saved},(r)=>{ if(r.ok) enterApp(); }); }
+$('reclaimCode').addEventListener('keydown',e=>{ if(e.key==='Enter') $('reclaimKey').focus(); });
+$('reclaimKey').addEventListener('keydown',e=>{ if(e.key==='Enter') $('btnReclaim').click(); });
+// غرفة هذا التبويب نفسه: متصفح واحد قد يدير غرفتين. التبويب يحفظ ما له، والمتصفح يحفظ آخر غرفة
+let mine=null; // {code,key}
+const TAB='ftk_narrator_tab';
+// returning: رجوع لغرفة هذا التبويب، فلا يمحو ما حفظه المتصفح لغرفة أخرى
+function saveNarrator(code,key,returning){
+  mine={code,key};
+  try{ sessionStorage.setItem(TAB,JSON.stringify(mine)); }catch(e){}
+  if(returning && localStorage.getItem('ftk_narrator_key')) return;
+  localStorage.setItem('ftk_narrator_code', code);
+  localStorage.setItem('ftk_narrator_key', key);
+}
+function savedNarrator(){
+  try{ const own=JSON.parse(sessionStorage.getItem(TAB)); if(own?.code && own.key) return own; }catch(e){}
+  const code=localStorage.getItem('ftk_narrator_code'), key=localStorage.getItem('ftk_narrator_key');
+  return code && key ? {code,key} : null;
+}
+function forgetNarrator(){
+  try{ sessionStorage.removeItem(TAB); }catch(e){}
+  if(mine && localStorage.getItem('ftk_narrator_key')!==mine.key) return; // المحفوظ لغرفة أخرى
+  localStorage.removeItem('ftk_narrator_code');
+  localStorage.removeItem('ftk_narrator_key');
+}
+// الرمز سرّي: لا يظهر إلا بضغطة، ويختفي بضغطة
+$('btnKey').onclick=()=>{
+  const k=$('narratorKey');
+  k.textContent=k.hidden?(mine?.key||''):'';
+  k.hidden=!k.hidden;
+};
+// محاولة استرجاع تلقائية: عند فتح الصفحة وبعد كل انقطاع [C7]
+const conn = FTKConn(socket, {has: ()=>!!S, ask: reclaimSaved, say: (t) => alert(t)});
+function reclaimSaved(){
+  mine=mine||savedNarrator();
+  if(!mine) return;
+  const {code,key}=mine;
+  socket.emit('narrator:reclaim',{code,key,pending:conn.pending()},(r)=>{
+    if(r.ok){ saveNarrator(code,key,true); return enterApp(r); }
+    // الرمز الصحيح لا يوقفه حد المحاولات، فأي رفض يعني أن الغرفة لم تعد هنا
+    roomGone(conn.goneWhy(r.boot, conn.boot || localStorage.getItem('ftk_narrator_boot')));
+  });
+}
+if(savedNarrator()) reclaimSaved();
 
-function enterApp(){ $('gate').style.display='none'; $('app').style.display='flex'; }
+function enterApp(r){
+  localStorage.setItem('ftk_narrator_boot', r.boot);
+  conn.up(r);
+  $('gate').style.display='none'; $('app').style.display='flex';
+}
+// أمر من اللوحة: لا يُرسل بلا اتصال مؤكد، ولا يُكرَّر وحده
+function act(ev,p){ conn.act(ev,p||{},(r)=>{ if(!r.lost) ack(r); }); }
+// الغرفة انتهت: البوابة مع السبب، ولا سؤال عنها بعد ذلك
+function roomGone(why){
+  forgetNarrator(); mine=null;
+  conn.out(); hideRec(); S=null;
+  $('app').style.display='none'; $('gate').style.display='';
+  $('gateErr').innerHTML=`${esc(conn.TEXT[why])} <a href="/" style="color:inherit">الصفحة الرئيسية</a>`;
+}
+socket.on('room_closed',(d)=>roomGone(d.reason));
 
 socket.on('secret_log',(d)=>{
   addLog(`🔒 [سري → ${d.for||'؟'}] ${JSON.stringify(d.info).slice(0,140)}`, true);
@@ -351,7 +413,7 @@ function render(){
   // مؤشّر التقدّم داخل الجولة — طورٌ بالاسم، لا عددُ محطّاتٍ ثابت
   const meta=PHASE_META[S.phase]||{step:0};
   $('railFill').style.width=`${Math.round((meta.step/RAIL_SPAN)*100)}%`;
-  $('railStep').textContent=meta.stage?`تقدّم الجولة · ${meta.stage}`:'تقدّم الجولة';
+  $('railStep').textContent=`الجولة ${S.round}${meta.stage?` · ${meta.stage}`:''}`;
 
   // الفوز
   if(S.winner){
@@ -370,6 +432,10 @@ function render(){
   renderPlayers();
   renderMap();
   renderPhaseControls();
+  // [N404] من تنتظره اللعبة الآن، ومن منهم منقطع
+  const awaited=(S.narrator?.waitingFor||[]).map(id=>S.players.find(p=>p.id===id)).filter(Boolean);
+  $('waitingFor').hidden=!awaited.length;
+  $('waitingFor').innerHTML='ننتظر الآن: '+awaited.map(p=>`<b>${esc(p.name)}</b>${p.connected?'':' <span class="badge warn">منقطع</span>'}`).join('، ');
   renderNav();
   renderLog();
   renderTools();
@@ -378,6 +444,7 @@ function render(){
 function renderPlayers(){
   const full=Object.fromEntries((S.narrator?.fullPlayers||[]).map(p=>[p.id,p]));
   const sortedPlayers=[...S.players].sort((a,b)=>a.seat-b.seat);
+  if(recPid && S.players.find(p=>p.id===recPid)?.connected) hideRec(); // رجع صاحبه فبطل الرمز
   $('players').innerHTML=sortedPlayers.map(p=>{
     const fp=full[p.id]||{};
     const roles=[];
@@ -389,6 +456,8 @@ function renderPlayers(){
     if(fp.examined) roles.push('<span class="badge">مفحوص</span>');
     if(p.floggingResult) roles.push(`<span class="badge">ليس ${esc(p.floggingResult==='cult'?'من أتباع الطائفة':FACTION_AR[p.floggingResult]||p.floggingResult)}</span>`);
     if(!p.alive) roles.push(`<span class="badge warn">${p.eliminated==='kraken'?'🐙 أُكل':'🌊 قفز'}</span>`);
+    // [ف31] لمقعد منقطع فقط، بعد أن يتأكد الراوي من الشخص خارج اللعبة
+    if(!p.connected) roles.push(`<span class="badge warn">منقطع</span>${S.phase==='game_over'?'':`<button class="btn--sm" data-rec-pid="${esc(p.id)}">رمز رجوع</button>`}`);
     const dots=(p.resumes||[]).map(r=>`<i class="d-${r.color}"></i>`).join('');
     // [§2.6] اسم الشخصية بالعربية من CHAR_AR (مرآة nameAr) - from narratorState().fullPlayers[].character.id
     const ch=fp.character? `<span class="badge" title="${esc(fp.character.id)}">${fp.character.revealed?'🃏 مكشوفة':'🂠'} ${esc(CHAR_AR[fp.character.id]||fp.character.id)}</span>`:'';
@@ -409,6 +478,23 @@ function renderPlayers(){
   }).join('') || '<p class="empty">لا أحدَ على المتن بعد.</p>';
 }
 
+// رمز رجوع مؤقت: يظهر في هذه اللوحة وحدها، ويسلّمه الراوي لصاحبه سرًّا
+$('players').addEventListener('click',(e)=>{
+  const b=e.target.closest('[data-rec-pid]'); if(!b) return;
+  const name=S.players.find(p=>p.id===b.dataset.recPid)?.name||'؟';
+  if(!confirm(`تأكدت بنفسك أن الذي يطلب الرجوع هو ${name}؟ من معه الرمز يدخل مقعده ويرى أسراره.`)) return;
+  if(!conn.confirmed) return alert('لا يوجد اتصال الآن. أعد الطلب بعد الرجوع.');
+  socket.emit('narrator:issue_recovery',{playerId:b.dataset.recPid},(r)=>{
+    if(!r.ok) return ack(r);
+    $('recText').innerHTML=`رمز رجوع <b>${esc(name)}</b>: <b dir="ltr" style="user-select:all">${esc(r.recoveryCode)}</b><br>أعطه له وحده. يعمل مرة واحدة خلال ${Math.round(r.expiresIn/60)||1} دقائق، ويبطل إن رجع بنفسه أو أصدرت غيره.`;
+    $('recBox').hidden=false; recPid=b.dataset.recPid;
+    clearTimeout(recTimer); recTimer=setTimeout(hideRec,r.expiresIn*1000);
+  });
+});
+let recTimer=null, recPid=null;
+socket.on('recovery_void',(d)=>{ if(!d.playerId || d.playerId===recPid) hideRec(); });
+function hideRec(){ $('recBox').hidden=true; $('recText').textContent=''; recPid=null; }
+
 function renderMap(){
   // الراوي مراقب فقط: لا نقر على المساحات. FTKMap يقرأ الوضع من الحالة (Long موحّدة).
   FTKMap.update($('mapSvg'), S);
@@ -423,13 +509,16 @@ function renderPhaseControls(){
 
   if(S.phase==='lobby'){
     // [R-MIN5/توحيد الخرائط] 5-11 لاعب على خريطة Long موحّدة
-    const n=S.players.length, ok=n>=5&&n<=11;
-    sub=`${MODE_AR['long']} — انضم <b>${n}</b> لاعبًا. المطلوب: ٥ إلى ١١.`;
-    actions=`<button class="primary btn--lg" ${ok?'':'disabled'} onclick="socket.emit('narrator:start_game',{},ack)">⚓ بدء اللعبة</button>`;
+    const n=S.players.length, away=S.players.some(p=>!p.connected), ok=n>=5&&n<=11&&!away;
+    sub=`${MODE_AR['long']} — انضم <b>${n}</b> لاعبًا. المطلوب: ٥ إلى ١١.${away?' يوجد لاعب منقطع: نبدأ إذا رجع أو انتهى حجز مقعده (30 ثانية).':''}`;
+    actions=`<button class="primary btn--lg" ${ok?'':'disabled'} onclick="act('narrator:start_game')">⚓ بدء اللعبة</button>`;
   }
   else if(S.phase==='pirate_gathering'){
     sub='القراصنةُ يرون بعضَهم الآن على أجهزتهم. عندما تجهز:';
-    actions=`<button class="primary btn--lg" onclick="socket.emit('narrator:finish_gathering',{},ack)">إنهاء التجمّع وبدء الرحلة</button>`;
+    actions=`<button class="primary btn--lg" onclick="act('narrator:finish_gathering')">إنهاء التجمّع وبدء الرحلة</button>`;
+  }
+  else if(S.narrator?.pausedForCharacters){ // للراوي وحده: من تنتظره اللعبة وأي بطاقة
+    sub=waiting(`بانتظار قرار بطاقة: <b>${S.narrator.pausedForCharacters.pendingPlayers.map(p=>`${esc(p.name)} (${esc(p.card)})`).join('، ')}</b>`);
   }
   else if(S.phase==='appoint_team'){
     if(S.pendingType==='emergency_navigator'){
@@ -451,7 +540,7 @@ function renderPhaseControls(){
         : `<span class="is-wait">⏳ يقرّر…</span>`}</div>`;
     }).join('');
     actions=`<button class="primary btn--lg" ${committed.length<eligible.length?'disabled':''}
-      onclick="socket.emit('captain:reveal_mutiny',{},ack)">أرُوني ولاءكم! ١، ٢، ٣!</button>`;
+      onclick="act('captain:reveal_mutiny')">أرُوني ولاءكم! ١، ٢، ٣!</button>`;
   }
   else if(S.phase==='post_reveal'){
     // [§2.1] الراوي مراقب فقط: مؤشّر بصري بلا زر. القبطان يحسم من جهازه.
@@ -529,20 +618,20 @@ function translateLog(msg){
    لا منطقَ لعبٍ جديد هنا: واجهةٌ لواجهةٍ برمجيةٍ موجودة.
    ============================================================ */
 
-function ovr(action, payload={}){ socket.emit('narrator:override',{action,payload},ack); }
+function ovr(action, payload={}){ act('narrator:override',{action,payload}); }
 function confirmAction(msg, fn){ if(confirm(msg)) fn(); }
 
 function renderTools(){
   const tools=$('tools');
   if(!tools.open) return;              // لا نُعيد البناء ونحن مطويّون
-  const rows=[...S.players].sort((a,b)=>a.seat-b.seat).map(p=>{
-    const g=p.guns??0;
+  const rows=S.phase==='lobby'?'<p class="empty">تعمل الأدوات بعد بدء اللعبة.</p>':[...S.players].sort((a,b)=>a.seat-b.seat).map(p=>{
+    const g=(S.narrator?.fullPlayers||[]).find(q=>q.id===p.id)?.guns??p.guns??0, off=S.voteOpen?'disabled title="لا تعديل أثناء التصويت"':'';
     return `<div class="trow ${p.alive?'':'dead'}">
       <span class="trow__name">${esc(p.name)}</span>
       <span class="stepper">
-        <button class="btn--sm" data-ovr="set_guns" data-pid="${esc(p.id)}" data-guns="${Math.max(0,g-1)}" aria-label="إنقاص مسدسات ${esc(p.name)}">−</button>
+        <button class="btn--sm" ${off||(g<1?'disabled':'')} data-ovr="set_guns" data-pid="${esc(p.id)}" data-guns="${Math.max(0,g-1)}" aria-label="إنقاص مسدسات ${esc(p.name)}">−</button>
         <output>${GUN_ICO} ${g}</output>
-        <button class="btn--sm" data-ovr="set_guns" data-pid="${esc(p.id)}" data-guns="${g+1}" aria-label="زيادة مسدسات ${esc(p.name)}">+</button>
+        <button class="btn--sm" ${off||((S.narrator?.generalSupply??S.generalSupply)<1?'disabled title="الاحتياطي فارغ"':'')} data-ovr="set_guns" data-pid="${esc(p.id)}" data-guns="${g+1}" aria-label="زيادة مسدسات ${esc(p.name)}">+</button>
       </span>
       <span class="trow__spacer"></span>
       <span class="btnrow">
@@ -561,6 +650,7 @@ function renderTools(){
   $('toolsBody').innerHTML=`
     <div class="tools__section">
       <h3>تحكّم الشخصيات</h3>
+      ${S.voteOpen?'<p class="empty">تعديل المسدسات موقوف أثناء التصويت، إلى أن تُحسم النتيجة.</p>':''}
       ${rows}
     </div>
     <div class="tools__section">
@@ -607,18 +697,17 @@ $('btnNewGame').onclick=()=>startNewGame();
 $('exitBtn').onclick=()=>confirmExit();
 
 function confirmExit(){
-  if(confirm('هل أنت متأكد من رغبتك في الخروج وإغلاق لوحة الراوي؟')){
-    if(socket) socket.disconnect();
-    localStorage.removeItem('ftk_narrator_code');
-    sessionStorage.clear();
-    window.location.href = '/';
-  }
+  if(confirm('هل أنت متأكد من رغبتك في الخروج وإغلاق لوحة الراوي؟')) leaveRoom();
 }
-function startNewGame(){
-  if(socket) socket.disconnect();
-  localStorage.removeItem('ftk_narrator_code');
-  sessionStorage.clear();
-  window.location.href = '/';
+function startNewGame(){ leaveRoom(); }
+// السيرفر يُنهي رموز الرجوع التي أصدرتها هذه الغرفة. بلا اتصال نخرج من هنا على الأقل
+function leaveRoom(){
+  forgetNarrator();
+  try{ sessionStorage.clear(); }catch(e){}
+  let gone=false;
+  const go=()=>{ if(gone) return; gone=true; socket.disconnect(); window.location.href='/'; };
+  setTimeout(go,1000);
+  socket.emit('narrator:leave',{},go);
 }
 </script>
 </body>

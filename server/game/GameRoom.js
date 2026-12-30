@@ -38,6 +38,23 @@ function shuffle(arr) {
   return a;
 }
 
+// [ف28] بطاقة أعادها الموجّه وأثرها قائم في نفس التمرّد: تبقى لصاحبها لتمرّد قادم
+const REPEATED = 'أثر هذه البطاقة قائم في هذا التمرّد - احتفظ بها لتمرّد قادم';
+// [ف24] وبطاقة تختار لاعبين: لا يتكرر نفس الأثر على نفس اللاعب
+const SAME_TARGET = 'هذا الأثر قائم على لاعب اخترته - اختر غيره';
+
+// [C01] خانات ينتهي عندها السفر ولو بقي سهم خارجها
+const PIRATE_BAY = [VICTORY.PIRATE, 'وصلت السفينة إلى خليج القراصنة!'], SAILOR_BAY = [VICTORY.SAILOR, 'وصلت السفينة إلى مياه البحارة!'];
+const LANDING_WINS = {
+  22: PIRATE_BAY, 26: PIRATE_BAY, 29: PIRATE_BAY, 25: SAILOR_BAY, 28: SAILOR_BAY, 30: SAILOR_BAY,
+  31: [VICTORY.CULT, 'وصلت السفينة إلى الكراكن!'],
+};
+
+// [قرار 19][ف19] مقارنة الأسماء داخل الغرفة فقط، والاسم المعروض كما كُتب. نفس النص بترميزين اسم واحد،
+// ولا تفرق المسافات ولا الأحرف الخفية ولا حالة الأحرف. الحروف العربية المختلفة (أ ا، ة ه) تبقى مختلفة
+const nameKey = (name) => String(name).replace(/[\p{White_Space}\p{Default_Ignorable_Code_Point}\p{Cc}\p{Cf}\u2800]/gu, '')
+  .normalize('NFC').toLowerCase().toUpperCase().toLowerCase().normalize('NFC');
+
 class GameRoom {
   constructor(code, narratorId, mode = 'long') {
     // R-MIN5: اللعبة مصممة لـ 5 لاعبين كحد أدنى — رفض أي وضع أقل (test3/quick سابقاً)
@@ -93,6 +110,8 @@ class GameRoom {
 
     this.startingPlayerCount = 0;
     this.supplyLineCrossed = false;
+    // [قرار 13][ف12] من سمّاهم المهرّب ولم يسحبوا بعد: يبقى التأثير إلى أول سحب لهم في هذه اللعبة ولو في جولة لاحقة
+    this.smugglerIds = new Set();
     // [إصلاح #14] الاحتياطي العام: 40 مسدساً فيزيائياً (قواعد ص2)
     this.generalSupply = C.TOTAL_GUNS;
   }
@@ -102,7 +121,7 @@ class GameRoom {
       excluded: new Set(),      // Minstrel: لا يشاركون
       mustReveal: new Set(),    // Agitator: يكشفون مسدساً على الأقل
       equalizer: false,         // عتبة = 1 وحد أقصى 1 لكل لاعب
-      smugglerTarget: null,     // يسحب 3 أوراق (للملاحة وليس المطيانة لكن نخزنه هنا للجولة)
+      consultantId: null,       // صاحب الاختيار، ليُسأل من جديد إن لم يعد اختياره صالحاً
       consultantLtPick: null,   // المستشار يعين الـ Lieutenant (يُبث في publicState — C02)
     };
   }
@@ -112,6 +131,8 @@ class GameRoom {
   addPlayer(name, socketId) {
     if (this.phase !== PHASES.LOBBY) throw new Error('اللعبة بدأت بالفعل');
     if (this.players.length >= 11) throw new Error('الغرفة ممتلئة (11 لاعب كحد أقصى)');
+    if (!nameKey(name)) throw new Error('أدخل اسماً');
+    if (this.players.some(p => nameKey(p.name) === nameKey(name))) throw Object.assign(new Error('هذا الاسم مستخدم في الغرفة - اختر اسماً آخر'), { reason: 'name' });
     const player = {
       id: crypto.randomUUID(),
       socketId,
@@ -129,17 +150,30 @@ class GameRoom {
       resumes: [],          // أوراق الملاحة المكشوفة أمامه (كقبطان)
       character: null,      // { id, revealed, usedFlags }
       connected: true,
+      graceOver: false,     // انتهت مهلة الانقطاع: يضبطها الخادم بعد التحقق، ويلغيها رجوع اللاعب
     };
     this.players.push(player);
     this._log(`انضم ${name}`);
     return player;
   }
 
+  // [ف34] انتهى حجز مقعد منقطع قبل بداية اللعبة. بعد البداية لا يُحذف أحد
+  removeFromLobby(playerId) {
+    const p = this.player(playerId);
+    if (this.phase !== PHASES.LOBBY || !p || p.connected) return false;
+    this.players = this.players.filter(q => q !== p);
+    this.players.forEach((q, i) => { q.seat = i; });
+    this.readyPlayers.delete(playerId);
+    this._log(`انتهى حجز مقعد ${p.name}`, false, '');
+    return true;
+  }
+
   get alivePlayers() { return this.players.filter(p => p.alive); }
   player(id) { return this.players.find(p => p.id === id); }
 
-  _log(msg, secret = false) {
-    this.log.push({ t: Date.now(), msg, secret });
+  // screen: نص شاشة العرض إن كان السطر يذكر منقطعاً. فارغ = لا يصلها [ف37]
+  _log(msg, secret = false, screen = undefined) {
+    this.log.push(screen === undefined ? { t: Date.now(), msg, secret } : { t: Date.now(), msg, secret, screen });
   }
 
   _getUncommittedGuns(player) {
@@ -151,9 +185,12 @@ class GameRoom {
   // ============ بدء اللعبة ============
 
   start() {
+    if (this.phase !== PHASES.LOBBY) throw new Error('اللعبة بدأت بالفعل'); // [N4]
     const n = this.players.length;
     // R-MIN5: 5 لاعبين كحد أدنى، 11 كحد أقصى (قواعد ص4/ص6 — خريطة Long موحّدة)
     if (n < 5 || n > 11) throw new Error('اللعبة تتطلب 5-11 لاعباً (الحد الأدنى 5)');
+    // [E15][ف34] مقعد محجوز لمنقطع ليس لاعباً حاضراً، ولا يُلغى حجزه لنبدأ
+    if (this.players.some(p => !p.connected)) throw new Error('يوجد لاعب منقطع - نبدأ إذا رجع أو انتهى حجز مقعده (30 ثانية)');
     this.readyPlayers.clear();
     this.startingPlayerCount = n;
 
@@ -227,6 +264,7 @@ class GameRoom {
   }
 
   finishGathering() {
+    this._assertPhase(PHASES.GATHERING); // [N4]
     // [إصلاح #17] تثبيت قائمة "القراصنة المعروفين" لحظة التجمع السري -
     // ذاكرة اللاعبين لا تتأثر بتعديلات لاحقة (تحويل/تدخل راوٍ)
     const cohort = this.players
@@ -239,6 +277,12 @@ class GameRoom {
     this.phase = PHASES.APPOINT;
     this._log('انتهى التجمع - تبدأ الرحلة!');
     this._checkPauseForCharacters('before_appoint');
+  }
+
+  // بلا راوٍ: تبدأ وحدها حين يكون الجميع حاضرين وجاهزين. تُفحص بعد كل ما قد يكمل الشرط: جاهزية، أو رجوع منقطع، أو انتهاء حجزه
+  tryStart() {
+    if (this.phase !== PHASES.LOBBY || this.narratorId || this.players.length < 5) return;
+    if (this.players.every(p => p.connected && this.readyPlayers.has(p.id))) this.start();
   }
 
   toggleReady(playerId) {
@@ -257,11 +301,7 @@ class GameRoom {
         this.readyPlayers.add(playerId);
         this._log(`${p.name} جاهز لبدء اللعبة`);
         
-        // Auto start if all players are ready (minimum 5) and there is no narrator
-        if (!this.narratorId && this.players.length >= 5 && this.readyPlayers.size === this.players.length) {
-          this.readyPlayers.clear();
-          this.start();
-        }
+        this.tryStart();
       }
     } else if (this.phase === PHASES.GATHERING) {
       if (this.readyPlayers.has(playerId)) {
@@ -284,77 +324,126 @@ class GameRoom {
 
   appointTeam(captainId, ltId, navId) {
     this._assertPhase(PHASES.APPOINT);
-    if (this.pausedForCharacters) throw new Error('بانتظار قرارات الشخصيات');
+    if (this.pausedForCharacters) throw new Error('بانتظار قرار بطاقة');
     if (captainId !== this.captainId) throw new Error('فقط القبطان يعيّن الفريق');
-    // R64: إذا قلّ عدد اللاعبين المؤهلين عن اثنين، تُملأ المراكز الشاغرة عشوائياً
-    // (قواعد صX: دون 3 لاعبين على السفينة، القبطان يسحب ورقتين ويُبقي واحدة عشوائياً)
-    const eligible = this.players.filter(p =>
-      p.alive &&
-      p.id !== this.captainId &&
-      !p.offDuty // علامات Off-duty تُتجاهل عند قلة العدد (R31)
-    );
-    if (eligible.length < 2) {
-      this._log('R64: أقل من لاعبَين مؤهلين — ملء عشوائي للمراكز الشاغرة');
-      this.lieutenantId = null;
-      this.navigatorId = null;
-      this.isEmergencyNav = false;
-      this.fillPositionsRandomlyPending = true;
-      this.triggerStartNavigation();
-      return;
-    }
+    if (this.pending) throw new Error('يجب إنهاء القرار المعلّق أولاً'); // [N1] مثل ملّاح الطوارئ
+    const crew = this.alivePlayers.filter(p => p.id !== this.captainId);
+    if (crew.length < 2) return this._appointSmallCrew(crew[0] || null, ltId, navId);
     const lt = this.player(ltId), nav = this.player(navId);
     if (!lt || !nav || !lt.alive || !nav.alive) throw new Error('لاعب غير صالح');
-    if (ltId === navId) throw new Error('لا يمكن أن يكون نفس الشخص Lieutenant و Navigator');
+    if (ltId === navId) throw new Error('لا يمكن أن يكون نفس الشخص المساعد والملّاح');
     if (ltId === this.captainId || navId === this.captainId) throw new Error('القبطان لا يعيّن نفسه');
     // استثناء: علامات Off-duty تُتجاهل إذا لم يتبق لاعبون كافون
-    const availableCount = this.alivePlayers.filter(p => !p.offDuty && p.id !== this.captainId).length;
-    const ignoreOffDuty = availableCount < 2;
-    if (!ignoreOffDuty) {
-      if (lt.offDuty || nav.offDuty) throw new Error('لا يمكن تعيين لاعب في استراحة');
-    }
+    const pool = this.appointableCrew();
+    if (!pool.includes(lt) || !pool.includes(nav)) throw new Error('لا يمكن تعيين لاعب في استراحة');
     // المستشار (Consultant): إذا فُعّلت، الـ Lieutenant محدد مسبقاً
     // [إصلاح #10] إعادة التحقق من صلاحية الاختيار وقت التعيين (قد تتغير الحالة بعد التفعيل)
     if (this.nextMutinyMods.consultantLtPick) {
       const pin = this.player(this.nextMutinyMods.consultantLtPick);
-      const pinValid = pin && pin.alive && (!pin.offDuty || ignoreOffDuty) && pin.id !== this.captainId;
-      if (!pinValid) {
+      if (!pool.includes(pin)) {
         this.nextMutinyMods.consultantLtPick = null;
         this._log('اختيار المستشار لم يعد صالحاً - يُتجاهل');
       }
     }
     if (this.nextMutinyMods.consultantLtPick && ltId !== this.nextMutinyMods.consultantLtPick) {
-      throw new Error('المستشار عيّن الـ Lieutenant بالفعل');
+      throw new Error('المستشار عيّن المساعد بالفعل');
     }
 
+    this._openLoyaltyQuestion(ltId, navId);
+    this._log(`القبطان عيّن ${lt.name} (Lieutenant) و ${nav.name} (Navigator)`);
+    if (!this._checkPauseForCharacters('after_appoint')) this._openVote();
+  }
+
+  // من يجوز تعيينه الآن: علامات Off-duty تُتجاهل كلها إذا لم يبق لاعبان متاحان (قواعد: Off-Duty)
+  appointableCrew() {
+    const crew = this.alivePlayers.filter(p => p.id !== this.captainId);
+    const free = crew.filter(p => !p.offDuty);
+    return free.length >= 2 ? free : crew;
+  }
+
+  // [ف4] القبطان مع لاعب واحد أو وحده: المركز الذي لا يملؤه أحد يبقى فارغاً ويُحسم عشوائياً أثناء الملاحة
+  _appointSmallCrew(only, ltId, navId) {
+    if (!only) {
+      this._assertNoLookoutPending(); // الملاحة الفورية تسحب أوراقاً
+      this.lieutenantId = null;
+      this.navigatorId = null;
+      this.isEmergencyNav = false;
+      this._log('القبطان وحده على السفينة - المراكز الفارغة تُحسم عشوائياً');
+      this.triggerStartNavigation();
+      return;
+    }
+    const asLt = ltId === only.id, asNav = navId === only.id;
+    if (asLt === asNav || (ltId && !asLt) || (navId && !asNav)) throw new Error('اختر مركزاً واحداً للاعب المتبقي');
+    if (this.nextMutinyMods.consultantLtPick === only.id && !asLt) throw new Error('المستشار عيّن المساعد بالفعل');
+    this._openLoyaltyQuestion(asLt ? only.id : null, asNav ? only.id : null);
+    this._log(`القبطان عيّن ${only.name} (${asLt ? 'Lieutenant' : 'Navigator'}) - المركز الآخر يُحسم عشوائياً`);
+    if (!this._checkPauseForCharacters('after_appoint')) this._openVote();
+  }
+
+  _openLoyaltyQuestion(ltId, navId) {
     this.lieutenantId = ltId;
     this.navigatorId = navId;
     this.isEmergencyNav = false;
-    this._log(`القبطان عيّن ${lt.name} (Lieutenant) و ${nav.name} (Navigator)`);
     // [C16] افتح نافذة after_appoint العابرة حتى أول commitGuns
     this.afterAppointWindow = true;
 
     // المرحلة 2: سؤال الولاء
     this.phase = PHASES.LOYALTY_COMMIT;
+    this.voteNo = (this.voteNo || 0) + 1;
     this.mutiny = {
-      commitments: new Map(), // playerId -> عدد المسدسات (سري)
+      no: this.voteNo,        // رقم هذا التصويت: صوت من تصويت أقدم لا يُحسب هنا
+      commitments: new Map(), // playerId -> ما في قبضته: صوته وما أضافه المحرّك الخفي. يبقى ضمن guns حتى الحسم
+      forced: new Map(),      // playerId -> ما أضافه المحرّك الخفي منها
       revealed: false,
       startedAt: Date.now(),
-      doubledTarget: null,    // Troublemaker
-      peacemakerTarget: null, // Peacemaker
+      doubled: new Set(),     // Troublemaker: مسدساتهم تُحسب مضاعفة
+      pacified: new Set(),    // Peacemaker: مسدساتهم ترجع ولا تُحسب
       halved: false,          // Rabble-rouser
       strategists: new Set(), // Master Strategist المفعّلون
       tieQueue: null,
       tieChooser: null,       // من له حق إسقاط المتعادل التالي
     };
-
-    this._checkPauseForCharacters('after_appoint');
   }
+
+  // [قرار 15][ف13] التصويت يبدأ بعد أسئلة ما بعد التعيين. من هنا إلى الحسم أو الإلغاء يرى الجميع الأرصدة كما هي الآن،
+  // والصورة جزء من هذا التصويت وتنتهي معه. إن استُخدمت بطاقة «بعد التعيين» قبل أول صوت تُؤخذ الصورة من جديد.
+  _openVote() {
+    if (this.phase !== PHASES.LOYALTY_COMMIT || this.pausedForCharacters || this.mutiny.commitments.size) return;
+    this.mutiny.shown = { guns: new Map(this.players.map(p => [p.id, p.guns])), supply: this.generalSupply };
+  }
+
+  get voteOpen() { return !!this.mutiny?.shown; }
 
   // ============ المرحلة 2: سؤال الولاء / المطيانة ============
 
-  commitGuns(playerId, count) {
+  // العتبة والحد الفعليان الآن. هذا مصدرهما الوحيد، والصفحات تعرضهما كما هما [A1]
+  mutinyThreshold() {
+    const base = C.mutinyThreshold(this.startingPlayerCount || this.players.length);
+    if (this.nextMutinyMods.equalizer) return 1;
+    return this.mutiny?.halved ? Math.ceil(base / 2) : base; // Rabble-rouser
+  }
+
+  // [قرار 5] مع المُعادِل: مسدس واحد لكل لاعب من كل الطرق مجتمعة
+  _voteCap() { return this.nextMutinyMods.equalizer ? 1 : Infinity; }
+
+  // كم يمكن أن يُضاف إلى قبضة هذا اللاعب فوق ما فيها
+  _canAddToFist(p) {
+    return Math.min(this._getUncommittedGuns(p), this._voteCap() - (this.mutiny?.commitments.get(p.id) || 0));
+  }
+
+  // ما يجوز لهذا اللاعب أن يصوّت به، ولماذا
+  _voteLimits(p) {
+    const m = this.nextMutinyMods;
+    if (m.excluded.has(p.id)) return { min: 0, max: 0, reason: 'excluded' };
+    const max = Math.min(p.guns, this._voteCap());
+    if (m.mustReveal.has(p.id) && max > 0) return { min: 1, max, reason: 'forced' };
+    return { min: 0, max, reason: m.equalizer ? 'equalizer' : null };
+  }
+
+  // [قرار 6] صوت واحد لكل لاعب، ولا يتغيّر بعد قبوله
+  commitGuns(playerId, count, voteNo) {
     this._assertPhase(PHASES.LOYALTY_COMMIT);
-    if (this.pausedForCharacters) throw new Error('بانتظار قرارات الشخصيات');
+    if (this.pausedForCharacters) throw new Error('بانتظار قرار بطاقة');
     const elapsed = Date.now() - (this.mutiny?.startedAt || 0);
     if (elapsed < MUTINY_COMMIT_DELAY_MS) {
       throw new Error('الرجاء الانتظار 7 ثوانٍ لإتاحة الفرصة لاستخدام قدرات الشخصيات.');
@@ -362,13 +451,14 @@ class GameRoom {
     const p = this.player(playerId);
     if (!p || !p.alive) throw new Error('لاعب غير صالح');
     if (playerId === this.captainId) throw new Error('القبطان لا يشارك في التمرّد');
-    if (this.nextMutinyMods.excluded.has(playerId) && count > 0)
-      throw new Error('المنشد استبعدك من هذا التمرّد');
-    if (this.nextMutinyMods.mustReveal.has(playerId) && count < 1 && p.guns > 0)
-      throw new Error('المحرّض يلزمك بكشف مسدس واحد على الأقل');
-    if (this.nextMutinyMods.equalizer && count > 1)
-      throw new Error('المُعادِل: مسدس واحد كحد أقصى');
-    if (count < 0 || count > p.guns) throw new Error('عدد مسدسات غير صالح');
+    if (voteNo !== undefined && voteNo !== this.mutiny.no) throw new Error('هذا التصويت انتهى، راجع شاشتك');
+    if (this.mutiny.commitments.has(playerId)) throw new Error('صوتك مثبّت ولا يتغيّر');
+    const { min, max, reason } = this._voteLimits(p);
+    if (!Number.isInteger(count) || count < 0) throw new Error('عدد مسدسات غير صالح'); // [A7]
+    if (reason === 'excluded' && count > 0) throw new Error('المنشد استبعدك من هذا التمرّد');
+    if (count < min) throw new Error('المحرّض يلزمك بكشف مسدس واحد على الأقل');
+    if (count > this._voteCap()) throw new Error('المُعادِل: مسدس واحد كحد أقصى');
+    if (count > max) throw new Error('عدد مسدسات غير صالح');
     this.mutiny.commitments.set(playerId, count);
     // [C16] أول قرار يُغلق نافذة after_appont
     this.afterAppointWindow = false;
@@ -381,7 +471,14 @@ class GameRoom {
 
   revealMutiny() {
     this._assertPhase(PHASES.LOYALTY_COMMIT);
+    // بطاقة أعادها الموجّه تُسأل الآن: الكشف فوقها يُضيّع أسئلة ما بعد الكشف
+    if (this.pausedForCharacters) throw new Error('بانتظار قرار بطاقة');
     if (!this.allCommitted) throw new Error('لم يقرر الجميع بعد');
+    return this._reveal();
+  }
+
+  _reveal() {
+    this.afterAppointWindow = false; // انتهى وقت بطاقات «بعد التعيين»، ولو فتح الراوي الكشف قبل أول صوت
     this.mutiny.revealed = true;
     this.mutiny.revealedAt = Date.now();
     // نافذة "فوراً بعد كشف المسدسات": بطاقات after_reveal تُفعَّل الآن،
@@ -394,9 +491,8 @@ class GameRoom {
 
   resolveMutinyOutcome() {
     this._assertPhase(PHASES.POST_REVEAL);
-    if (this.pausedForCharacters) throw new Error('بانتظار قرارات الشخصيات');
+    if (this.pausedForCharacters) throw new Error('بانتظار قرار بطاقة');
     this._assertNoLookoutPending(); // [إصلاح #7] قد يبدأ هذا المسار ملاحة (سحب أوراق)
-    if (this.pendingInstigator) throw new Error("بانتظار قرار المستفز");
 
     const elapsed = Date.now() - (this.mutiny?.revealedAt || 0);
     if (elapsed < RESOLVE_DELAY_MS) {
@@ -404,16 +500,9 @@ class GameRoom {
     }
 
     let total = 0;
-    for (const [pid, n] of this.mutiny.commitments) {
-      let v = n;
-      if (this.mutiny.doubledTarget === pid) v *= 2;       // Troublemaker
-      if (this.mutiny.peacemakerTarget === pid) v = 0;     // Peacemaker
-      total += v;
-    }
-
-    let threshold = C.mutinyThreshold(this.startingPlayerCount);
-    if (this.mutiny.halved) threshold = Math.ceil(threshold / 2); // Rabble-rouser
-    if (this.nextMutinyMods.equalizer) threshold = 1;             // Equalizer
+    for (const pid of this.mutiny.commitments.keys()) total += this._voteScore(pid);
+    const threshold = this.mutinyThreshold();
+    Object.assign(this.mutiny, { total, threshold }); // للنتيجة المعلنة، ولو تأخر الحسم بسبب تعادل
 
     this._log(`تمرّد: ${total} مسدس مكشوف (المطلوب ${threshold})`);
 
@@ -422,10 +511,38 @@ class GameRoom {
     } else {
       // فشلت: الكل يسترجع مسدساته، ننتقل للملاحة
       this._log('فشل التمرّد - تستمر الملاحة');
+      this._publishMutiny(false, this.captainId, () => 0);
       this.mutiny = null;
+      // بطاقات «التمرّد القادم» انتهت معه
+      Object.assign(this.nextMutinyMods, { excluded: new Set(), mustReveal: new Set(), equalizer: false });
       this.triggerStartNavigation();
       return { success: false };
     }
+  }
+
+  // [N201] بطاقة أعادها الموجّه تضيف هدفاً ثانياً ولا تلغي الأول. نفس اللاعب مرتين لا يزيد شيئاً: يُرفض ولا تُستهلك البطاقة
+  _addMutinyTarget(set, targetId) {
+    if (!this.player(targetId)?.alive) throw new Error('هدف غير صالح');
+    if (set.has(targetId)) throw new Error('هذا اللاعب عليه نفس التأثير أصلاً - اختر غيره');
+    set.add(targetId);
+  }
+
+  // ما يُحسب للاعب في المجموع: قبضته، مضاعفة أو ملغاة
+  _voteScore(pid) {
+    if (this.mutiny.pacified.has(pid)) return 0;                                 // Peacemaker
+    return this.mutiny.commitments.get(pid) * (this.mutiny.doubled.has(pid) ? 2 : 1); // Troublemaker
+  }
+
+  // النتيجة كما حسمها الخادم، يعرضها الجميع كما هي [A2]: صوت اللاعب، وما أُضيف له، وما حُسب، وما صُرف منه فعلاً وما رجع
+  _publishMutiny(success, captainId, spentOf) {
+    const { no, total, threshold, commitments, forced } = this.mutiny;
+    this.lastMutiny = {
+      no, success, total, threshold, captainId, previousCaptainId: this.captainId,
+      rows: [...commitments].map(([id, n]) => {
+        const added = forced.get(id) || 0, spent = spentOf(id);
+        return { id, vote: n - added, forced: added, score: this._voteScore(id), spent, back: n - spent };
+      }),
+    };
   }
 
   _resolveSuccessfulMutiny() {
@@ -433,12 +550,9 @@ class GameRoom {
     // [إصلاح #3] مقطوع اللسان لا يصبح قبطاناً: عدّه = 0 عند تحديد القبطان (قواعد ص13)
     // [إصلاح #5] مضاعفة Troublemaker تنطبق على تحديد الفائز أيضاً ("للمطيانة الحالية" كلها)
     const counts = [];
-    for (const [pid, n] of this.mutiny.commitments) {
-      if (this.mutiny.peacemakerTarget === pid) continue;
-      if (this.player(pid)?.tongueCut) continue;
-      let v = n;
-      if (this.mutiny.doubledTarget === pid) v = n * 2;
-      if (v > 0) counts.push({ pid, n: v });
+    for (const pid of this.mutiny.commitments.keys()) {
+      const n = this._voteScore(pid);
+      if (n > 0 && !this.player(pid)?.tongueCut) counts.push({ pid, n });
     }
     // حالة حدية: كل الكاشفين مقطوعو اللسان → لا فائز مؤهل، القبطان الحالي يبقى
     if (counts.length === 0) {
@@ -480,33 +594,35 @@ class GameRoom {
 
   _finishMutiny(newCaptainId) {
     // كل المشاركين في مطيانة ناجحة يُسقطون مسدساتهم المكشوفة
+    const spent = new Map();
     for (const [pid, n] of this.mutiny.commitments) {
       const p = this.player(pid);
       let lost = n;
-      if (this.mutiny.peacemakerTarget === pid) lost = 0;          // تُعاد لمخزونه
+      if (this.mutiny.pacified.has(pid)) lost = 0;                 // تُعاد لمخزونه
       if (this.mutiny.strategists.has(pid) && pid !== newCaptainId) lost = 0; // الاستراتيجي يسترجعها
       const oldGuns = p.guns;
-      p.guns = Math.max(0, p.guns - lost);
-      console.log(`[GUNS] ${p.name}: ${oldGuns} -> ${p.guns} (Reason: mutiny lost ${lost})`);
-      this._log(`[سلاح] ${p.name}: تم خصم ${lost} مسدسات (الرصيد: ${p.guns})`);
+      p.guns -= lost;
       this.generalSupply += lost; // [إصلاح #14] المسدسات المرمية تعود للاحتياطي
       // صانع الأسلحة: يسترجع مسدساً واحداً بعد مطيانة ناجحة شارك فيها
       if (p.character?.gunsmithActive && n > 0 && lost > 0) {
         p.guns += 1;
         this.generalSupply -= 1; // [إصلاح #14] (مضمون ≥1 لأن lost ≥ 1)
+        lost -= 1;
       }
+      spent.set(pid, lost);
+      console.log(`[GUNS] ${p.name}: ${oldGuns} -> ${p.guns} (Reason: mutiny)`);
+      this._log(`[سلاح] ${p.name}: تم خصم ${lost} مسدسات (الرصيد: ${p.guns})`);
     }
+    this._publishMutiny(true, newCaptainId, (id) => spent.get(id));
+    const stays = newCaptainId === this.captainId; // [قرار 7] كل المتمردين مقطوعو اللسان
     const nc = this.player(newCaptainId);
     this.captainId = newCaptainId;
     this.lieutenantId = null;
     this.navigatorId = null;
-    this._log(`نجح التمرّد! ${nc.name} هو القبطان الجديد`);
+    this._log(stays ? `نجح التمرّد، ويبقى ${nc.name} قبطانًا` : `نجح التمرّد! ${nc.name} هو القبطان الجديد`);
     // ملاحظة: علامات Off-duty لا تُمرر بعد مطيانة، والجولة تبدأ من جديد
     this.mutiny = null;
-    // [smuggler] حفظ smugglerTarget عبر إعادة تعيين nextMutinyMods — التأثير ينتظر الملاحة حتى بعد مطيانة ناجحة
-    const _smug = this.nextMutinyMods.smugglerTarget;
     this.nextMutinyMods = this._freshMutinyMods();
-    this.nextMutinyMods.smugglerTarget = _smug;
     this.phase = PHASES.APPOINT;
     this._checkPauseForCharacters('before_appoint');
   }
@@ -516,8 +632,7 @@ class GameRoom {
   // [إصلاح #7] لا تعديل على كومة السحب وثمة معاينة Look-Out معلقة
   _assertNoLookoutPending() {
     if (this.lookoutPending) {
-      const w = this.player(this.lookoutPending.playerId);
-      throw new Error(`المراقب (${w?.name || '؟'}) يجب أن يحسم قراره أولاً`);
+      throw new Error('بانتظار قرار بطاقة'); // [قرار 20] لا يُذكر من يعاين ولا أي بطاقة
     }
   }
 
@@ -529,12 +644,11 @@ class GameRoom {
       this._log('أُعيد خلط الأوراق (Deep Sea + Draw Pile)');
     }
 
-    const smug = this.nextMutinyMods.smugglerTarget;
     const draw = (n) => this.drawPile.splice(0, n);
 
-    const capCount = (smug === this.captainId) ? 3 : 2;
-    // R64: حماية بحث الـ Lieutenant ضد null (ملء عشوائي عند قلة اللاعبين)
-    const ltCount = this.lieutenantId ? ((smug === this.lieutenantId) ? 3 : 2) : 0;
+    const capCount = this.smugglerIds.has(this.captainId) ? 3 : 2;
+    // مركز Lieutenant فارغ: تُسحب ورقتاه أيضاً ويُحسم الاختيار بينهما عشوائياً (قواعد: Emergency Navigation)
+    const ltCount = this.smugglerIds.has(this.lieutenantId) ? 3 : 2;
 
     // [إصلاح #13] سحب أوراق القبطان والـ Lieutenant معاً مقدماً (قواعد ص10:
     // "القبطان يسحب أعلى ورقتين... الـ Lieutenant يسحب الورقتين التاليتين") -
@@ -547,60 +661,10 @@ class GameRoom {
       logbook: [],
       played: null,
       archivistUsedBy: new Set(),
-      ltFilledRandomly: false, // R64: علامة ملء الـ Lieutenant عشوائياً
-      navFilledRandomly: false, // R64: علامة ملء الـ Navigator عشوائياً
     };
+    for (const id of [this.captainId, this.lieutenantId]) this.smugglerIds.delete(id); // [قرار 13] سحبوا: انتهى التأثير
     this.phase = PHASES.NAV_CAPTAIN;
     this._checkPauseForCharacters('before_draw'); // Check for Archivist in NAV_CAPTAIN
-  }
-
-  // R64: ملء المراكز الشاغرة عشوائياً عند قلة اللاعبين (دون 3 على السفينة)
-  // القبطان يسحب ورقتين لكل مركز شاغر، يخلطهما، يُبقي واحدة في الـ Logbook ويرمي الأخرى
-  _fillPositionsRandomly() {
-    const captain = this.players.find(p => p.id === this.captainId);
-
-    // ورقة القبطان: إبقاء واحدة عشوائياً في الـ Logbook (القبطان حاضر لكن لا فريق)
-    if (this.nav.captainCards.length > 0) {
-      const capCards = shuffle(this.nav.captainCards);
-      this.nav.logbook.push(capCards[0]);
-      this.discardPile.push(...capCards.slice(1));
-      this.nav.captainCards = [];
-    }
-
-    // ملء الـ Lieutenant عشوائياً إن كان شاغراً
-    if (!this.lieutenantId && !this.nav.ltFilledRandomly) {
-      this._log('R64: ملء الـ Lieutenant عشوائياً (قلة لاعبين)');
-      const [keep, discard] = this._drawTwoAndPick();
-      this.nav.logbook.push(keep);
-      this.discardPile.push(discard);
-      this.lieutenantId = null; // لا Lieutenant بشري
-      this.nav.ltFilledRandomly = true;
-    }
-
-    // ملء الـ Navigator عشوائياً إن كان شاغراً
-    if (!this.navigatorId && !this.nav.navFilledRandomly) {
-      this._log('R64: ملء الـ Navigator عشوائياً (قلة لاعبين)');
-      const [keep, discard] = this._drawTwoAndPick();
-      this.nav.logbook.push(keep);
-      this.discardPile.push(discard);
-      this.navigatorId = null; // لا Navigator بشري
-      this.nav.navFilledRandomly = true;
-    }
-
-    // خلط الـ Logbook واختيار ورقة عشوائية للعب (دور الـ Navigator العشوائي)
-    this.nav.logbook = shuffle(this.nav.logbook);
-    const played = this.nav.logbook[0];
-    this.discardPile.push(...this.nav.logbook.slice(1));
-    this.nav.played = played;
-    this._executeNavigationCard(played);
-  }
-
-  // R64: سحب ورقتين، خلطهما، إرجاع [المُبقاة، المرمية]
-  _drawTwoAndPick() {
-    if (this.drawPile.length < 2) this._emergencyReshuffle();
-    const cards = [this.drawPile.pop(), this.drawPile.pop()];
-    shuffle(cards);
-    return [cards[0], cards[1]]; // المُبقاة، المرمية
   }
 
   // الأرشيفي: القبطان/Lieutenant المختار يرمي أوراقه ويسحب ورقتين جديدتين
@@ -608,69 +672,98 @@ class GameRoom {
   // مسحوبة؛ التفسير الوحيد ذو المعنى = أثناء مرحلتي NAV_CAPTAIN/NAV_LIEUTENANT (كما هنا)
   archivistRedraw(targetId) {
     this._assertNoLookoutPending();
-    const isCap = targetId === this.captainId;
-    const isLt = targetId === this.lieutenantId;
-    if (!isCap && !isLt) throw new Error('غير متاح في هذه المرحلة');
+    const hand = this._handOf(targetId);
+    if (!hand.length) throw new Error('الأوراق لم تعد في يدك');
     if (this.drawPile.length < 2) this._emergencyReshuffle(); // [C03] Trigger reshuffle if < 2
-    if (isCap) {
-      this.discardPile.push(...this.nav.captainCards);
-      this.nav.captainCards = this.drawPile.splice(0, 2);
-    } else {
-      this.discardPile.push(...this.nav.ltCards);
-      this.nav.ltCards = this.drawPile.splice(0, 2);
-    }
+    this.discardPile.push(...hand.splice(0));
+    hand.push(...this.drawPile.splice(0, 2));
+  }
+
+  // أوراق القبطان أو المساعد ما دامت في يده، أي قبل أن يختار منها
+  _handOf(playerId) {
+    if (playerId === this.captainId) return this.nav?.captainCards || [];
+    if (playerId === this.lieutenantId) return this.nav?.ltCards || [];
+    return [];
   }
 
   _emergencyReshuffle() {
     // حالة نادرة: نفدت الأوراق أثناء الملاحة (Archivist/Smuggler/Look-Out)
-    this.drawPile = shuffle(this.discardPile);
+    // [E1] ما بقي في المجموعة يبقى فوق المخلوطة: لا تضيع ورقة من الـ23
+    this.drawPile.push(...shuffle(this.discardPile));
     this.discardPile = [];
     this._log('إعادة خلط طارئة أثناء الملاحة');
   }
 
   captainChoose(playerId, keepIndices) {
     this._assertPhase(PHASES.NAV_CAPTAIN);
-    if (this.pausedForCharacters) throw new Error('بانتظار قرارات الشخصيات');
+    if (this.pausedForCharacters) throw new Error('بانتظار قرار بطاقة');
     if (playerId !== this.captainId) throw new Error('ليس دورك');
     this._chooseKeepOne(this.nav.captainCards, keepIndices);
+    this._endOfferTo(playerId);
     // [إصلاح #13] أوراق الـ Lieutenant مسحوبة مقدماً في _startNavigation
+    if (!this.lieutenantId) {
+      this._chooseKeepOne(this.nav.ltCards, crypto.randomInt(this.nav.ltCards.length));
+      return this._openLogbook();
+    }
     this.phase = PHASES.NAV_LIEUTENANT;
     this._checkPauseForCharacters('before_draw'); // Check for Archivist in NAV_LIEUTENANT
   }
 
   lieutenantChoose(playerId, keepIndices) {
     this._assertPhase(PHASES.NAV_LIEUTENANT);
-    if (this.pausedForCharacters) throw new Error('بانتظار قرارات الشخصيات');
+    if (this.pausedForCharacters) throw new Error('بانتظار قرار بطاقة');
     if (playerId !== this.lieutenantId) throw new Error('ليس دورك');
     this._chooseKeepOne(this.nav.ltCards, keepIndices);
+    this._endOfferTo(playerId);
+    return this._openLogbook();
+  }
+
+  _openLogbook() {
     // الـ Logbook يُخلط (رقمياً: ترتيب عشوائي)
     this.nav.logbook = shuffle(this.nav.logbook);
     this.phase = PHASES.NAV_NAVIGATOR;
+    if (!this.navigatorId) return this._playFromLogbook(crypto.randomInt(this.nav.logbook.length));
+  }
+
+  // اختار ورقته بدل أن يجيب عن عرض الأرشيفي: انتهى العرض [N11]
+  _endOfferTo(playerId) {
+    if (this.archivistOffer?.targetId === playerId) this.archivistOffer = null;
   }
 
   _chooseKeepOne(cards, keepIndex) {
-    if (keepIndex < 0 || keepIndex >= cards.length) throw new Error('اختيار غير صالح');
+    if (!Number.isInteger(keepIndex) || keepIndex < 0 || keepIndex >= cards.length) throw new Error('اختيار غير صالح'); // [N2]
     const kept = cards[keepIndex];
     cards.forEach((c, i) => { if (i !== keepIndex) this.discardPile.push(c); });
+    cards.length = 0; // اليد فرغت: لا تُعاد الأوراق مرتين لاحقاً
     this.nav.logbook.push(kept);
   }
 
   navigatorChoose(playerId, keepIndex) {
     this._assertPhase(PHASES.NAV_NAVIGATOR);
     if (playerId !== this.navigatorId) throw new Error('ليس دورك');
-    if (keepIndex < 0 || keepIndex > 1) throw new Error('اختيار غير صالح');
+    if (!Number.isInteger(keepIndex) || keepIndex < 0 || keepIndex >= this.nav.logbook.length) throw new Error('اختيار غير صالح');
+    return this._playFromLogbook(keepIndex);
+  }
+
+  _playFromLogbook(keepIndex) {
     const played = this.nav.logbook[keepIndex];
     const discarded = this.nav.logbook[1 - keepIndex];
     this.discardPile.push(discarded);
+    this.nav.logbook = [];
     this.nav.played = played;
+    // من أبحر فعلاً، ولو انتقلت القبطانية بعدها في نفس الجولة: لعلامات الاستراحة
+    this.nav.sailed = { captain: this.captainId, lieutenant: this.lieutenantId, navigator: this.navigatorId };
     return this._executeNavigationCard(played);
   }
 
   // رفض الأوامر: الـ Navigator يقفز من السفينة
   denyCommand(playerId) {
     this._assertPhase(PHASES.NAV_NAVIGATOR);
-    if (playerId !== this.navigatorId) throw new Error('فقط الـ Navigator يرفض الأوامر');
+    if (playerId !== this.navigatorId) throw new Error('فقط الملّاح يرفض الأوامر');
     const nav = this.player(playerId);
+    // [E9] من بقي ليصبح ملاح طوارئ؟ إن لم يبق أحد تبدأ الملاحة فوراً ومركز الملاح يُحسم عشوائياً
+    const candidates = this.alivePlayers.filter(p => ![playerId, this.captainId, this.lieutenantId].includes(p.id));
+    if (!candidates.length && this.lookoutPending?.playerId !== playerId) this._assertNoLookoutPending();
     // كلتا الورقتين للـ Deep Sea
     this.discardPile.push(...this.nav.logbook);
     this.nav.logbook = [];
@@ -679,9 +772,28 @@ class GameRoom {
     this._log(`${nav.name} رفض الأوامر وقفز من السفينة!`);
     // ملاحظة قانونية: قائد أتباع الطائفة لا يفوز بالقفز حتى على مساحة Feed the Kraken
     this.navigatorId = null;
+    this._onEliminated(nav);
+    if (!candidates.length) {
+      this.isEmergencyNav = true;
+      this.phase = PHASES.APPOINT;
+      this._log('لا أحد متاح كملاح طوارئ - المركز يُحسم عشوائياً');
+      this.triggerStartNavigation();
+      return { emergencyNeeded: false };
+    }
     this.phase = PHASES.APPOINT; // مؤقتاً: القبطان يختار Emergency Navigator
     this.pending = { type: 'emergency_navigator' };
     return { emergencyNeeded: true };
+  }
+
+  // [E8] لاعب خرج من السفينة: لا يجوز أن تبقى اللعبة بانتظار قرار منه
+  _onEliminated(p) {
+    this.smugglerIds.delete(p.id); // [ف26] انتهى ما كان ينتظره، ولا ينتقل لأحد
+    if (this.lookoutPending?.playerId === p.id) this.lookoutPending = null;
+    if (this.archivistOffer?.targetId === p.id) this.archivistOffer = null;
+    if (this.pausedForCharacters?.decisions[p.id] === 'pending') {
+      this.pausedForCharacters.decisions[p.id] = 'skipped';
+      this._checkPauseResolution();
+    }
   }
 
   setEmergencyNavigator(captainId, navId) {
@@ -718,27 +830,19 @@ class GameRoom {
     return { fromHex, dest };
   }
 
-  // أداة الراوي move_ship: الآن يُسمح فقط بنقل السفينة إلى إحدى المخارج
-  // (أو ثابت نصر) قد يكون أي هدف في exits الحالية — يبقي قاعدة "اتبع السهم".
+  // أداة الراوي move_ship: إلى إحدى مخارج الخلية الحالية فقط — يبقي قاعدة "اتبع السهم".
   _applyLegalShipMove(targetHexId) {
-    if (!targetHexId || typeof targetHexId !== 'string') {
-      throw new Error('move_ship يتطلب hexId صالح');
-    }
     const fromHex = this.map[this.shipHex];
-    if (!fromHex) throw new Error('السفينة على خلية غير معروفة: ' + this.shipHex);
-    const exits = Object.values(fromHex.exits);
-    if (!exits.includes(targetHexId)) {
-      throw new Error(`move_ship: ${targetHexId} ليس مخرجاً من ${this.shipHex} (الأهداف: ${exits.join(', ')})`);
+    if (typeof targetHexId !== 'string' || !fromHex || !Object.values(fromHex.exits).includes(targetHexId)) {
+      throw new Error('السفينة لا تنتقل إلا إلى خانة مجاورة أمامها');
     }
-    if (isVictory(targetHexId)) {
-      this.shipHex = targetHexId;
-      return;
-    }
-    if (!isValidExit(fromHex, targetHexId, this.map)) {
-      throw new Error(`move_ship: ${targetHexId} يخالف قاعدة الخطوة الواحدة`);
-    }
+    // الوصول إلى خانة فوز ينهي اللعبة، وهذا من أداة إنهاء اللعبة لا من نقل السفينة
+    if (isVictory(targetHexId) || LANDING_WINS[this.map[targetHexId]?.num]) throw new Error('هذه خانة فوز، ولا تُنقل السفينة إليها يدويًا. لإنهاء اللعبة استخدم زر «إنهاء اللعبة بنتيجة»');
+    if (!isValidExit(fromHex, targetHexId, this.map)) throw new Error('السفينة لا تنتقل إلا إلى خانة مجاورة أمامها');
     this.shipHex = targetHexId;
   }
+
+  _hasOtherAlive() { return this.alivePlayers.some(p => p.id !== this.captainId); }
 
   _executeNavigationCard(card) {
     // الورقة المكشوفة تصبح résumé أمام القبطان - لا تعود للمجموعة أبداً
@@ -762,9 +866,10 @@ class GameRoom {
     const toHex = this.map[dest];
 
     // [C01] Immediate Victory on Landing Spaces
-    if (toHex.num === 31) return this._endGame(VICTORY.CULT, 'وصلت السفينة إلى الكراكن!');
-    if ([22, 26, 29].includes(toHex.num)) return this._endGame(VICTORY.PIRATE, 'وصلت السفينة إلى خليج القراصنة!');
-    if ([25, 28, 30].includes(toHex.num)) return this._endGame(VICTORY.SAILOR, 'وصلت السفينة إلى مياه البحارة!');
+    if (LANDING_WINS[toHex.num]) {
+      this.shipHex = dest; // [E17] تُرسم حيث انتهت الرحلة
+      return this._endGame(...LANDING_WINS[toHex.num]);
+    }
     // عبور خط الإمداد → كل لاعب يستعيد مسدساته حتى 3
     // [توحيد الخرائط] خط الإمداد موجود دائماً (خريطة Long موحّدة - قواعد ص12)
     if (BEFORE_SUPPLY_LINE.has(fromHex.num) && !BEFORE_SUPPLY_LINE.has(toHex.num) && !this.supplyLineCrossed) {
@@ -782,7 +887,8 @@ class GameRoom {
     this.shipHex = dest;
 
     // II. هل في المساحة الجديدة Map Action لم يُستخدم؟
-    if (toHex.action && !this.usedMapActions.has(dest)) {
+    // [N107] كل أحداث الخريطة وMermaid وTelescope تتطلب لاعباً آخر؛ إن لم يوجد تُتخطى
+    if (toHex.action && !this.usedMapActions.has(dest) && this._hasOtherAlive()) {
       this.pending = { type: 'map_action', action: toHex.action, hexId: dest, card };
       this.phase = PHASES.MAP_ACTION;
       return { mapAction: toHex.action };
@@ -835,6 +941,7 @@ class GameRoom {
       case C.MAP_ACTIONS.FEED_THE_KRAKEN: {
         target.alive = false;
         target.eliminated = 'kraken';
+        this._onEliminated(target);
         this._log(`${target.name} أُلقي للكراكن!`);
         // إذا كان قائد أتباع الطائفة → الطائفة تفوز فوراً
         if (target.faction === C.FACTIONS.CULT_LEADER) {
@@ -848,68 +955,61 @@ class GameRoom {
 
     this.pending = null;
     const after = this._executeCardAction(card);
+    // [E2] سرّان لشخصين في خطوة واحدة (فحص كابينة ثم مراسم الفحص): يُسلَّم كل واحد لصاحبه
+    if (result.secretFor && after?.secretFor) return { ...after, first: result };
     return { ...result, ...after };
   }
 
   // ============ Navigation Card Actions ============
 
-  skipSpiritualist(playerId) {
-    const p = this.player(playerId);
-    if (!p || p.character?.id !== 'spiritualist') throw new Error('فقط الروحاني يمتلك هذه الصلاحية');
-    if (!this.spiritualistWindowActive) throw new Error('لا توجد نافذة انتظار');
-    this.spiritualistWindowActive = false;
-    this.pending = null;
-    this._log(`${p.name} تخطى استخدام بطاقة الروحاني`);
+  // نهاية جولة الملاحة، بعد الحدث أو المراسم وقبل الخروج من الجولة:
+  // [ف21] في جولة الورقة الصفراء تُتاح بطاقة الروحاني هنا، والأهلية والأرصدة تُحسب في هذه اللحظة
+  _finishTurn() {
+    if (this.phase !== PHASES.GAME_OVER && this.nav?.played?.color === 'yellow') {
+      this.pending = null;
+      if (this._checkPauseForCharacters('yellow_turn')) {
+        this.phase = PHASES.CARD_ACTION;
+        return {};
+      }
+    }
     return this._finishRound();
   }
 
   _executeCardAction(card) {
-    const tryFinish = () => {
-      if (card.color === 'yellow') {
-        const sp = this.players.find(p => p.alive && p.character?.id === 'spiritualist' && !p.character.revealed);
-        if (sp) {
-          this.spiritualistWindowActive = true;
-          this.phase = PHASES.CARD_ACTION;
-          this.pending = { type: 'card_action', action: 'spiritualist_wait' };
-          this._log('بانتظار بطاقة الروحاني...');
-          return { cardAction: 'spiritualist_wait' };
-        }
-      }
-      return this._finishRound();
-    };
-
     switch (card.action) {
       case C.NAV_ACTIONS.DRUNK: {
         this._applyDrunk();
-        return tryFinish();
+        return this._finishTurn();
       }
       case C.NAV_ACTIONS.ARMED: {
         const nav = this.player(this.navigatorId);
         // [إصلاح #14] من الاحتياطي العام؛ إن نفد فلا مسدس (ندرة فيزيائية)
-        if (nav && this.generalSupply >= 1) {
+        if (nav?.alive && this.generalSupply >= 1) { // [قرار 17] المستبعد لا يأخذ ولا يخسر، والمنقطع مثل غيره
           nav.guns += 1; this.generalSupply -= 1;
           this._log(`${nav.name} (Navigator) حصل على مسدس`);
         }
-        return tryFinish();
+        return this._finishTurn();
       }
       case C.NAV_ACTIONS.DISARMED: {
         const nav = this.player(this.navigatorId);
-        if (nav && nav.guns > 0) {
+        if (nav?.alive && nav.guns > 0) {
           const oldGuns = nav.guns;
           nav.guns = Math.max(0, nav.guns - 1);
           this.generalSupply += 1; // [إصلاح #14]
           console.log(`[GUNS] ${nav.name}: ${oldGuns} -> ${nav.guns} (Reason: disarmed)`);
           this._log(`${nav.name} (Navigator) فقد مسدساً (الرصيد: ${nav.guns})`);
         }
-        return tryFinish();
+        return this._finishTurn();
       }
       case C.NAV_ACTIONS.MERMAID: {
+        if (!this._hasOtherAlive()) return this._finishTurn();
         // القبطان يختار لاعباً يرى آخر 3 أوراق في الـ Deep Sea
         this.pending = { type: 'card_action', action: 'mermaid' };
         this.phase = PHASES.CARD_ACTION;
         return { cardAction: 'mermaid' };
       }
       case C.NAV_ACTIONS.TELESCOPE: {
+        if (!this._hasOtherAlive()) return this._finishTurn();
         this.pending = { type: 'card_action', action: 'telescope', stage: 'pick_player' };
         this.phase = PHASES.CARD_ACTION;
         return { cardAction: 'telescope' };
@@ -919,11 +1019,11 @@ class GameRoom {
         return this._startCultRitual();
       }
       default:
-        return tryFinish();
+        return this._finishTurn();
     }
   }
 
-  _applyDrunk() {
+  _applyDrunk(reason = 'Drunk!') {
     // القبطان يفقد منصبه. الدور ينتقل مع عقارب الساعة لأول لاعب بأقل résumées
     // اللاعب مقطوع اللسان يُتجاهل عند تحديد القبطان عبر Drunk
     // [F11] استبعاد القبطان الحالي من حساب الحد الأدنى للـ résumées (قواعد ص14: "القبطان يفقد منصبه")
@@ -939,7 +1039,7 @@ class GameRoom {
       const cand = ordered[(startIdx + i) % n];
       if (cand.alive && !cand.tongueCut && cand.resumes.length === minResumes) {
         this.captainId = cand.id;
-        this._log(`Drunk! ${cand.name} هو القبطان الجديد`);
+        this._log(`${reason} ${cand.name} هو القبطان الجديد`);
         return;
       }
     }
@@ -949,7 +1049,7 @@ class GameRoom {
       const cand = ordered[(startIdx + i) % n];
       if (cand.id !== this.captainId && cand.alive && !cand.tongueCut) {
         this.captainId = cand.id;
-        this._log(`Drunk! ${cand.name} هو القبطان الجديد (لا مرشح بالحد الأدنى)`);
+        this._log(`${reason} ${cand.name} هو القبطان الجديد (لا مرشح بالحد الأدنى)`);
         return;
       }
     }
@@ -988,6 +1088,7 @@ class GameRoom {
   telescopeDecide(playerId, discard) {
     if (this.pending?.action !== 'telescope' || this.pending.stage !== 'decide') throw new Error('غير متاح');
     if (playerId !== this.pending.targetId) throw new Error('ليس دورك');
+    if (typeof discard !== 'boolean') throw new Error('اختر: ترمي الورقة أو تبقيها'); // [N303]
     if (discard) {
       const c = this.drawPile.shift();
       this.discardPile.push(c);
@@ -995,25 +1096,38 @@ class GameRoom {
     } else {
       this._log('Telescope: بقيت الورقة العلوية مكانها');
     }
+    const { lookoutQueue } = this.pending;
     this.pending = null;
-    return this._finishRound();
+    return { ...this._finishRound(), ...this._openQueuedPeek(lookoutQueue) };
+  }
+
+  // [ف27] تُفحص الأهلية من جديد لحظة فتح المعاينة. المنقطع تبقى بطاقته له ويطلبها إذا رجع. السر لصاحبها وحده، ولا يعلم صاحب التلسكوب أنها بدأت
+  _openQueuedPeek(playerId) {
+    const p = playerId && this.player(playerId);
+    if (!p?.alive || !p.connected || p.character?.id !== 'lookout' || p.character.revealed || this.phase === PHASES.GAME_OVER) return {};
+    const { secretFor, info } = this.activateCharacter(playerId);
+    return { secretFor, info };
   }
 
   // ============ مراسم الـ Cult ============
+
+  // سطر عام واحد لنهاية أي مراسم، نُفّذت أم لا: لا يذكر لاعباً ولا فريقاً ولا سبباً
+  _logRitualEnd() { this._log('انتهت المراسم'); }
 
   _startCultRitual() {
     const ritual = this.cultRitualDeck.pop();
     if (!ritual) {
       this._log('لا مراسم متبقية');
-      return this._finishRound();
+      return this._finishTurn();
     }
     const leader = this.players.find(p => p.faction === C.FACTIONS.CULT_LEADER);
     this._log(`Cult Uprising! كُشفت مراسم: ${ritual}`);
     // [إصلاح #9] قائد أتباع الطائفة خارج اللعبة (غرق/كراكن) → المراسم تُكشف وتُهدر بلا تنفيذ
     // (الميت ملزم بالصمت - قواعد ص12 - فلا يجوز له أداء مراسم)
     if (!leader || !leader.alive) {
-      this._log('قائد أتباع الطائفة خارج اللعبة - المراسم تُهدر');
-      return this._finishRound();
+      this._log('قائد أتباع الطائفة خارج اللعبة - المراسم تُهدر', true); // للراوي فقط
+      this._logRitualEnd();
+      return this._finishTurn();
     }
     this.phase = PHASES.CULT_RITUAL;
     this.pending = { type: 'cult_ritual', ritual };
@@ -1028,6 +1142,8 @@ class GameRoom {
         const team = [this.captainId, this.lieutenantId, this.navigatorId]
           .filter(Boolean)
           .map(id => { const p = this.player(id); return { name: p.name, faction: p.faction }; });
+        // عضو رآه القائد هنا صار معروفاً له، فلا يُعرض عليه للتحويل
+        for (const id of [this.captainId, this.lieutenantId, this.navigatorId]) this._leaderKnows(leader, this.player(id));
         this.pending = { type: 'cult_ritual', ritual, awaitingAck: true };
         return { ritual, secretFor: leader.id, info: { type: 'cult_cabin_search', team } };
       }
@@ -1042,16 +1158,21 @@ class GameRoom {
     const leader = this.player(leaderId);
     if (!leader || leader.faction !== C.FACTIONS.CULT_LEADER) throw new Error('فقط قائد أتباع الطائفة');
     if (!leader.alive) throw new Error('قائد أتباع الطائفة خارج اللعبة'); // [إصلاح #9]
-    const total = Object.values(allocations).reduce((a, b) => a + b, 0);
+    // [N13][E6] كل شيء يُفحص قبل نقل أي مسدس: أعداد صحيحة موجبة، ولاعبون على السفينة، والمجموع ضمن الثلاثة والاحتياطي
+    if (!allocations || typeof allocations !== 'object' || Array.isArray(allocations)) throw new Error('توزيع غير صالح');
+    const gifts = Object.entries(allocations).map(([pid, n]) => {
+      const p = this.player(pid);
+      if (!p?.alive || !Number.isInteger(n) || n < 0) throw new Error('توزيع غير صالح');
+      return { p, n };
+    });
+    const total = gifts.reduce((sum, g) => sum + g.n, 0);
     if (total > 3) throw new Error('3 مسدسات كحد أقصى');
     if (total > this.generalSupply) throw new Error('الاحتياطي العام لا يكفي'); // [إصلاح #14]
-    for (const [pid, n] of Object.entries(allocations)) {
-      const p = this.player(pid);
-      if (p && p.alive) { p.guns += n; this.generalSupply -= n; }
-    }
+    for (const { p, n } of gifts) { p.guns += n; this.generalSupply -= n; }
     this._log('وُزّع مخبأ أسلحة الطائفة سراً');
+    this._logRitualEnd();
     this.pending = null;
-    return this._finishRound();
+    return this._finishTurn();
   }
 
   cultConvert(leaderId, targetId) {
@@ -1062,17 +1183,25 @@ class GameRoom {
     const target = this.player(targetId);
     if (!target || !target.alive) throw new Error('هدف غير صالح');
     if (target.examined) throw new Error('هذا اللاعب غير قابل للتحويل (خضع لفحص)');
-    if (target.faction === C.FACTIONS.CULT_LEADER || target.faction === C.FACTIONS.CULTIST)
-      throw new Error('بالفعل في الطائفة');
+    if (target === leader || leader.knownCultists?.some(q => q.id === target.id)) throw new Error('بالفعل في الطائفة');
+    // [قرار الإغلاق 2] قد يكون العضو الأصلي في لعبة 11 الذي لا يعرفه القائد: يتعارفان، ولا يزيد أحد، ولا يُقال للقائد
+    // ولا للبقية شيء مختلف. الراوي وحده يرى الفرق
+    const joined = target.faction !== C.FACTIONS.CULTIST;
     target.faction = C.FACTIONS.CULTIST;
     target.knownCultLeader = leader.name; // [C02] Persistent Cultist Conversion
-    if (!leader.knownCultists) leader.knownCultists = [];
-    leader.knownCultists.push({ id: target.id, name: target.name });
+    this._leaderKnows(leader, target);
 
-    this._log(`تحويل سري: انضم عضو جديد للطائفة`, true);
+    this._log(joined ? 'تحويل سري: انضم عضو جديد للطائفة' : 'تحويل سري: اختار القائد عضو الطائفة الأصلي، ولم ينضم أحد', true);
+    this._logRitualEnd();
     this.pending = null;
-    const after = this._finishRound();
+    const after = this._finishTurn();
     return { secretFor: targetId, info: { type: 'converted', leader: leader.name }, ...after };
+  }
+
+  _leaderKnows(leader, p) {
+    if (p?.faction !== C.FACTIONS.CULTIST) return;
+    leader.knownCultists ||= [];
+    if (!leader.knownCultists.some(q => q.id === p.id)) leader.knownCultists.push({ id: p.id, name: p.name });
   }
 
   // [إصلاح #11] قائد أتباع الطائفة يؤكد انتهاءه من الاطلاع على فرق فريق الملاحة
@@ -1081,16 +1210,20 @@ class GameRoom {
     const leader = this.player(leaderId);
     if (!leader || leader.faction !== C.FACTIONS.CULT_LEADER) throw new Error('فقط قائد أتباع الطائفة');
     this.pending = null;
-    this._log('انتهى قائد أتباع الطائفة من الاطلاع');
-    return this._finishRound();
+    this._logRitualEnd();
+    return this._finishTurn();
   }
 
-  // قائد أتباع الطائفة يمكنه تخطي التحويل (لا يوجد هدف مناسب)
+  // [قرار 18] القائد وحده يتخطى، ولا يتخطى التحويل ما دام لاعب واحد قابلاً له
   cultSkipRitual(leaderId) {
     if (this.pending?.type !== 'cult_ritual') throw new Error('غير متاح');
+    if (this.player(leaderId)?.faction !== C.FACTIONS.CULT_LEADER) throw new Error('فقط قائد أتباع الطائفة');
+    if (!this._maySkipRitual()) throw new Error('يوجد لاعب يمكن تحويله - اختر واحداً');
+    const why = this.pending.ritual === 'conversion' ? 'لا أحد قابل للتحويل - ' : '';
     this.pending = null;
-    this._log('تخطّى قائد أتباع الطائفة المراسم');
-    return this._finishRound();
+    this._log(`${why}تخطّى قائد أتباع الطائفة المراسم`, true); // للراوي فقط
+    this._logRitualEnd(); // [ف18]
+    return this._finishTurn();
   }
 
   // ============ المرحلة 4: Off-Duty ونهاية الجولة ============
@@ -1099,19 +1232,24 @@ class GameRoom {
     if (this.phase === PHASES.GAME_OVER) return { gameOver: true };
 
     // توزيع علامات Off-Duty حسب عدد اللاعبين عند بدء اللعبة
-    const roles = C.offDutyRoles(this.startingPlayerCount);
-    for (const p of this.players) p.offDuty = false; // السابقون يعودون متاحين
-    const roleMap = { captain: this.captainId, lieutenant: this.lieutenantId, navigator: this.navigatorId };
-    for (const r of roles) {
-      const p = this.player(roleMap[r]);
-      if (p && p.alive) p.offDuty = true;
+    // [C3] لمن أبحر فعلاً. جولة أنهاها الراوي قبل الإبحار لا تغيّر العلامات (قواعد: تُنقل بعد الملاحة فقط)
+    const sailed = this.nav?.sailed;
+    if (sailed) {
+      for (const p of this.players) p.offDuty = false; // السابقون يعودون متاحين
+      for (const r of C.offDutyRoles(this.startingPlayerCount)) {
+        const p = this.player(sailed[r]);
+        if (p?.alive) p.offDuty = true;
+      }
     }
+
+    if (!this.player(this.captainId)?.alive) this._applyDrunk('خلافة القبطان:');
 
     // إعادة تعيين الأدوار وتعديلات الجولة
     this.lieutenantId = null;
     this.navigatorId = null;
+    this._returnHands();
     this.nav = null;
-    this.archivistOffer = null;
+    this._closeOpenDecisions(); // [B10] سؤال من جولة منتهية لا يبقى مفتوحاً
     this.nextMutinyMods = this._freshMutinyMods();
     // [C16] ضمان إغلاق النافذة في نهاية الجولة (لأمان الحالة)
     this.afterAppointWindow = false;
@@ -1123,6 +1261,10 @@ class GameRoom {
   }
 
   _endGame(victory, reason = null) {
+    // [N102] لعبة منتهية تبقى منتهية: لا سؤال ولا عرض ولا أوراق معلّقة
+    this._returnHands();
+    this._closeOpenDecisions();
+    this.lookoutPending = null;
     this.phase = PHASES.GAME_OVER;
     this.winner = victory;
     this.winReason = reason || `وصلت السفينة إلى ${victory}`;
@@ -1132,9 +1274,84 @@ class GameRoom {
 
   // ============ تفعيل بطاقات الشخصيات ============
 
+  // هل يقبل السيرفر بطاقة من هذا النوع الآن، من جهة التوقيت وحده
+  _cardTimeOk(p, def) {
+    const t = def.timing;
+    const inAppoint = this.phase === PHASES.APPOINT;
+    const inLoyalty = this.phase === PHASES.LOYALTY_COMMIT;
+    // [C05] نافذة after_reveal تقتصر على POST_REVEAL فقط — لا تتسرب إلى MUTINY_TIE
+    const afterReveal = this.phase === PHASES.POST_REVEAL;
+    const beforeDraw = inLoyalty || inAppoint; // قبل سحب الأوراق فعلياً
+    // [C09] النافذة الصفراء تقتصر على الورقة الصفراء المشغولة فقط — لا تمتد لمراسم الطائفة المعلّق
+    const yellowTurn = this.nav?.played?.color === 'yellow';
+
+    return (t === 'anytime') ||
+      (t === 'before_appoint' && inAppoint && !this.lieutenantId) ||
+      // [C16] after_appoint تُقيّد بالعلم العابر afterAppointWindow — يُضبط عند التعيين ويُلغى عند أول commitGuns
+      //       (يُزيل الفرع الميت C13: inAppoint && this.lieutenantId غير قابل للتحقق لأن appointTeam يقلب المرحلة تزامنياً)
+      (t === 'after_appoint' && !!this.afterAppointWindow) ||
+      (def.id === 'bosun' && this._bosunMaySwap()) || // [قرار 10] حتى سحب الأوراق
+      this._isAskedNow(p.id) || // من سألته اللعبة عن بطاقته الآن يُقبل جوابه الآن [B1]
+      (t === 'before_draw' && (beforeDraw || (def.id === 'archivist' && (this.phase === PHASES.NAV_CAPTAIN || this.phase === PHASES.NAV_LIEUTENANT)))) ||
+      (t === 'after_reveal' && afterReveal) ||
+      (t === 'yellow_turn' && yellowTurn);
+  }
+
+  // [B8][E12] ما يقدر صاحب البطاقة عليه الآن فعلاً: { usable, first?, second? } والقوائم معرّفات من يقبلهم السيرفر.
+  // الصفحة تعرضها كما هي، والسيرفر يفحص من جديد عند التفعيل. قبل وقت البطاقة: usable = false، والأسماء الممكنة لمن يختار مبكراً
+  _cardNow(p) {
+    const ids = (ok) => this.alivePlayers.filter(ok).map(q => q.id);
+    const other = (q) => q !== p, mods = this.nextMutinyMods;
+    // [قرار 15] قبل كشف القبضات: من الأرصدة المعلنة وحدها. القائمة لا تقول من وضع مسدساته في قبضته
+    const { shown, revealed } = this.mutiny || {}, secret = !!this.mutiny && !revealed;
+    const free = (q) => (secret && q !== p ? (shown ? shown.guns.get(q.id) : q.guns) : this._getUncommittedGuns(q)) > 0;
+    if (!p.alive || !p.character) return { usable: false };
+    if (this._consultantMustRepick(p.id)) return { usable: true, first: this.appointableCrew().map(q => q.id) };
+    const def = CHARACTER_BY_ID[p.character.id];
+    const early = [PHASES.LOBBY, PHASES.GATHERING, PHASES.GAME_OVER].includes(this.phase);
+    if (early || p.character.revealed) return { usable: false };
+    const open = this._cardTimeOk(p, def), mutiny = this.mutiny;
+    const when = (ok) => ({ usable: open && ok });
+    const pick = (first, ok = true) => ({ usable: open && ok && first.length > 0, first });
+    const pair = (first) => ({ usable: open && first.length > 1, first, second: first });
+    switch (def.id) {
+      case 'kleptomaniac': return this.voteOpen ? { usable: false } : pick(ids(q => other(q) && free(q)));
+      case 'gunslinger': return when((shown ? shown.supply : this.generalSupply) > 0);
+      case 'gunsmith': return when(free(p));
+      case 'troublemaker': return pick(ids(q => !mutiny?.doubled.has(q.id)), !!mutiny);
+      case 'peacemaker': return pick(ids(q => !mutiny?.pacified.has(q.id)), !!mutiny);
+      case 'rabble_rouser': return when(!!mutiny && !mutiny.halved);
+      case 'master_strategist': return when(!!mutiny && !mutiny.strategists.has(p.id));
+      case 'instigator': return pick(ids(q => q.id !== this.captainId && (!revealed || this._canAddToFist(q) > 0)), !!mutiny); // [قرار الإغلاق 1] صاحبها مثل غيره
+      case 'minstrel': return pair(ids(q => other(q) && q.id !== this.captainId && !mods.excluded.has(q.id)));
+      case 'agitator': return pair(ids(q => other(q) && !mods.mustReveal.has(q.id)));
+      case 'equalizer': return when(!mods.equalizer);
+      case 'smuggler': return pick([this.captainId, this.lieutenantId].filter(id => id && !this.smugglerIds.has(id)));
+      case 'archivist': {
+        const drawn = [PHASES.NAV_CAPTAIN, PHASES.NAV_LIEUTENANT].includes(this.phase);
+        const first = [this.captainId, this.lieutenantId].filter(id => id && (!drawn || this._handOf(id).length));
+        return { usable: open && drawn && !this.archivistOffer && first.length > 0, first };
+      }
+      case 'consultant': return pick(this.appointableCrew().filter(q => other(q) && q.id !== mods.consultantLtPick).map(q => q.id));
+      case 'bosun': return when(this._bosunMaySwap());
+      case 'herbalist': {
+        const first = this.players.filter(q => q.offDuty).map(q => q.id), second = ids(q => !q.offDuty);
+        return { usable: open && first.length > 0 && second.length > 0, first, second };
+      }
+      case 'lookout': return when(!this.lookoutPending && this.pending?.lookoutQueue !== p.id);
+      case 'mentor': return pick(ids(q => other(q) && q.character?.revealed));
+      case 'spiritualist': return pair(ids(q => other(q) && free(q)));
+      case 'debt_collector': return pick(ids(q => other(q) && free(q) && [this.captainId, this.lieutenantId, this.navigatorId].includes(q.id)));
+      case 'chief_cook': return when(!mutiny?.commitments.size);
+      default: return when(true);
+    }
+  }
+
   activateCharacter(playerId, payload = {}) {
     const p = this.player(playerId);
     if (!p || !p.alive) throw new Error('لاعب غير صالح');
+    if ([PHASES.LOBBY, PHASES.GATHERING, PHASES.GAME_OVER].includes(this.phase)) throw new Error('البطاقات تُستخدم أثناء الرحلة فقط'); // [N8][N204]
+    if (this._consultantMustRepick(playerId)) return this._consultantRepick(p, payload.ltId);
     const ch = p.character;
     if (!ch || ch.revealed) throw new Error('البطاقة مكشوفة بالفعل');
     const def = CHARACTER_BY_ID[ch.id];
@@ -1149,34 +1366,17 @@ class GameRoom {
       };
     };
 
-    // فحوصات التوقيت الأساسية (الراوي يستطيع التجاوز عبر override)
-    const t = def.timing;
-    const inAppoint = this.phase === PHASES.APPOINT;
-    const inLoyalty = this.phase === PHASES.LOYALTY_COMMIT;
-    // [C05] نافذة after_reveal تقتصر على POST_REVEAL فقط — لا تتسرب إلى MUTINY_TIE
-    const afterReveal = this.phase === PHASES.POST_REVEAL;
-    const beforeDraw = inLoyalty || inAppoint; // قبل سحب الأوراق فعلياً
-    // [C09] النافذة الصفراء تقتصر على الورقة الصفراء المشغولة فقط — لا تمتد لمراسم الطائفة المعلّق
-    const yellowTurn = this.nav?.played?.color === 'yellow';
-
-    const ok =
-      (t === 'anytime') ||
-      (t === 'before_appoint' && inAppoint && !this.lieutenantId) ||
-      // [C16] after_appoint تُقيّد بالعلم العابر afterAppointWindow — يُضبط عند التعيين ويُلغى عند أول commitGuns
-      //       (يُزيل الفرع الميت C13: inAppoint && this.lieutenantId غير قابل للتحقق لأن appointTeam يقلب المرحلة تزامنياً)
-      (t === 'after_appoint' && !!this.afterAppointWindow) ||
-      (t === 'before_draw' && (beforeDraw || (def.id === 'archivist' && (this.phase === PHASES.NAV_CAPTAIN || this.phase === PHASES.NAV_LIEUTENANT)))) ||
-      (t === 'after_reveal' && afterReveal) ||
-      (t === 'yellow_turn' && yellowTurn);
-    if (!ok && !payload.narratorOverride) throw new Error(`توقيت غير صالح لبطاقة ${def.nameAr}`);
+    if (!this._cardTimeOk(p, def)) throw new Error(`توقيت غير صالح لبطاقة ${def.nameAr}`);
 
     // [C11] Validation-only preamble: لا تُغيّر أي حالة هنا قبل التحقق من النجاح.
     // costGun يُتحقق فقط من الكفاية؛ الدفع الفعلي يتم داخل الحالة gunsmith عند النجاح.
-    if (def.costGun && p.guns < 1) throw new Error('تحتاج مسدساً لتفعيل هذه البطاقة');
+    if (def.costGun && this._getUncommittedGuns(p) < 1) throw new Error('تحتاج مسدساً خارج قبضتك لتفعيل هذه البطاقة'); // [C5]
 
     // انتقال الترتيب إلى: Validate → Execute → Reveal → Log (لكل حالة على حدة).
     switch (ch.id) {
       case 'kleptomaniac': {
+        // [قرار 8][ف10] قبل فحص الهدف: الرفض واحد للجميع، فلا يُعرف منه ما في القبضات
+        if (this.voteOpen) throw new Error('السرقة ممنوعة أثناء التصويت، إلى أن تُحسم النتيجة');
         const t2 = this.player(payload.targetId);
         if (!t2 || !t2.alive || t2.eliminated) throw new Error('هدف غير صالح');
         // لا يمكن سرقة النفس — "اختر لاعباً" يعني لاعباً آخر
@@ -1210,7 +1410,7 @@ class GameRoom {
         const oldGuns = p.guns;
         p.guns = Math.max(0, p.guns - 1); this.generalSupply += 1; // [إصلاح #14]
         console.log(`[GUNS] ${p.name}: ${oldGuns} -> ${p.guns} (Reason: gunsmith activation)`);
-        this._log(`[سلاح] خصم مسدس لتفعيل صانع الأسلحة لـ ${p.name} (الرصيد: ${p.guns})`);
+        this._log(`[سلاح] خصم مسدس لتفعيل صانع الأسلحة لـ ${p.name} (الرصيد: ${p.guns})`, this.voteOpen); // الأرصدة مثبتة أثناء التصويت
         ch.gunsmithActive = true;
         ch.revealed = true;
         setLastActivated(`تأثير القدرة: تجهيز وتذخير مسدس إضافي`);
@@ -1219,7 +1419,7 @@ class GameRoom {
       }
       case 'troublemaker': {
         if (!this.mutiny) throw new Error('لا تمرّد جارٍ');
-        this.mutiny.doubledTarget = payload.targetId;
+        this._addMutinyTarget(this.mutiny.doubled, payload.targetId);
         ch.revealed = true;
         setLastActivated(`اللاعب المستهدف: ${this.player(payload.targetId).name}`);
         this._log(`${p.name} فعّل بطاقة "${def.nameAr}"`);
@@ -1228,7 +1428,7 @@ class GameRoom {
       }
       case 'peacemaker': {
         if (!this.mutiny) throw new Error('لا تمرّد جارٍ');
-        this.mutiny.peacemakerTarget = payload.targetId;
+        this._addMutinyTarget(this.mutiny.pacified, payload.targetId);
         ch.revealed = true;
         setLastActivated(`اللاعب المستهدف: ${this.player(payload.targetId).name}`);
         this._log(`${p.name} فعّل بطاقة "${def.nameAr}"`);
@@ -1237,6 +1437,7 @@ class GameRoom {
       }
       case 'rabble_rouser': {
         if (!this.mutiny) throw new Error('لا تمرّد جارٍ');
+        if (this.mutiny.halved) throw new Error(REPEATED);
         this.mutiny.halved = true;
         ch.revealed = true;
         setLastActivated('تأثير القدرة: تقليل متطلبات نجاح التمرد للنصف');
@@ -1246,18 +1447,18 @@ class GameRoom {
       }
       case 'master_strategist': {
         if (!this.mutiny) throw new Error('لا تمرّد جارٍ');
+        if (this.mutiny.strategists.has(playerId)) throw new Error(REPEATED);
         this.mutiny.strategists.add(playerId);
         ch.revealed = true;
-        setLastActivated('تأثير القدرة: تأمين نجاح التمرد بمسدس إضافي');
+        setLastActivated('تأثير القدرة: يسترجع مسدساته المكشوفة إذا لم يصبح القبطان');
         this._log(`${p.name} فعّل بطاقة "${def.nameAr}"`);
         this._onCharacterActivated(playerId);
         return {};
       }
       case 'minstrel': {
-        const [a, b] = payload.targetIds || [];
-        if (!a || !b) throw new Error('اختر لاعبَين');
-        if (a === b) throw new Error('اختر لاعبَين مختلفين'); // [C07/C11] لا حاجة لفرد الكشف بعد الآن
+        const [a, b] = this._twoTargets(payload.targetIds);
         if (a === this.captainId || b === this.captainId) throw new Error('لا يمكن استبعاد القبطان');
+        if ([a, b].some(id => this.nextMutinyMods.excluded.has(id))) throw new Error(SAME_TARGET);
         this.nextMutinyMods.excluded.add(a);
         this.nextMutinyMods.excluded.add(b);
         // [إصلاح #6] استبعاد المنشد يلغي إلزام المحرّض على نفس الهدف (قواعد ص16:
@@ -1271,9 +1472,8 @@ class GameRoom {
         return {};
       }
       case 'agitator': {
-        const [a, b] = payload.targetIds || [];
-        if (!a || !b) throw new Error('اختر لاعبَين');
-        if (a === b) throw new Error('اختر لاعبَين مختلفين'); // [C07/C11]
+        const [a, b] = this._twoTargets(payload.targetIds);
+        if ([a, b].some(id => this.nextMutinyMods.mustReveal.has(id))) throw new Error(SAME_TARGET);
         // [إصلاح #6] اختيار القبطان أو مستبعدي المنشد بلا تأثير (لا يشاركون في المطيانة)
         const boundIds = [], skipped = [];
         for (const id of [a, b]) {
@@ -1299,18 +1499,20 @@ class GameRoom {
         return { notice: summary };
       }
       case 'equalizer':
+        if (this.nextMutinyMods.equalizer) throw new Error(REPEATED);
         this.nextMutinyMods.equalizer = true;
         ch.revealed = true;
-        setLastActivated('تأثير القدرة: المعادِل - حسم التعادل لصالح التمرد');
+        setLastActivated('تأثير القدرة: التمرّد القادم يكفيه مسدس واحد، ولكل لاعب مسدس واحد كحد أقصى');
         this._log(`${p.name} فعّل بطاقة "${def.nameAr}"`);
         this._onCharacterActivated(playerId);
         return {};
       case 'smuggler': {
-        // [غموض موثق 5.6.5] التثبيت على اللاعب لا الدور: "هذا اللاعب يسحب ثلاث أوراق".
-        // إن فقد الدور قبل الملاحة (مثل Chief Cook) فلن يسحب أصلاً والتأثير يسقط بصمت.
-        if (payload.targetId !== this.captainId && payload.targetId !== this.lieutenantId)
-          throw new Error('اختر القبطان أو الـ Lieutenant');
-        this.nextMutinyMods.smugglerTarget = payload.targetId;
+        // التأثير للاعب نفسه لا للدور: إن فقد دوره قبل السحب يبقى له، ولا ينتقل إلى من حلّ محله
+        // المركز الفارغ (null) ليس هدفاً
+        if (!payload.targetId || (payload.targetId !== this.captainId && payload.targetId !== this.lieutenantId))
+          throw new Error('اختر القبطان أو المساعد');
+        if (this.smugglerIds.has(payload.targetId)) throw new Error('هذا اللاعب ينتظر أوراق المهرّب أصلاً - اختر غيره');
+        this.smugglerIds.add(payload.targetId);
         ch.revealed = true;
         setLastActivated(`اللاعب المستهدف: ${this.player(payload.targetId).name}`);
         this._log(`${p.name} فعّل بطاقة "${def.nameAr}"`);
@@ -1320,10 +1522,9 @@ class GameRoom {
       case 'archivist': {
         if (this.phase !== PHASES.NAV_CAPTAIN && this.phase !== PHASES.NAV_LIEUTENANT)
           throw new Error('يُفعَّل الأرشيفي فقط أثناء مرحلة الملاحة');
-        if (payload.targetId !== this.captainId && payload.targetId !== this.lieutenantId)
-          throw new Error('اختر القبطان أو الـ Lieutenant');
-        if (payload.targetId === playerId)
-          throw new Error('لا يمكن اختيار النفس');
+        // [C4] من اختار ورقته لم تعد في يده أوراق. [قرار 11] الأرشيفي يجوز له اختيار نفسه
+        if (!this._handOf(payload.targetId).length) throw new Error('اختر القبطان أو المساعد ما دامت أوراقه في يده');
+        if (this.archivistOffer) throw new Error('العرض السابق لم يُجب بعد');
         this.archivistOffer = { targetId: payload.targetId, offeredById: playerId };
         ch.revealed = true;
         setLastActivated(`اللاعب المستهدف: ${this.player(payload.targetId).name}`);
@@ -1333,9 +1534,11 @@ class GameRoom {
       }
       case 'consultant': {
         const lt = this.player(payload.ltId);
-        if (!lt || !lt.alive || lt.offDuty || payload.ltId === this.captainId)
-          throw new Error('اختيار Lieutenant غير صالح');
+        if (!lt || !this.appointableCrew().includes(lt))
+          throw new Error('اختيار المساعد غير صالح');
+        if (this.nextMutinyMods.consultantLtPick === payload.ltId) throw new Error(SAME_TARGET);
         this.nextMutinyMods.consultantLtPick = payload.ltId;
+        this.nextMutinyMods.consultantId = playerId;
         ch.revealed = true;
         setLastActivated(`اللاعب المستهدف: ${this.player(payload.ltId).name}`);
         this._log(`${p.name} فعّل بطاقة "${def.nameAr}"`);
@@ -1343,7 +1546,7 @@ class GameRoom {
         return {};
       }
       case 'bosun': {
-        if (!this.lieutenantId || !this.navigatorId) throw new Error('لا فريق ملاحة حالياً');
+        if (!this._bosunMaySwap()) throw new Error('لا يمكن تبديل الشارتين الآن');
         [this.lieutenantId, this.navigatorId] = [this.navigatorId, this.lieutenantId];
         ch.revealed = true;
         setLastActivated('تأثير القدرة: مبادلة شارتي المساعد والملاح');
@@ -1359,9 +1562,12 @@ class GameRoom {
         setLastActivated(`اللاعبين المستهدفين: ${from.name} و ${to.name}`);
         this._log(`${p.name} فعّل بطاقة "${def.nameAr}"`);
         this._onCharacterActivated(playerId);
+        this._refreshConsultantPick();
         return {};
       }
       case 'lookout': {
+        if (payload.decide !== undefined && !['keep', 'discard'].includes(payload.decide)) throw new Error('اختر: ترمي الورقة أو تبقيها'); // [N303]
+        if (payload.decide !== undefined && this.lookoutPending?.playerId !== playerId) throw new Error('لا توجد معاينة معلقة - فعّل البطاقة أولاً');
         if (this.drawPile.length === 0) this._emergencyReshuffle();
         if (payload.decide === undefined) {
           // مرحلة 1: إظهار الورقة سراً للمفعّل (تُستكمل بطلب ثانٍ مع decide)
@@ -1369,16 +1575,20 @@ class GameRoom {
           // [C11] لا كشف في الخطوة 1 — البطاقة تبقى مقلوبة حتى القرار في الخطوة 2.
           if (this.lookoutPending && this.lookoutPending.playerId !== playerId)
             throw new Error('مراقب آخر لم يحسم قراره بعد');
+          // [N6] ورقة التلسكوب التي رآها صاحب القرار تبقى مكانها حتى يقرّر
+          // [ف27] فتنتظر المعاينة وتبدأ وحدها بعده. الطلب جزء من القرار المعلّق وينتهي معه
+          if (this.pending?.action === 'telescope' && this.pending.stage === 'decide') {
+            this.pending.lookoutQueue = playerId;
+            return { notice: 'معاينتك تبدأ وحدها بعد قرار التلسكوب' };
+          }
           const top = this.drawPile[0];
           this.lookoutPending = { playerId, card: top };
           return { secretFor: playerId, info: { type: 'lookout', topCard: top }, needsDecision: true };
         }
         // مرحلة 2: القرار - يجب أن تكون الورقة هي نفسها التي عُرضت
-        if (!this.lookoutPending || this.lookoutPending.playerId !== playerId)
-          throw new Error('لا توجد معاينة معلقة - فعّل البطاقة أولاً');
         if (this.drawPile[0] !== this.lookoutPending.card) {
-          this.lookoutPending = null;
-          throw new Error('تغيّرت أعلى ورقة - أُلغيت المعاينة، فعّل البطاقة من جديد');
+          this._closePeek();
+          return { notice: 'تغيّرت أعلى ورقة - أُلغيت المعاينة، فعّل البطاقة من جديد' };
         }
         if (payload.decide === 'discard') {
           this.discardPile.push(this.drawPile.shift());
@@ -1387,22 +1597,24 @@ class GameRoom {
         ch.revealed = true; // [C11] الكشف فقط عند اكتمال القرار
         setLastActivated(`تأثير القدرة: معاينة وقرر ${payload.decide === 'discard' ? 'رمي' : 'إبقاء'} الورقة العلوية`);
         this._log(`${p.name} فعّل بطاقة "${def.nameAr}"`);
+        this._onCharacterActivated(playerId);
         return {};
       }
       case 'mentor': {
         const t2 = this.player(payload.targetId);
-        if (!t2?.character?.revealed) throw new Error('بطاقة الهدف ليست مكشوفة');
+        if (!t2?.alive || !t2.character?.revealed) throw new Error('بطاقة الهدف ليست مكشوفة');
         t2.character.revealed = false;
         t2.character.gunsmithActive = false;
         ch.revealed = true;
         setLastActivated(`اللاعب المستهدف: ${t2.name}`);
         this._log(`${p.name} فعّل بطاقة "${def.nameAr}"`);
+        this._askAgain(t2);
         return {};
       }
       case 'spiritualist': {
         const [a, b] = payload.targetIds || [];
         const recv = this.player(payload.receiverId);
-        if (!a || !b || !recv) throw new Error('اختر لاعبَين ومستلماً');
+        if (!a || !b || !recv?.alive) throw new Error('اختر لاعبَين ومستلماً');
         if (a === b) throw new Error('اختر لاعبَين مختلفين'); // [C07/C11]
         // القاعدة (Character_Cards.md:77 — "Both players must give one gun"):
         // كلا المُختارَين بحاجة إلى ≥1 مسدس؛ لا يُسمح بالدفع الجزئي الصامت.
@@ -1422,11 +1634,7 @@ class GameRoom {
         ch.revealed = true;
         setLastActivated(`اللاعبين المستهدفين: ${qa.name} و ${qb.name} (لصالح ${recv.name})`);
         this._log(`${p.name} فعّل بطاقة "${def.nameAr}" — انتقل مسدس من ${qa.name} وآخر من ${qb.name} إلى ${recv.name}`);
-        if (this.spiritualistWindowActive) {
-          this.spiritualistWindowActive = false;
-          this.pending = null;
-          this._finishRound();
-        }
+        this._onCharacterActivated(playerId);
         return {};
       }
       case 'debt_collector': {
@@ -1469,7 +1677,12 @@ class GameRoom {
         ch.revealed = true;
         setLastActivated('تأثير القدرة: كبير الطهاة - إلغاء وتغيير فريق الملاحة');
         this._log(`${p.name} فعّل بطاقة "${def.nameAr}"`);
-        this._onCharacterActivated(playerId);
+        // [B6] الفريق أُلغي: أسئلته تُغلق ولا تُستهلك بطاقة عليه، ثم يبدأ التعيين الجديد بأسئلته كأي تعيين.
+        // ما فُعّل قبلها يبقى أثره كما هو ولا يتكرر.
+        this.pausedForCharacters = null;
+        this.afterAppointWindow = false;
+        this._checkPauseForCharacters('before_appoint');
+        this._refreshConsultantPick();
         return {};
       }
       case 'instigator': {
@@ -1478,22 +1691,25 @@ class GameRoom {
         if (payload.targetId === this.captainId) throw new Error('لا يمكن اختيار القبطان');
         if (!this.mutiny) throw new Error('لا تمرّد جارٍ');
         
-        const gunsToCommit = this._getUncommittedGuns(target);
-        if (gunsToCommit < 1) throw new Error('الهدف لا يملك مسدسات غير ملتزم بها ليضعها في التمرّد');
-        const current = this.mutiny.commitments.get(payload.targetId) || 0;
-        this.mutiny.commitments.set(payload.targetId, current + gunsToCommit);
-        target.guns = 0;
-        console.log(`[GUNS] Instigator: ${target.name} set to 0 guns (Reason: forced by ${p.name})`);
-        this._log(`[سلاح] المحرّك الخفي: إجبار ${target.name} على وضع مسدساته (${gunsToCommit}) وتصفير رصيده`);
-        
+        // [قرار 5][ف9] يُضاف ما بقي عند الهدف وما يسمح به الحد. من وصل حدّه يُرفض دون استهلاك البطاقة أو تغيير أي رصيد
+        const added = this._canAddToFist(target);
+        if (added < 1) {
+          throw new Error(this._getUncommittedGuns(target) < 1
+            ? 'الهدف لا يملك مسدسات خارج قبضته - اختر لاعباً آخر'
+            : 'الهدف وصل حدّه في هذا التمرّد - اختر لاعباً آخر');
+        }
+        // [A5] المضاف يبقى ضمن رصيد صاحبه مثل صوته، ويُخصم مرة واحدة عند الحسم إن نجح التمرّد
+        this.mutiny.commitments.set(target.id, (this.mutiny.commitments.get(target.id) || 0) + added);
+        this.mutiny.forced.set(target.id, (this.mutiny.forced.get(target.id) || 0) + added);
+
         ch.revealed = true;
         setLastActivated(`اللاعب المستهدف: ${target.name}`);
-        this._log(`${p.name} فعّل بطاقة "${def.nameAr}" على ${target.name}. أُجبر على وضع جميع مسدساته المتبقية (${gunsToCommit})`);
+        this._log(`${p.name} فعّل بطاقة "${def.nameAr}" على ${target.name}. أُضيف إلى قبضته: ${added}`);
         
         this._onCharacterActivated(playerId);
         return {
           secretFor: payload.targetId,
-          info: { type: 'instigator_forced', gunsTaken: gunsToCommit }
+          info: { type: 'instigator_forced', gunsTaken: added }
         };
       }
       default:
@@ -1502,31 +1718,19 @@ class GameRoom {
     }
   }
 
-  // الهدف يرد على عرض الـ Instigator
-  instigatorResponse(instigatorId, targetId, accepted) {
-    const inst = this.player(instigatorId);
-    const target = this.player(targetId);
-    if (!inst || !target) throw new Error('لاعب غير معروف');
-    if (!this.mutiny) throw new Error('لا تمرّد');
-    // [C10] منع overwrite خارج نافذة after_reveal — لا يُسمح بتغيير الالتزامات بعد حسم المطيانة
-    this._assertPhase(PHASES.POST_REVEAL);
-    if (inst.character?.id !== 'instigator' || !inst.character?.revealed)
-      throw new Error('لم تُفعّل بطاقة المحرّك الخفي');
-    if (accepted) {
-      this.mutiny.commitments.set(targetId, target.guns);
-      this._log(`${target.name} أضاف كل مسدساته للتمرّد!`);
-    } else {
-      // الرافض → بطاقة المحرّك الخفي تُقلب (قابلة للتفعيل لاحقاً)
-      inst.character.revealed = false;
-      this._log(`${target.name} رفض - بطاقة المحرّك الخفي تعود`);
-    }
-    return {};
+  // لاعبان مختلفان على السفينة، يُفحصان معاً قبل أن يتغيّر أي شيء [N3]
+  _twoTargets(ids) {
+    const [a, b] = Array.isArray(ids) ? ids : [];
+    if (!this.player(a)?.alive || !this.player(b)?.alive) throw new Error('اختر لاعبَين');
+    if (a === b) throw new Error('اختر لاعبَين مختلفين');
+    return [a, b];
   }
 
   // الهدف يرد على عرض الأرشيفي
   archivistRespond(targetId, accept) {
     if (!this.archivistOffer) throw new Error('لا يوجد عرض أرشيفي معلّق');
     if (this.archivistOffer.targetId !== targetId) throw new Error('لست المستهدف');
+    if (typeof accept !== 'boolean') throw new Error('اختر: تستبدل أوراقك أو تحتفظ بها'); // [N303]
     if (accept) {
       this.archivistRedraw(targetId);
     }
@@ -1536,52 +1740,128 @@ class GameRoom {
 
   // ============ إيقاف اللعبة للشخصيات ============
 
+  // هل يُسأل صاحب هذه البطاقة في هذه اللحظة؟ لا سؤال بلا حركة ممكنة [B11].
+  // last_swap = آخر فرصة لرئيس البحّارة قبل السحب مباشرة [ف20]
+  _isAskedAt(p, timing) {
+    const id = p.character.id;
+    if (timing === 'last_swap') return id === 'bosun' && this._bosunMaySwap();
+    if (CHARACTER_BY_ID[id]?.timing !== timing) return false;
+    switch (id) {
+      case 'smuggler': case 'archivist': {
+        const navigating = this.phase === PHASES.NAV_CAPTAIN || this.phase === PHASES.NAV_LIEUTENANT;
+        return id === (navigating ? 'archivist' : 'smuggler');
+      }
+      case 'bosun': return this._bosunMaySwap();
+      case 'herbalist': return this.alivePlayers.some(q => q.offDuty) && this.alivePlayers.some(q => !q.offDuty);
+      case 'consultant': return this.appointableCrew().some(q => q.id !== this.nextMutinyMods.consultantLtPick);
+      // [ف24] تبقى زوج قانوني واحد على الأقل، وإلا لا حركة ممكنة
+      case 'minstrel': case 'agitator': return this._cardNow(p).first.length >= 2;
+      case 'equalizer': return !this.nextMutinyMods.equalizer; // [ف28] أثرها قائم: لا حركة ممكنة
+      case 'rabble_rouser': return !this.mutiny.halved;
+      case 'master_strategist': return !this.mutiny.strategists.has(p.id);
+      case 'instigator': return this.alivePlayers.some(q => q.id !== this.captainId && this._canAddToFist(q) > 0);
+      case 'spiritualist': return this.alivePlayers.filter(q => q.id !== p.id && q.guns > 0).length >= 2;
+      default: return true;
+    }
+  }
+
+  // [قرار 9] بطاقة أعادها الموجّه: تُسأل الآن إن كان وقتها مفتوحاً الآن، وإلا ففي وقتها القادم كأي بطاقة
+  _askAgain(p) {
+    if (!p.alive || this._isAbsent(p)) return;
+    const now = this.pausedForCharacters?.timing;
+    if (p.character.id === 'bosun') { // نافذته أوسع من بقية البطاقات: من التعيين حتى السحب
+      if (!this._bosunMaySwap()) return;
+      // قبل السحب مباشرة: هو أولاً، ثم المهرّب عن الفريق النهائي، ثم معاينة المراقب إن بقيت مفتوحة
+      if (now === 'before_draw' || now === 'peek') return this._openQuestion('last_swap', [p.id]);
+    } else {
+      const timing = { peek: 'before_draw', consultant_repick: 'before_appoint' }[now] || now || this._openWindow();
+      if (!timing || !this._isAskedAt(p, timing)) return;
+      if (!now) return this._openQuestion(timing, [p.id]);
+    }
+    if (!now) return this._openQuestion('after_appoint', [p.id]);
+    this._ask([p.id]);
+  }
+
+  _openWindow() {
+    if (this.phase === PHASES.APPOINT) return this.lieutenantId || this.pending ? null : 'before_appoint';
+    if (this.afterAppointWindow) return 'after_appoint';
+    if (this.phase === PHASES.POST_REVEAL && this.mutiny) return 'after_reveal';
+    if (this.phase === PHASES.NAV_CAPTAIN || this.phase === PHASES.NAV_LIEUTENANT) return 'before_draw';
+    return null;
+  }
+
+  _isAskedNow(playerId) { return this.pausedForCharacters?.decisions[playerId] === 'pending'; }
+
+  // [قرار 10] من التعيين حتى السحب، والفريق المعيَّن ما زال قائماً. [ف11] ليس في ملاحة الطوارئ
+  _bosunMaySwap() {
+    return !!this.lieutenantId && !!this.navigatorId && !this.isEmergencyNav && !this.pending &&
+      (this.phase === PHASES.LOYALTY_COMMIT || this.phase === PHASES.POST_REVEAL);
+  }
+
   _checkPauseForCharacters(timing) {
     if (this.pausedForCharacters) return true;
 
     const pendingPlayers = this.players.filter(p => 
       p.alive && 
-      p.connected && 
+      !this._isAbsent(p) && // انتهت مهلته: يُتجاوز فوراً [ف2] بلا سؤال يكشف للجميع أن لديه بطاقة لهذا الوقت
       p.character && 
       !p.character.revealed && 
-      CHARACTER_BY_ID[p.character.id]?.timing === timing
+      this._isAskedAt(p, timing)
     );
 
-    let eligiblePlayers = pendingPlayers;
-    if (timing === 'before_draw') {
-      if (this.phase === PHASES.NAV_CAPTAIN || this.phase === PHASES.NAV_LIEUTENANT) {
-        eligiblePlayers = pendingPlayers.filter(p => p.character.id === 'archivist');
-      } else {
-        eligiblePlayers = pendingPlayers.filter(p => p.character.id === 'smuggler');
-      }
-    }
+    const eligiblePlayers = pendingPlayers;
 
     if (eligiblePlayers.length === 0) {
       return false;
     }
 
-    const decisions = {};
-    for (const p of eligiblePlayers) {
-      decisions[p.id] = 'pending';
-    }
-
-    this.pausedForCharacters = {
-      timing,
-      decisions
-    };
-
-    this._log(`اللعبة متوقفة بانتظار قرارات الشخصيات (${timing})`);
+    this._openQuestion(timing, eligiblePlayers.map(p => p.id));
     return true;
   }
 
-  skipCharacterDecision(playerId) {
+  // رقم السؤال يصل صاحبه فقط: «تخطٍّ» من صفحة قديمة لا يجيب عن سؤال أحدث
+  _openQuestion(timing, playerIds) {
+    this.pausedForCharacters = { timing, decisions: {}, numbers: {} };
+    this._ask(playerIds);
+  }
+
+  _ask(playerIds) {
+    for (const id of playerIds) {
+      this.questionNo = (this.questionNo || 0) + 1;
+      this.pausedForCharacters.decisions[id] = 'pending';
+      this.pausedForCharacters.numbers[id] = this.questionNo;
+    }
+    this._logCardWait();
+  }
+
+  // [قرار 14] للجميع: نص محايد واحد. الأسماء والتوقيت في سجل الراوي فقط، لأن التوقيت وحده يكشف البطاقة أحياناً
+  _logCardWait() {
+    this._log('بانتظار قرار بطاقة');
+    this._log(`بانتظار: ${this._awaitedHolders().map(h => `${h.name} (${h.card})`).join('، ')}`, true);
+  }
+
+  _awaitedHolders() {
+    if (!this.pausedForCharacters) return [];
+    return Object.entries(this.pausedForCharacters.decisions)
+      .filter(([, status]) => status === 'pending')
+      .map(([pid]) => {
+        const p = this.player(pid);
+        return { id: pid, name: p.name, card: CHARACTER_BY_ID[p.character?.id]?.nameAr };
+      });
+  }
+
+  skipCharacterDecision(playerId, quiet = false, q = undefined) {
     if (!this.pausedForCharacters) throw new Error('اللعبة ليست متوقفة لقرار شخصية');
+    if (q !== undefined && q !== this.pausedForCharacters.numbers[playerId]) throw new Error('هذا السؤال انتهى، راجع شاشتك');
     if (this.pausedForCharacters.decisions[playerId] !== 'pending') {
       throw new Error('ليس لديك قرار معلق');
     }
+    // رأى الورقة: تخطّي قراره يعني إبقاءها مكانها، والبطاقة استُخدمت
+    if (this.pausedForCharacters.timing === 'peek' && this.lookoutPending?.playerId === playerId)
+      return this.activateCharacter(playerId, { decide: 'keep' });
     this.pausedForCharacters.decisions[playerId] = 'skipped';
     const p = this.player(playerId);
-    this._log(`${p.name} تخطى فرصة استخدام بطاقته`);
+    this._log(quiet ? `الخادم تخطى بطاقة ${p.name} المنقطع` : `${p.name} تخطى فرصة استخدام بطاقته`, true); // للراوي فقط
     this._checkPauseResolution();
     return {};
   }
@@ -1592,66 +1872,393 @@ class GameRoom {
     if (!hasPending) {
       const timing = this.pausedForCharacters.timing;
       this.pausedForCharacters = null;
-      this._log(`استئناف اللعبة بعد انتهاء قرارات الشخصيات (${timing})`);
+      this._log('استؤنفت اللعبة');
 
+      if (timing === 'last_swap') this._askSmugglerThenDraw();
+      if (timing === 'yellow_turn') this._finishRound();
+      this._openVote();
       if (timing === 'before_draw' && this.phase !== PHASES.NAV_CAPTAIN && this.phase !== PHASES.NAV_LIEUTENANT) {
-        this._startNavigation();
-        if (this.fillPositionsRandomlyPending) {
-          this.fillPositionsRandomlyPending = false;
-          this._fillPositionsRandomly();
-        }
+        this._drawAfterPeek();
       }
+      if (timing === 'peek') this._drawAfterPeek();
+      this._refreshConsultantPick();
     }
+  }
+
+  // [قرار 3] اختيار المستشار ملزم ما دام صالحاً [ف5]؛ إن لم يعد صالحاً يختار المستشار من جديد
+  _refreshConsultantPick() {
+    const mods = this.nextMutinyMods;
+    if (!mods.consultantLtPick || this.pausedForCharacters || this.pending) return;
+    if (this.phase !== PHASES.APPOINT || this.lieutenantId) return;
+    const pool = this.appointableCrew();
+    if (pool.some(p => p.id === mods.consultantLtPick)) return;
+    mods.consultantLtPick = null;
+    if (!this.player(mods.consultantId)?.alive || !pool.length) return;
+    this._log('اختيار المستشار لم يعد صالحاً - يختار من جديد', true); // للراوي فقط
+    this._openQuestion('consultant_repick', [mods.consultantId]);
+  }
+
+  _consultantMustRepick(playerId) {
+    return this.pausedForCharacters?.timing === 'consultant_repick' && playerId === this.nextMutinyMods.consultantId && this._isAskedNow(playerId);
+  }
+
+  _consultantRepick(p, ltId) {
+    const lt = this.player(ltId);
+    if (!lt || !this.appointableCrew().includes(lt)) throw new Error('اختيار المساعد غير صالح');
+    this.nextMutinyMods.consultantLtPick = ltId;
+    this._log(`المستشار ${p.name} اختار مساعداً جديداً: ${lt.name}`);
+    this._onCharacterActivated(p.id);
+    return {};
   }
 
   _onCharacterActivated(playerId) {
     if (this.pausedForCharacters && this.pausedForCharacters.decisions[playerId] === 'pending') {
       this.pausedForCharacters.decisions[playerId] = 'activated';
       this._checkPauseResolution();
+    } else if (CHARACTER_BY_ID[this.player(playerId).character.id].timing === 'after_appoint') {
+      this._openVote();
     }
   }
 
   triggerStartNavigation() {
-    const isPaused = this._checkPauseForCharacters('before_draw');
-    if (!isPaused) {
-      this._startNavigation();
-      if (this.fillPositionsRandomlyPending) {
-        this.fillPositionsRandomlyPending = false;
-        this._fillPositionsRandomly();
+    // رئيس البحّارة أولاً: التبديل يغيّر من هو المساعد، فيختار المهرّب بعده من الفريق النهائي
+    if (!this._checkPauseForCharacters('last_swap')) this._askSmugglerThenDraw();
+  }
+
+  _askSmugglerThenDraw() {
+    if (!this._checkPauseForCharacters('before_draw')) this._drawAfterPeek();
+  }
+
+  // [E11] المراقب فتح الورقة العلوية أثناء سؤال غيره: السحب ينتظر قراره كأي قرار بطاقة
+  _drawAfterPeek() {
+    if (this.lookoutPending) this._openQuestion('peek', [this.lookoutPending.playerId]);
+    else this._startNavigation();
+  }
+
+  // انتهت المعاينة بلا قرار: لا يبقى أحد ينتظرها
+  _closePeek() {
+    const holder = this.lookoutPending?.playerId;
+    this.lookoutPending = null;
+    if (holder) this._onCharacterActivated(holder);
+  }
+
+  // ============ اللاعب المنقطع (قرارات 1 و2 و18، ف1-ف3) ============
+  // الخادم يضبط graceOver فقط بعد التحقق من الاتصال وانتهاء المهلة. هنا يُنفَّذ أقل إجراء
+  // قانوني لكل قرار تنتظره اللعبة من لاعب غائب. كل خطوة تغيّر الحالة، فلا تتكرر مرتين.
+
+  _isAbsent(p) { return !!p && p.alive && !p.connected && p.graceOver === true; }
+
+  // ينفّذ كل ما تنتظره اللعبة من الغائبين ويُرجع النتائج لتسليمها لأصحابها
+  runOfflineFallbacks() {
+    const results = [];
+    for (let guard = 0; guard < 300; guard++) {
+      // لا أحد حاضر = لا أحد ينتظر: اللعبة تقف كما هي حتى يرجع لاعب
+      if (!this.players.some(p => p.alive && p.connected)) break;
+      const step = this._nextOfflineStep();
+      if (!step) break;
+      try {
+        const result = step();
+        if (result) results.push(result);
+      } catch (e) { console.error('[offline] step failed:', e.message); break; } // تُسلَّم النتائج السابقة ولا تدور الحلقة
+    }
+    return results;
+  }
+
+  _nextOfflineStep() {
+    const pick = (list) => list[crypto.randomInt(list.length)];
+    const absent = (id) => this._isAbsent(this.player(id));
+    if (this.phase === PHASES.LOBBY || this.phase === PHASES.GAME_OVER) return null;
+    if (this.phase === PHASES.GATHERING) {
+      const p = this.narratorId ? null : this.players.find(q => this._isAbsent(q) && !this.readyPlayers.has(q.id));
+      return p ? () => this.toggleReady(p.id) : null;
+    }
+    // بطاقة المراقب: تبقى الورقة مكانها
+    if (this.lookoutPending && absent(this.lookoutPending.playerId)) {
+      const { playerId, card } = this.lookoutPending;
+      if (this.drawPile[0] !== card) return () => { this._closePeek(); };
+      return () => this.activateCharacter(playerId, { decide: 'keep' });
+    }
+    if (this.pausedForCharacters) { // سؤال بطاقة: تخطٍّ. وننتظر بقية الحاضرين
+      const id = Object.entries(this.pausedForCharacters.decisions).find(([pid, st]) => st === 'pending' && absent(pid))?.[0];
+      return id ? () => this.skipCharacterDecision(id, true) : null;
+    }
+    if (this.archivistOffer && absent(this.archivistOffer.targetId)) {
+      const { targetId } = this.archivistOffer;
+      return () => { this.archivistRespond(targetId, false); };
+    }
+
+    const cap = this.captainId, capAbsent = absent(cap);
+    const others = this.alivePlayers.filter(p => p.id !== cap);
+    // قرارات تسحب أوراقاً لا تُنفَّذ ولاعب حاضر يعاين الورقة العلوية
+    const mayDraw = !this.lookoutPending;
+    const acting = (role, fn) => () => {
+      this._log(`الخادم تصرّف بدلاً من ${role} المنقطع`, false, ''); // أدوار معلنة فقط — لا يُذكر أبداً عن صاحب بطاقة أو قائد الطائفة
+      return fn();
+    };
+
+    switch (this.phase) {
+      case PHASES.APPOINT: {
+        if (!capAbsent) return null;
+        if (this.pending?.type === 'emergency_navigator') {
+          const list = others.filter(p => p.id !== this.lieutenantId);
+          return mayDraw && list.length ? acting('القبطان', () => this.setEmergencyNavigator(cap, pick(list).id)) : null;
+        }
+        const pin = this.nextMutinyMods.consultantLtPick;
+        if (others.length === 0) return mayDraw ? acting('القبطان', () => this.appointTeam(cap)) : null;
+        if (others.length === 1) {
+          const id = others[0].id, asLt = pin === id || crypto.randomInt(2) === 0;
+          return acting('القبطان', () => this.appointTeam(cap, asLt ? id : undefined, asLt ? undefined : id));
+        }
+        const pool = this.appointableCrew().map(p => p.id);
+        const lt = pool.includes(pin) ? pin : pick(pool);
+        return acting('القبطان', () => this.appointTeam(cap, lt, pick(pool.filter(id => id !== lt))));
+      }
+      case PHASES.LOYALTY_COMMIT: {
+        const p = others.find(q => this._isAbsent(q) && !this.mutiny.commitments.has(q.id));
+        if (p) return () => this.commitGuns(p.id, this._voteLimits(p).min);
+        return capAbsent && this.allCommitted ? acting('القبطان', () => { this.revealMutiny(); }) : null;
+      }
+      case PHASES.POST_REVEAL:
+        return capAbsent && mayDraw ? acting('القبطان', () => { this.resolveMutinyOutcome(); }) : null;
+      case PHASES.MUTINY_TIE: {
+        const id = this.mutiny.tieChooser;
+        return absent(id) ? () => { this.resolveTieDrop(id, pick(this.mutiny.tieQueue)); } : null;
+      }
+      case PHASES.NAV_CAPTAIN:
+        return capAbsent ? acting('القبطان', () => this.captainChoose(cap, crypto.randomInt(this.nav.captainCards.length))) : null;
+      case PHASES.NAV_LIEUTENANT:
+        return absent(this.lieutenantId) ? acting('المساعد', () => this.lieutenantChoose(this.lieutenantId, crypto.randomInt(this.nav.ltCards.length))) : null;
+      case PHASES.NAV_NAVIGATOR: // لا يقفز الغائب من السفينة أبداً
+        return absent(this.navigatorId) ? acting('الملّاح', () => this.navigatorChoose(this.navigatorId, crypto.randomInt(this.nav.logbook.length))) : null;
+      case PHASES.MAP_ACTION:
+        if (!capAbsent) return null;
+        if (this.pending.action === C.MAP_ACTIONS.FEED_THE_KRAKEN) {
+          // لا بد من خليفة يصلح قبطاناً، وإلا بقيت اللعبة بلا قبطان: ننتظر ولا نستبعد أحداً
+          return others.some(p => !p.tongueCut) ? () => this._feedAbsentCaptain() : null;
+        }
+        return acting('القبطان', () => this.resolveMapAction(cap, pick(others).id));
+      case PHASES.CARD_ACTION: {
+        if (!this.pending) return null;
+        const { action, stage, targetId } = this.pending;
+        if (action === 'mermaid') return capAbsent ? acting('القبطان', () => this.resolveMermaid(cap, pick(others).id)) : null;
+        if (action === 'telescope' && stage === 'pick_player') return capAbsent && mayDraw ? acting('القبطان', () => this.telescopePickPlayer(cap, pick(others).id)) : null;
+        if (action === 'telescope') return absent(targetId) ? () => this.telescopeDecide(targetId, false) : null;
+        return null;
+      }
+      case PHASES.CULT_RITUAL: {
+        const leader = this.players.find(p => p.faction === C.FACTIONS.CULT_LEADER);
+        if (!this._isAbsent(leader)) return null;
+        switch (this.pending?.ritual) {
+          case C.CULT_RITUALS.CULT_CABIN_SEARCH: return () => this.cultAckCabinSearch(leader.id);
+          case C.CULT_RITUALS.GUNS_STASH: return () => {
+            const allocations = {};
+            for (let i = Math.min(3, this.generalSupply); i > 0; i--) {
+              const id = pick(this.alivePlayers).id;
+              allocations[id] = (allocations[id] || 0) + 1;
+            }
+            return this.cultDistributeGuns(leader.id, allocations);
+          };
+          case C.CULT_RITUALS.CONVERSION: {
+            const list = this.convertiblePlayers(); // [قرار 18] لا تخطٍّ ما دام أحد مؤهلاً
+            return () => list.length ? this.cultConvert(leader.id, pick(list).id) : this.cultSkipRitual(leader.id);
+          }
+        }
+        return null;
       }
     }
+    return null;
+  }
+
+  _maySkipRitual() { return this.pending?.ritual !== C.CULT_RITUALS.CONVERSION || !this.convertiblePlayers().length; }
+
+  // من يبدو للقائد قابلاً للتحويل: حي، ولم يُفحص علناً، وليس هو ولا عضواً يعرفه. منها القائمة والتخطي والفحص والحركة الآلية معاً،
+  // فلا يكشف أي منها العضو الأصلي في لعبة 11 (الكتيب: لا يعرفان بعضهما في البداية) [قرار الإغلاق 2]
+  convertiblePlayers() {
+    const leader = this.players.find(p => p.faction === C.FACTIONS.CULT_LEADER), known = new Set((leader?.knownCultists || []).map(q => q.id));
+    return this.alivePlayers.filter(p => p !== leader && !p.examined && !known.has(p.id));
+  }
+
+  // [ف1] استثناء رقمي اعتمده المالك، ليس من الكتيب: القبطان المنقطع على مساحة الكراكن يُستبعد هو نفسه
+  // بدلاً من لاعب حاضر عشوائي. القبطان المتصل لا يستطيع اختيار نفسه أبداً (resolveMapAction).
+  _feedAbsentCaptain() {
+    const captain = this.player(this.captainId);
+    if (!this._isAbsent(captain)) throw new Error('القبطان متصل');
+    const { hexId, card } = this.pending;
+    this.usedMapActions.add(hexId);
+    captain.alive = false;
+    captain.eliminated = 'kraken';
+    this.pending = null;
+    this._onEliminated(captain);
+    this._log(`القبطان المنقطع ${captain.name} أُلقي للكراكن!`, false, `القبطان ${captain.name} أُلقي للكراكن!`);
+    // [ص1] لا فوز للطائفة هنا ولو كان القبطان هو قائدها: الاستبعاد سببه الانقطاع لا قرار لاعب،
+    // وإلا فاز القائد بمجرد الخروج. قاعدة الفوز العادية في resolveMapAction لم تتغير.
+    // ولا يُذكر شيء مختلف في السجل أو الإشعار كي لا يُكشف دوره.
+    // ورقة Drunk تنقل القبطانية بنفسها مرة واحدة. وMermaid/Telescope تحتاجان قبطاناً يختار الآن.
+    // في بقية الأوراق تُحسم الخلافة في نهاية الجولة بنفس ترتيب Drunk (قاعدة الخلافة الوحيدة في الكتيب).
+    if ([C.NAV_ACTIONS.MERMAID, C.NAV_ACTIONS.TELESCOPE].includes(card.action)) this._applyDrunk('خلافة القبطان:');
+    const result = { public: { type: 'kraken', target: captain.name, message: `🐙 أُلقي القبطان المنقطع ${captain.name} للكراكن!`, screen: `🐙 أُلقي القبطان ${captain.name} للكراكن!` } };
+    return { ...result, ...this._executeCardAction(card) };
   }
 
   // ============ أدوات الراوي (Narrator Overrides) ============
 
+  // أوراق الملاحة التي ما زالت في الأيدي تذهب إلى الـ Deep Sea مرة واحدة [ف7].
+  // كل خطوة ملاحة تفرّغ يدها عند الاختيار، فالمتبقي هنا هو ما لم يُحسم فقط.
+  _returnHands() {
+    if (!this.nav) return;
+    for (const hand of [this.nav.captainCards, this.nav.ltCards, this.nav.logbook]) {
+      this.discardPile.push(...hand.splice(0));
+    }
+  }
+
+  // إغلاق كل ما هو معلّق من الجولة الحالية (أسئلة، عروض، مراسم، تصويت)
+  _closeOpenDecisions() {
+    this.pausedForCharacters = null;
+    this.afterAppointWindow = false;
+    this.archivistOffer = null;
+    this.pending = null;
+    this.mutiny = null;
+  }
+
+  _assertRoundRunning() {
+    if ([PHASES.LOBBY, PHASES.GATHERING, PHASES.GAME_OVER].includes(this.phase)) throw new Error('لا توجد جولة جارية');
+  }
+
+  // [ف6] لا يُستبعد لاعب عليه دور أو قرار معلّق حتى ينتقل أو ينتهي
+  _assertRemovable(p) {
+    if (this.phase === PHASES.LOBBY || this.phase === PHASES.GAME_OVER || !p.alive) return;
+    const voting = [PHASES.LOYALTY_COMMIT, PHASES.POST_REVEAL, PHASES.MUTINY_TIE].includes(this.phase);
+    const busy = voting ||
+      [this.captainId, this.lieutenantId, this.navigatorId].includes(p.id) ||
+      this.pausedForCharacters?.decisions[p.id] === 'pending' ||
+      this.lookoutPending?.playerId === p.id ||
+      this.archivistOffer?.targetId === p.id ||
+      this.pending?.targetId === p.id ||
+      (this.phase === PHASES.CULT_RITUAL && p.faction === C.FACTIONS.CULT_LEADER);
+    // [R4] آخر من يصلح ليكون هدفاً أو ملاح طوارئ أو خليفة لقبطان مستبعد
+    const rest = this.alivePlayers.filter(q => q.id !== p.id && q.id !== this.captainId);
+    const needsTarget = this.phase === PHASES.MAP_ACTION || (this.phase === PHASES.CARD_ACTION && this.pending && !this.pending.targetId);
+    if ((needsTarget && !rest.length) ||
+        (this.pending?.type === 'emergency_navigator' && !rest.some(q => q.id !== this.lieutenantId)) ||
+        (!this.player(this.captainId)?.alive && !rest.some(q => !q.tongueCut))) {
+      throw new Error('هذا آخر لاعب مناسب للقرار الحالي - انتظر انتهاءه أولاً');
+    }
+    if (busy) throw new Error('هذا اللاعب عليه دور أو قرار معلّق - انقله أو انتظر انتهاءه أولاً');
+  }
+
+  _narratorSetCaptain(playerId) {
+    const p = this.player(playerId);
+    if (!p || !p.alive || p.tongueCut) throw new Error('هذا اللاعب لا يصلح قبطاناً');
+    if (p.id === this.captainId) return;
+    if (this.mutiny) throw new Error('انتظر انتهاء التصويت أولاً');
+    if ([this.lieutenantId, this.navigatorId].includes(p.id)) throw new Error('هذا اللاعب يشغل منصباً آخر الآن');
+    this._endOfferTo(this.captainId); // عرض الأرشيفي كان لأوراق القبطان السابق
+    this.captainId = p.id;
+  }
+
+  // [E4] تغيير المرحلة مسموح فقط إذا كانت بيانات المرحلة المطلوبة موجودة فعلاً
+  _narratorSetPhase(phase) {
+    if (!Object.values(PHASES).includes(phase)) throw new Error('مرحلة غير معروفة');
+    if (phase === this.phase) return;
+    const refuse = () => { throw new Error('لا يمكن الانتقال إلى هذه المرحلة الآن'); };
+    if ([PHASES.LOBBY, PHASES.GATHERING, PHASES.GAME_OVER].includes(this.phase)) refuse();
+    switch (phase) {
+      case PHASES.APPOINT: // بداية نظيفة للجولة مع نفس القبطان
+        this._returnHands();
+        this._closeOpenDecisions();
+        this.nav = null;
+        this.lieutenantId = null;
+        this.navigatorId = null;
+        this.isEmergencyNav = false;
+        this.nextMutinyMods = this._freshMutinyMods();
+        if (!this.player(this.captainId)?.alive) this._applyDrunk('خلافة القبطان:');
+        this.phase = PHASES.APPOINT;
+        this._checkPauseForCharacters('before_appoint');
+        return;
+      case PHASES.LOYALTY_COMMIT:
+        if (!this.mutiny || this.mutiny.tieQueue) refuse();
+        if (this.pausedForCharacters) throw new Error('بانتظار قرار بطاقة');
+        // ما أضافه المحرّك الخفي صار في القبضات: لا رجوع للتصويت بعده، والمتاح الحسم أو الإلغاء
+        if (this.mutiny.forced.size) throw new Error('لا رجوع للتصويت بعد بطاقة المحرّك الخفي - احسم التمرّد أو ألغه');
+        this.mutiny.revealed = false;
+        break;
+      case PHASES.POST_REVEAL: // كشف مبكر: من لم يصوّت لا يُحسب له شيء. وسؤال مفتوح لا يُكشف فوقه
+        if (!this.voteOpen || this.mutiny.tieQueue) refuse();
+        if (this.pausedForCharacters) throw new Error('بانتظار قرار بطاقة');
+        this._reveal();
+        return;
+      default: // بقية المراحل تُبنى بياناتها عند الوصول إليها باللعب
+        refuse();
+    }
+    this.phase = phase;
+  }
+
+  // [قرار 16] المسدسات تنتقل بين اللاعب والاحتياطي فقط: إما كلها أو لا شيء
+  _narratorSetGuns(playerId, guns) {
+    const p = this.player(playerId);
+    if (!p) throw new Error('لاعب غير معروف');
+    if (this.phase === PHASES.LOBBY) throw new Error('المسدسات تُوزَّع عند بدء اللعبة');
+    if (this.voteOpen) throw new Error('لا تعديل على المسدسات أثناء التصويت - انتظر حسم النتيجة');
+    if (!Number.isInteger(guns) || guns < 0) throw new Error('عدد مسدسات غير صالح');
+    const oldGuns = p.guns, taken = guns - oldGuns;
+    if (taken > this.generalSupply) throw new Error(`الاحتياطي لا يكفي (المتوفر: ${this.generalSupply})`);
+    p.guns = guns;
+    this.generalSupply -= taken;
+    console.log(`[GUNS] Narrator set ${p.name} guns: ${oldGuns} -> ${p.guns}`);
+    this._log(`[سلاح] أمر الراوي: ضبط مسدسات ${p.name} من ${oldGuns} إلى ${p.guns}`);
+  }
+
+  // [N304] كل أداة تفحص قيمها قبل أي تغيير
+  _narratorTarget(playerId, alive) {
+    const p = this.player(playerId);
+    if (!p) throw new Error('لاعب غير معروف');
+    if (alive !== undefined && p.alive !== alive) throw new Error(alive ? 'هذا اللاعب خارج السفينة' : 'هذا اللاعب ما زال على السفينة');
+    return p;
+  }
+
   narratorOverride(action, payload = {}) {
+    if (this.phase === PHASES.GAME_OVER) throw new Error('انتهت اللعبة');
+    // قبل توزيع الأدوار لا شيء يُصحَّح: تعديل هنا يبقى ويخرّب التوزيع
+    if (this.phase === PHASES.LOBBY && !['reorder_seats', 'end_game'].includes(action)) throw new Error('هذه الأداة تعمل بعد بدء اللعبة');
     switch (action) {
-      case 'set_phase': this.phase = payload.phase; break;
-      case 'set_guns': {
-        const p = this.player(payload.playerId);
-        if (p) {
-          const oldGuns = p.guns;
-          p.guns = Math.max(0, payload.guns);
-          console.log(`[GUNS] Narrator set ${p.name} guns: ${oldGuns} -> ${p.guns}`);
-          this._log(`[سلاح] أمر الراوي: ضبط مسدسات ${p.name} من ${oldGuns} إلى ${p.guns}`);
-        }
+      case 'set_phase': this._narratorSetPhase(payload.phase); break;
+      case 'set_guns': this._narratorSetGuns(payload.playerId, payload.guns); break;
+      case 'set_captain': this._narratorSetCaptain(payload.playerId); break;
+      case 'move_ship': this._applyLegalShipMove(payload.hexId); break;
+      case 'eliminate': {
+        const p = this._narratorTarget(payload.playerId, true);
+        this._assertRemovable(p);
+        p.alive = false;
+        p.eliminated = ['kraken', 'overboard'].includes(payload.reason) ? payload.reason : 'narrator';
+        this._onEliminated(p);
         break;
       }
-      case 'set_captain': this.captainId = payload.playerId; break;
-      case 'move_ship': this._applyLegalShipMove(payload.hexId); break;
-      case 'eliminate': { const p = this.player(payload.playerId); if (p) { p.alive = false; p.eliminated = payload.reason || 'narrator'; } break; }
-      case 'revive': { const p = this.player(payload.playerId); if (p) { p.alive = true; p.eliminated = null; } break; }
-      case 'set_off_duty': { const p = this.player(payload.playerId); if (p) p.offDuty = !!payload.value; break; }
-      case 'end_game': this._endGame(payload.victory, payload.reason || 'قرار الراوي'); break;
-      case 'force_finish_round': this._finishRound(); break;
-      case 'cancel_lookout': this.lookoutPending = null; break; // [إصلاح #7] إلغاء معاينة عالقة
+      case 'revive': { const p = this._narratorTarget(payload.playerId, false); p.alive = true; p.eliminated = null; break; }
+      case 'set_off_duty': {
+        const p = this._narratorTarget(payload.playerId, true);
+        if (typeof payload.value !== 'boolean') throw new Error('قيمة غير صالحة');
+        p.offDuty = payload.value;
+        break;
+      }
+      case 'end_game': {
+        if (!Object.values(VICTORY).includes(payload.victory)) throw new Error('اختر الفريق الفائز');
+        this._endGame(payload.victory, typeof payload.reason === 'string' && payload.reason ? payload.reason.slice(0, 120) : 'قرار الراوي');
+        break;
+      }
+      case 'force_finish_round': this._assertRoundRunning(); this._finishRound(); break;
+      case 'cancel_lookout': this._closePeek(); break; // [إصلاح #7] إلغاء معاينة عالقة
       case 'reorder_seats': {
-        payload.order.forEach((pid, i) => { const p = this.player(pid); if (p) p.seat = i; });
+        const order = Array.isArray(payload.order) ? payload.order : [];
+        if (order.length !== this.players.length || new Set(order).size !== order.length || !order.every((id) => this.player(id))) {
+          throw new Error('الترتيب يجب أن يشمل كل اللاعبين مرة واحدة');
+        }
+        order.forEach((pid, i) => { this.player(pid).seat = i; });
         this.players.sort((a, b) => a.seat - b.seat);
         break;
       }
       default: throw new Error('أمر راوٍ غير معروف');
     }
+    this._refreshConsultantPick();
     this._log(`[راوي] ${action}`, true);
   }
 
@@ -1659,6 +2266,7 @@ class GameRoom {
 
   // ما يراه الجميع
   publicState() {
+    const shown = this.mutiny?.shown; // [قرار 15] أثناء التصويت: الأرصدة كما كانت عند بدايته
     return {
       code: this.code,
       mode: this.mode,
@@ -1675,29 +2283,30 @@ class GameRoom {
       captainId: this.captainId,
       lieutenantId: this.lieutenantId,
       navigatorId: this.navigatorId,
-      generalSupply: this.generalSupply,
+      generalSupply: shown ? shown.supply : this.generalSupply,
       drawPileCount: this.drawPile.length,
       discardPileCount: this.discardPile.length,
       cultRitualsLeft: this.cultRitualDeck.length,
       supplyLineCrossed: this.supplyLineCrossed,
       pendingType: this.pending?.type || null,
       pendingAction: this.pending?.action || this.pending?.ritual || null,
+      pendingStage: this.pending?.stage || null, // [N410] التلسكوب: يُختار من ينظر، أو ينظر من اختير. بلا اسمه
       // [F08/C14] معاينة المراقب المعلقة: Boolean فقط للعموم (لا تسريب هوية المفعّل للجمهور/الشاشات)
       // الحامل يرى العلم الخاص به عبر privateState.yourLookoutPending (أنزل)
       // [C02] إعلام القبطان بأن المستعار عيّن الـ Lieutenant مسبقاً (قفل الاختيار)
       consultantLtPick: this.nextMutinyMods.consultantLtPick,
-      lookoutPending: !!this.lookoutPending,
-      pendingInstigator: !!this.pendingInstigator,
-      pausedForCharacters: this.pausedForCharacters ? {
-        timing: this.pausedForCharacters.timing,
-        pendingPlayers: Object.entries(this.pausedForCharacters.decisions)
-          .filter(([_, status]) => status === 'pending')
-          .map(([pid, _]) => ({ id: pid, name: this.player(pid).name }))
-      } : null,
+      // [قرار 14] يكفي الجميع أن اللعبة تنتظر قرار بطاقة. صاحبها يعرف من privateState، والراوي من narratorState
+      pausedForCharacters: this.pausedForCharacters ? { waiting: true } : null,
       mutinyRevealed: this.mutiny?.revealed
         ? Object.fromEntries(this.mutiny.commitments)
         : null,
-      troublemakerTarget: this.mutiny?.revealed ? this.mutiny.doubledTarget : null,
+      doubledIds: this.mutiny?.revealed ? [...this.mutiny.doubled] : [],
+      smugglerIds: [...this.smugglerIds], // معلن وقت تفعيل البطاقة
+      voteNo: this.mutiny?.no ?? null,
+      voteOpen: this.voteOpen,
+      mutinyThreshold: this.mutinyThreshold(),
+      mutinyCap: this.nextMutinyMods.equalizer ? 1 : null,
+      lastMutiny: this.lastMutiny || null,
       mutinyCommittedIds: this.mutiny
         ? Array.from(this.mutiny.commitments.keys())
         : null,
@@ -1713,7 +2322,7 @@ class GameRoom {
       winReason: this.winReason,
       players: this.players.map(p => ({
         id: p.id, name: p.name, seat: p.seat, alive: p.alive, eliminated: p.eliminated,
-        guns: p.guns, // المسدسات معلومة عامة خارج المطيانة
+        guns: shown ? shown.guns.get(p.id) : p.guns, // المسدسات معلومة عامة خارج المطيانة
         offDuty: p.offDuty, tongueCut: p.tongueCut,
         floggingResult: p.floggingResult,
         resumes: p.resumes,
@@ -1726,6 +2335,46 @@ class GameRoom {
     };
   }
 
+  // [ف31][ف37] شاشة العرض تُفتح بكود الغرفة وحده: لا شيء فيها يقول من المنقطع، لا علامة ولا سطر في السجل
+  screenState() {
+    const pub = this.publicState();
+    return {
+      ...pub,
+      players: pub.players.map(({ connected, ...p }) => p),
+      log: this.log.filter(l => !l.secret && l.screen !== '').slice(-50).map(({ t, msg, screen = msg }) => ({ t, msg: screen, secret: false })),
+    };
+  }
+
+  // [N404] للراوي وحده: من تنتظره اللعبة الآن. فارغ = الراوي نفسه، أو لا أحد
+  _waitingFor() {
+    const cap = [this.captainId], { pending } = this;
+    if (this.pausedForCharacters) return this._awaitedHolders().map(p => p.id);
+    if (this.archivistOffer) return [this.archivistOffer.targetId];
+    // معاينة مفتوحة توقف كل خطوة تسحب أوراقاً، والقبطان يُرفض إلى أن يقرر صاحبها
+    const draws = this.phase === PHASES.POST_REVEAL || pending?.type === 'emergency_navigator' || pending?.stage === 'pick_player' ||
+      (this.phase === PHASES.APPOINT && !this._hasOtherAlive());
+    if (this.lookoutPending && draws) return [this.lookoutPending.playerId];
+    switch (this.phase) {
+      case PHASES.GATHERING: return this.narratorId ? [] : this.players.filter(p => !this.readyPlayers.has(p.id)).map(p => p.id);
+      case PHASES.LOYALTY_COMMIT: {
+        const late = this.alivePlayers.filter(p => p.id !== this.captainId && !this.mutiny?.commitments.has(p.id));
+        return late.length ? late.map(p => p.id) : cap;
+      }
+      case PHASES.MUTINY_TIE: return this.mutiny?.tieChooser ? [this.mutiny.tieChooser] : cap;
+      case PHASES.NAV_LIEUTENANT: return [this.lieutenantId];
+      case PHASES.NAV_NAVIGATOR: return [this.navigatorId];
+      case PHASES.CARD_ACTION: return pending?.stage === 'decide' ? [pending.targetId] : cap;
+      case PHASES.CULT_RITUAL: return this.players.filter(p => p.faction === C.FACTIONS.CULT_LEADER).map(p => p.id);
+      case PHASES.LOBBY: case PHASES.GAME_OVER: return [];
+      default: return cap;
+    }
+  }
+
+  _ownVote(pid) {
+    const n = this.mutiny.commitments.get(pid);
+    return n === undefined ? null : n - (this.mutiny.forced.get(pid) || 0);
+  }
+
   // ما يراه لاعب معين فقط
   privateState(playerId) {
     const p = this.player(playerId);
@@ -1735,19 +2384,27 @@ class GameRoom {
       faction: p.faction,
       character: p.character ? { id: p.character.id, revealed: p.character.revealed, ...CHARACTER_BY_ID[p.character.id] } : null,
       guns: p.guns,
+      vote: this.mutiny && p.alive && p.id !== this.captainId ? { ...this._voteLimits(p), mine: this._ownVote(p.id) } : null,
       // [C14] الحامل وحده يعرف أن لديه قرار المراقب معلّقاً (لا تُبث الهوية للجمهور)
       yourLookoutPending: !!this.lookoutPending && this.lookoutPending.playerId === playerId,
+      yourLookoutQueued: this.pending?.lookoutQueue === playerId,
       yourArchivistPending: !!this.archivistOffer && this.archivistOffer.targetId === playerId,
       archivistOfferedBy: (this.archivistOffer && this.archivistOffer.targetId === playerId) ? this.player(this.archivistOffer.offeredById)?.name : null,
-      yourInstigatorPending: !!this.pendingInstigator && this.pendingInstigator.targetId === playerId,
-      instigatorOfferedBy: (this.pendingInstigator && this.pendingInstigator.targetId === playerId) ? this.player(this.pendingInstigator.instigatorId)?.name : null,
-      instigatorId: (this.pendingInstigator && this.pendingInstigator.targetId === playerId) ? this.pendingInstigator.instigatorId : null,
+      yourConsultantRepick: this._consultantMustRepick(playerId),
+      yourCardNow: this._cardNow(p),
+      yourQuestion: this._isAskedNow(playerId) ? this.pausedForCharacters.numbers[playerId] : null,
+      // [C2] من حالة الخادم لا من ذاكرة الصفحة: ينجو من تحديث الصفحة ويختفي بانتهاء القرار
+      yourTelescopePending: this.pending?.action === 'telescope' && this.pending.stage === 'decide' && this.pending.targetId === playerId,
       yourCharacterPausePending: !!(this.pausedForCharacters && this.pausedForCharacters.decisions[playerId] === 'pending'),
     };
 
     // [C02] Persistent Cultist State hydration
     if (p.faction === C.FACTIONS.CULTIST && p.knownCultLeader) {
       priv.knownCultLeader = p.knownCultLeader;
+    }
+    if (p.faction === C.FACTIONS.CULT_LEADER && this.pending?.type === 'cult_ritual') priv.yourSkipAllowed = this._maySkipRitual();
+    if (p.faction === C.FACTIONS.CULT_LEADER && this.pending?.ritual === C.CULT_RITUALS.CONVERSION) {
+      priv.convertTargets = this.convertiblePlayers().map(q => q.id); // [E12]
     }
     if (p.faction === C.FACTIONS.CULT_LEADER && p.knownCultists) {
       priv.knownCultists = p.knownCultists;
@@ -1778,6 +2435,10 @@ class GameRoom {
   narratorState() {
     return {
       ...this.publicState(),
+      waitingFor: this._waitingFor(),
+      lookoutPending: !!this.lookoutPending,
+      generalSupply: this.generalSupply,
+      pausedForCharacters: this.pausedForCharacters ? { waiting: true, timing: this.pausedForCharacters.timing, pendingPlayers: this._awaitedHolders() } : null,
       fullPlayers: this.players.map(p => ({
         id: p.id, name: p.name, faction: p.faction, originalFaction: p.originalFaction,
         guns: p.guns, alive: p.alive, examined: p.examined,
@@ -1796,7 +2457,7 @@ class GameRoom {
   }
 
   _assertPhase(phase) {
-    if (this.phase !== phase) throw new Error(`غير متاح في المرحلة الحالية (${this.phase})`);
+    if (this.phase !== phase) throw new Error('هذا الإجراء غير متاح الآن'); // [N302]
   }
 }
 

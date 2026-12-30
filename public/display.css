@@ -336,7 +336,7 @@ body {
   grid-area: name;
   font-family: var(--font-display); font-weight: 700; font-size: 1.25rem;
   line-height: 1.3; color: var(--mist);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow-wrap: anywhere; /* اسم من 20 حرفًا يظهر كاملًا */
 }
 
 .officer__meta {
@@ -362,23 +362,17 @@ body {
    5 · شريط الطاقم
    ============================================================ */
 
-.ribbon {
-  display: flex; gap: 0.5rem; flex: none;
-  overflow-x: auto; overflow-y: hidden;
-  padding-bottom: 0.15rem;
-  scrollbar-width: none;
-}
-.ribbon::-webkit-scrollbar { display: none; }
+/* [N409] صفوف لا شريط يُسحب: على التلفاز لا أحد يسحب، وكل اللاعبين ظاهرون */
+.ribbon { display: grid; grid-template-columns: repeat(var(--cols, 6), minmax(0, 1fr)); gap: 0.5rem; flex: none; }
 
 .crew-card {
-  flex: 0 0 auto;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   grid-template-areas: "seal name" "seal meta";
   align-items: center;
   gap: 0 0.5rem;
-  min-width: 9rem;
-  padding: 0.45rem 0.6rem;
+  min-width: 0;
+  padding: 0.35rem 0.5rem;
   border-radius: 10px;
   border: 1px solid var(--ink-600);
   background: color-mix(in oklab, var(--ink-900) 50%, transparent);
@@ -390,14 +384,15 @@ body {
 }
 .crew-card__name {
   grid-area: name;
-  font-family: var(--font-display); font-weight: 600; font-size: 0.95rem;
-  line-height: 1.4; color: var(--mist);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: var(--font-display); font-weight: 600; font-size: 0.88rem;
+  line-height: 1.2; color: var(--mist);
+  overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow-wrap: anywhere; /* اسم من 20 حرفًا يظهر كاملًا */
 }
 .crew-card__meta {
   grid-area: meta;
   display: flex; align-items: center; gap: 0.4rem;
   font-size: var(--fs-sm); color: var(--mist-mut); line-height: 1.5;
+  white-space: nowrap; overflow: hidden;
 }
 .crew-card.is-dead { filter: grayscale(1); opacity: 0.5; }
 .crew-card.is-rest { opacity: 0.72; }

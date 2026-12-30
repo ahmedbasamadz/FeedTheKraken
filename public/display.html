@@ -169,6 +169,7 @@
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/ftk-map.js"></script>
+<script src="/conn.js"></script>
 <script>
 const socket=io();
 let S=null, prevS=null;
@@ -224,22 +225,36 @@ const initial=n=>String(n||'؟').trim().charAt(0)||'؟';
 FTKMap.build($('mapSvg'));
 
 /* ===== الدخول ===== */
-function joinDisplay(){
-  socket.emit('display:join',{code:$('code').value},(r)=>{
-    if(!r.ok) return $('gateErr').textContent=r.error;
-    localStorage.setItem('ftk_display_code',r.code);
+let screenCode=null; // غرفة هذه الشاشة نفسها، لا ما حفظته شاشة أخرى في نفس المتصفح [N307]
+function openScreen(code,quiet){
+  socket.emit('display:join',{code},(r)=>{
+    if(!r.ok){
+      const before=conn.boot||localStorage.getItem('ftk_display_boot');
+      if((screenCode||quiet) && (r.reason==='room' || conn.restarted(r.boot,before))) return roomGone(conn.goneWhy(r.boot,before));
+      if(screenCode && r.reason==='limit') return setTimeout(()=>{ if(screenCode && !conn.confirmed) openScreen(screenCode); },15000); // الشاشة بلا مفتاح: تنتظر الحد
+      return $('gateErr').textContent=r.error;
+    }
+    screenCode=r.code;
+    try{ sessionStorage.setItem('ftk_display_code',r.code); }catch(e){}
+    localStorage.setItem('ftk_display_code',r.code); localStorage.setItem('ftk_display_boot',r.boot);
+    conn.up(r);
     enterScreen();
   });
 }
+function joinDisplay(){ openScreen($('code').value); }
 function enterScreen(){ $('gate').style.display='none'; $('screen').style.display='flex'; }
 $('code').addEventListener('keydown',e=>{ if(e.key==='Enter') joinDisplay(); });
 
-const saved=localStorage.getItem('ftk_display_code');
-if(saved){ socket.emit('display:join',{code:saved},(r)=>{ if(r.ok) enterScreen(); }); }
-socket.io.on('reconnect',()=>{
-  const cd=localStorage.getItem('ftk_display_code');
-  if(cd) socket.emit('display:join',{code:cd},()=>{});
-});
+const conn=FTKConn(socket,{has:()=>!!S,ask:()=>{ if(screenCode) openScreen(screenCode); },say:()=>{}});
+const own=()=>{ try{ return sessionStorage.getItem('ftk_display_code'); }catch(e){ return null; } }; // غرفة هذا التبويب أولاً
+const saved=own()||localStorage.getItem('ftk_display_code');
+if(saved) openScreen(saved,true);
+// الغرفة انتهت: البوابة مع السبب، ولا سؤال عنها بعد ذلك
+function roomGone(why){
+  startNewGame();
+  $('gateErr').innerHTML=`${esc(conn.TEXT[why])} <a href="/" style="color:inherit">الصفحة الرئيسية</a>`;
+}
+socket.on('room_closed',(d)=>roomGone(d.reason));
 
 socket.on('state',(s)=>{ prevS=S; S=s; render(); });
 
@@ -261,11 +276,8 @@ function render(){
 
   // شريط الرحلة
   const meta=PHASE_META[S.phase]||{step:0,stage:''};
-  $('phaseBig').textContent=PHASE_AR[S.phase]||S.phase;
-  // رقم الجولة مشتقّ: مجموعُ السِّيَر = عددُ أوراق الملاحة المكشوفة = جولاتٌ تمّت.
-  // (لا يخزّن الخادم رقمَ جولة، ولا نطلب منه واحدًا.)
-  const done=(S.players||[]).reduce((n,p)=>n+((p.resumes||[]).length),0);
-  $('roundBox').innerHTML=`${done+1}<span>الجولة</span>`;
+  $('phaseBig').textContent=S.pausedForCharacters?'بانتظار قرار بطاقة':(PHASE_AR[S.phase]||S.phase);
+  $('roundBox').innerHTML=`${S.round}<span>الجولة</span>`; // [N412] رقم السيرفر، مثل الجوال والراوي
   const ratio=Math.min(1,meta.step/RAIL_SPAN);
   $('dialFill').style.strokeDashoffset=(97.4*(1-ratio)).toFixed(2);
   $('dialN').innerHTML=ico(meta.ico||'compass','ico');
@@ -334,6 +346,9 @@ function renderCrew(){
     .sort((a,b)=>a.seat-b.seat)
     .map(crewCardHTML).join('') || '<p class="crew-card__meta" style="padding:.5rem">لا أحدَ على المتن بعد.</p>';
 
+  const n=$('crew').children.length; // صفّان متساويان حين لا يكفي صفّ
+  $('crew').style.setProperty('--cols', n>6?Math.ceil(n/2):Math.max(n,4));
+
   const after=new Map();
   document.querySelectorAll('[data-pid]').forEach(el=>after.set(el.dataset.pid,el.getBoundingClientRect()));
   rectsBefore=before; rectsAfter=after;
@@ -399,7 +414,8 @@ function deriveEvents(a,b){
   if(b.navigatorId&&b.navigatorId!==a.navigatorId) out.push({kind:'role',id:b.navigatorId,role:ROLES[2]});
 
   if(b.mutinyRevealed&&!a.mutinyRevealed)
-    out.push({kind:'mutiny',map:b.mutinyRevealed,doubled:b.troublemakerTarget});
+    out.push({kind:'mutiny',map:b.mutinyRevealed,doubled:b.doubledIds});
+  if(b.lastMutiny&&b.lastMutiny.no!==a.lastMutiny?.no) out.push({kind:'mutiny_result',m:b.lastMutiny}); // كما حسمها الخادم
 
   const pa=Object.fromEntries((a.players||[]).map(p=>[p.id,p]));
   const gunDeltas=[];
@@ -466,12 +482,18 @@ function handleEvent(e){
       break;
     case 'mutiny': {
       const rows=Object.entries(e.map).map(([pid,n])=>{
-        const x=e.doubled===pid?n*2:n;
-        return `${esc(nameOf(pid))}: ${x}${e.doubled===pid?' (×2)':''}`;
+        const twice=e.doubled.includes(pid), x=twice?n*2:n;
+        return `${esc(nameOf(pid))}: ${x}${twice?' (×2)':''}`;
       }).join(' · ');
       pushEvent({ico:'swords',tint:'pirate',title:'كُشفت المسدسات',body:rows||'لا أحدَ كشف مسدسًا.'});
       banner('swords','pirate','تمرّد! كُشفت المسدسات');
       mutinyFx();
+      break;
+    }
+    case 'mutiny_result': {
+      const {m}=e, cap=esc(nameOf(m.captainId));
+      pushEvent({ico:m.success?'swords':'anchor',tint:m.success?'pirate':'info',title:m.success?'نجح التمرّد':'فشل التمرّد',
+        body:`المجموع ${m.total} والمطلوب ${m.threshold}. ${m.success&&m.captainId!==m.previousCaptainId?`القبطان الجديد: ${cap}`:`يبقى ${cap} قبطانًا`}.`});
       break;
     }
     case 'out':
@@ -608,7 +630,9 @@ function mutinyFx(){
 /* ---------- الخروج وبدء لعبة جديدة ---------- */
 // لعبةٌ جديدة: تعود الشاشةُ إلى البوّابة لاستقبال كودٍ جديد دون مغادرة الصفحة.
 function startNewGame(){
-  localStorage.removeItem('ftk_display_code');
+  if(localStorage.getItem('ftk_display_code')===screenCode||!screenCode) localStorage.removeItem('ftk_display_code');
+  try{ sessionStorage.removeItem('ftk_display_code'); }catch(e){}
+  screenCode=null; conn.out();
   S=prevS=null;
   $('winOverlay').style.display='none';
   $('eventBox').innerHTML=''; $('bannerHost').innerHTML='';
@@ -618,6 +642,7 @@ function startNewGame(){
   $('code').focus();
 }
 function exitDisplay(){
+  try{ sessionStorage.removeItem('ftk_display_code'); }catch(e){}
   localStorage.removeItem('ftk_display_code');
   if(socket) socket.disconnect();
   window.location.href='/';

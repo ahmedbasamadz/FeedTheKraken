@@ -81,6 +81,7 @@
       <svg class="ico" aria-hidden="true"><use href="#i-kraken"/></svg>
       أطعِم الكراكن
     </h1>
+    <p id="seatClosed" class="pendnote" role="status" hidden></p>
     <p class="muted">أدخل كود الغرفة للانضمام، أو أنشئ غرفةً جديدة.</p>
     <label class="field-label" for="code">كود الغرفة</label>
     <input id="code" placeholder="ABCD" maxlength="4" autocomplete="off" inputmode="latin">
@@ -93,6 +94,16 @@
       <button onclick="createRoom()">
         <svg class="ico-gun" aria-hidden="true"><use href="#i-plus"/></svg> أنشئ غرفة
       </button>
+    </div>
+    <button class="ghost" id="btnOldRoom" onclick="rejoinSaved()" hidden></button>
+    <button class="ghost" id="btnHaveCode" onclick="openRecovery()">عندي رمز رجوع لمقعدي</button>
+    <div id="recBox" hidden>
+      <p class="muted">للرجوع من جهاز جديد: كود الغرفة ورمزك الشخصي، أو رمز من الراوي.</p>
+      <label class="field-label" for="recCode">كود الغرفة</label>
+      <input id="recCode" placeholder="ABCD" maxlength="4" autocomplete="off" inputmode="latin">
+      <label class="field-label" for="recKey">رمز الرجوع</label>
+      <input id="recKey" dir="ltr" placeholder="XXXX-XXXX-XXXX-XXXX" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <button class="primary" id="btnRecover" onclick="recover()" style="width:100%;margin-top:var(--space-2)">ارجع إلى مقعدي</button>
     </div>
     <p id="gateErr" role="status" aria-live="polite"></p>
   </div>
@@ -117,6 +128,10 @@
         <svg class="ico" aria-hidden="true"><use href="#i-dots"/></svg>
       </button>
       <div class="helm-menu__pop hidden" id="menuPop" role="menu">
+        <button role="menuitem" onclick="showRecovery()">
+          <svg class="ico" aria-hidden="true"><use href="#i-lock"/></svg>
+          رمز الرجوع
+        </button>
         <button role="menuitem" onclick="confirmExit()">
           <svg class="ico" aria-hidden="true"><use href="#i-door"/></svg>
           الخروج من اللعبة
@@ -235,17 +250,20 @@
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/ftk-map.js"></script>
+<script src="/conn.js"></script>
 <script>
 /* ============================================================
    حالةٌ عامة
    ============================================================ */
 const socket = io();
 let S = null, ME = null, idTimerInt = null;
-let pendingTelescope = false;
+let mySeat = '';         // غرفة هذه الصفحة ومقعدها: صفحتان في متصفح واحد لا تتشاركان التنبيه
+const secretsHave = []; // أرقام الأسرار الموجودة في هذه الصفحة — تُرسل عند الرجوع كي يعيد الخادم الناقص فقط
 // [§2.7/§2.10] لرصد انتقالات الأدوار/المطيانة بين تحديثَي الحالة
 let prevCaptainId = null, prevPhase = null, seenState = false;
 let prevLtId = null, prevNavId = null;
 let mutinyModalSeen = false;
+let shownMutiny = null;   // رقم آخر نتيجة تمرّد عُرضت في هذه الصفحة
 let teamModalSeen = false;
 let lastActivatedCharTime = 0;
 let lastPlayedCardTime = 0;
@@ -289,33 +307,30 @@ const VIC_AR  = {PIRATE_VICTORY:'انتصار القراصنة', SAILOR_VICTORY:
 const VIC_TONE = {PIRATE_VICTORY:'pirate', SAILOR_VICTORY:'sailor', CULT_VICTORY:'cult'};
 const NOTFROM_AR = {pirate:'القراصنة', sailor:'البحّارة', cult:'الطائفة'};
 
-const ABILITY_TIMING = {
-  kleptomaniac:     { triggerPhase: 'anytime',        hint: 'استخدمها في أي وقت تشاء خلال اللعب' },
-  troublemaker:     { triggerPhase: 'post_reveal',    hint: 'استخدمها فوراً بعد كشف المسدسات في التمرد' },
-  gunsmith:         { triggerPhase: 'anytime',        hint: 'استخدمها في أي وقت (تخسر مسدساً لتفعيلها)' },
-  peacemaker:       { triggerPhase: 'post_reveal',    hint: 'استخدمها فوراً بعد كشف المسدسات لإلغاء تصويت لاعب' },
-  gunslinger:       { triggerPhase: 'anytime',        hint: 'استخدمها في أي وقت لتأخذ مسدسين من الاحتياطي' },
-  minstrel:         { triggerPhase: 'loyalty_commit', hint: 'استخدمها بعد تعيين الفريق لمنع لاعبين من التصويت' },
-  bosun:            { triggerPhase: 'loyalty_commit', hint: 'استخدمها بعد تعيين الفريق لتبادل شارات المساعد والملاح' },
-  herbalist:        { triggerPhase: 'appoint_team',   hint: 'استخدمها في مرحلة تعيين الفريق لنقل علامة الاستراحة' },
-  lookout:          { triggerPhase: 'anytime',        hint: 'استخدمها في أي وقت لمعاينة أوراق الملاحة' },
-  master_strategist:{ triggerPhase: 'post_reveal',    hint: 'استخدمها فوراً بعد كشف المسدسات لاسترجاع مسدساتك' },
-  smuggler:         { triggerPhase: 'loyalty_commit', hint: 'استخدمها بعد حسم التمرد وقبل سحب أوراق الملاحة' },
-  agitator:         { triggerPhase: 'loyalty_commit', hint: 'استخدمها بعد تعيين الفريق لإجبار لاعبين على التمرد' },
-  consultant:       { triggerPhase: 'appoint_team',   hint: 'استخدمها قبل تعيين الفريق لتعيين المساعد القادم' },
-  chief_cook:       { triggerPhase: 'loyalty_commit', hint: 'استخدمها بعد تعيين الفريق لنقل القبطانية' },
-  rabble_rouser:    { triggerPhase: 'post_reveal',    hint: 'استخدمها فوراً بعد كشف المسدسات لتقليل متطلبات التمرد' },
-  archivist:        { triggerPhase: 'loyalty_commit', hint: 'استخدمها بعد حسم التمرد للسماح بإعادة سحب الأوراق' },
-  mentor:           { triggerPhase: 'anytime',        hint: 'استخدمها في أي وقت لإعادة شحن قدرة لاعب' },
-  spiritualist:     { triggerPhase: 'card_action',    hint: 'استخدمها بعد لعب ورقة صفراء لنقل المسدسات' },
-  debt_collector:   { triggerPhase: 'loyalty_commit', hint: 'استخدمها بعد تعيين الفريق لإجبار ملاح على دفع مسدسات' },
-  equalizer:        { triggerPhase: 'loyalty_commit', hint: 'استخدمها بعد تعيين الفريق لتحديد مسدسات التمرد بـ 1' },
-  instigator:       { triggerPhase: 'post_reveal',    hint: 'استخدمها فوراً بعد كشف المسدسات لدعوة لاعب للتمرد' },
+// متى تُستخدم البطاقة، بالكلام. هل تُقبل الآن فعلاً: من السيرفر (yourCardNow) [B8]
+const ABILITY_HINT = {
+  kleptomaniac:     'استخدمها في أي وقت تشاء خلال اللعب',
+  troublemaker:     'استخدمها فوراً بعد كشف المسدسات في التمرد',
+  gunsmith:         'استخدمها في أي وقت (تخسر مسدساً لتفعيلها)',
+  peacemaker:       'استخدمها فوراً بعد كشف المسدسات لإلغاء تصويت لاعب',
+  gunslinger:       'استخدمها في أي وقت لتأخذ مسدسين من الاحتياطي',
+  minstrel:         'استخدمها بعد تعيين الفريق لمنع لاعبين من التصويت',
+  bosun:            'استخدمها بعد تعيين الفريق لتبادل شارات المساعد والملاح',
+  herbalist:        'استخدمها في مرحلة تعيين الفريق لنقل علامة الاستراحة',
+  lookout:          'استخدمها في أي وقت لمعاينة أوراق الملاحة',
+  master_strategist:'استخدمها فوراً بعد كشف المسدسات لاسترجاع مسدساتك',
+  smuggler:         'استخدمها قبل سحب أوراق الملاحة، على القبطان أو المساعد',
+  agitator:         'استخدمها بعد تعيين الفريق لإجبار لاعبين على التمرد',
+  consultant:       'استخدمها قبل تعيين الفريق لتعيين المساعد القادم',
+  chief_cook:       'استخدمها بعد تعيين الفريق لنقل القبطانية',
+  rabble_rouser:    'استخدمها فوراً بعد كشف المسدسات لتقليل متطلبات التمرد',
+  archivist:        'استخدمها حين تكون الأوراق في يد القبطان أو المساعد، لإعادة سحبها',
+  mentor:           'استخدمها في أي وقت لإعادة شحن قدرة لاعب',
+  spiritualist:     'استخدمها بعد لعب ورقة صفراء لنقل المسدسات',
+  debt_collector:   'استخدمها بعد تعيين الفريق لإجبار ملاح على دفع مسدسات',
+  equalizer:        'استخدمها بعد تعيين الفريق لتحديد مسدسات التمرد بـ 1',
+  instigator:       'استخدمها فوراً بعد كشف المسدسات لدعوة لاعب للتمرد',
 };
-
-const ACTIVE_PHASES = ['pirate_gathering','appoint_team','loyalty_commit',
-  'post_reveal','mutiny_tie','nav_captain','nav_lieutenant',
-  'nav_navigator','map_action','card_action','cult_ritual'];
 
 // ترتيبُ المراحل داخل الجولة — لخيط التقدّم وحده، لا لأي قرار
 const PHASE_ORDER = ['appoint_team','loyalty_commit','post_reveal','mutiny_tie',
@@ -333,16 +348,20 @@ const GUN_ICO = ic('flintlock','ico-gun');
 function val(id){ return document.getElementById(id)?.value; }
 function isCap(){ return !!(ME && S && ME.yourId === S.captainId); }
 function pName(id){ const p = S?.players.find(p => p.id === id); return p ? p.name : '؟'; }
+// من يجوز تعيينه الآن: علامات الاستراحة تُتجاهل إذا لم يبق لاعبان متاحان — نفس قاعدة الخادم
+function canAppoint(p){
+  const crew = S.players.filter(q => q.alive && q.id !== S.captainId);
+  return p.id !== S.captainId && (!p.offDuty || crew.filter(q => !q.offDuty).length < 2);
+}
 function pSel(id, filter){
   const opts = S.players.filter(p => p.alive && (!filter || filter(p)))
     .map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
   return `<select id="${id}">${opts}</select>`;
 }
 // عتبةُ التمرّد — نفس المعادلة القائمة
-function mutinyThreshold(){
-  const n = S?.players.length || 0;
-  return n <= 7 ? 3 : (n <= 9 ? 4 : 5);
-}
+// أرصدةُ البقية ثابتة أثناء التصويت، ورصيدُك أنت حقيقي دائمًا
+function gunsOf(p){ return p.id === ME?.yourId ? ME.guns : p.guns; }
+function gunsAr(n){ return n === 1 ? 'مسدس واحد' : n === 2 ? 'مسدسان' : n === 0 ? 'بلا مسدسات' : `${n} مسدسات`; }
 // العربيةُ تعدّ بأربع صيغ لا بصيغتين — «3 سرّ» خطأٌ نحويّ لا اختصار
 function countAr(n){
   if(n === 1) return 'سرٌّ واحد';
@@ -370,60 +389,274 @@ const bus = (() => {
 /* ============================================================
    الجلسة — بلا تغيير في العقد
    ============================================================ */
+// متصفح يمنع الحفظ أو امتلأت مساحته: تعمل الصفحة من ذاكرتها ما دامت مفتوحة
+const store = (() => {
+  const mem = new Map();
+  return {
+    get(k){ if(mem.has(k)) return mem.get(k); try { return localStorage.getItem(k); } catch(e){ return null; } },
+    set(k, v){ try { localStorage.setItem(k, v); mem.delete(k); } catch(e){ mem.set(k, String(v)); } },
+    del(k){ mem.delete(k); try { localStorage.removeItem(k); } catch(e){} },
+    keys(){ try { return [...mem.keys(), ...Object.keys(localStorage)]; } catch(e){ return [...mem.keys()]; } },
+    broken: () => mem.size > 0,
+  };
+})();
+// مقعد هذه الصفحة. مفتاحه محفوظ في المتصفح، فالتحديث والرجوع وكل صفحات نفس المتصفح تعمل وحدها [ف32]
+let seat = null;   // {code, pid, key}
+const savedSeat = () => { const [code, pid, key] = ['ftk_code', 'ftk_pid', 'ftk_key'].map(store.get); return code && pid ? {code, pid, key} : null; };
+const seatName = (s) => `${s.code}_${s.pid}`;
+function openSeat(r){
+  seat = {code: r.code, pid: r.playerId, key: r.seatKey};
+  store.set('ftk_pid', seat.pid); store.set('ftk_code', seat.code); store.set('ftk_key', seat.key);
+  mySeat = seatName(seat);
+  codeNo = 0;
+  keepCode(r);
+}
+// رمز الرجوع محفوظ هنا ليعرضه صاحبه متى شاء: مفتاح لكل مقعد ولكل رقم، فلا تمحو صفحة ما حفظته أخرى.
+// الرقم الصالح يأتي من السيرفر مع الحالة (recoveryNo)، فلا يُعرض رمز أبطلته صفحة ثانية أو رد ضائع
+let codeNo = 0;
+const codeKey = (no) => `ftk_rc_${mySeat}_${no}`;
+const myCode = () => store.get(codeKey(codeNo));
+function keepCode(r){
+  if(r.recoveryNo < codeNo) return; // أبطلته صفحة أخرى قبل أن يصل
+  store.set(codeKey(r.recoveryNo), r.recoveryCode);
+  useCode(r.recoveryNo);
+}
+function useCode(no){
+  if(!(no > codeNo)) return;
+  dropCodes(no);
+  codeNo = no;
+  refreshCode();
+}
+function dropCodes(below){
+  const at = codeKey('');
+  store.keys().filter(k => k.startsWith(at) && Number(k.slice(at.length)) < below).forEach(store.del);
+}
+// المفتاح الذي بطل فقط: قد تكون صفحة أخرى في نفس المتصفح حفظت مفتاحًا أحدث، أو مقعدًا في غرفة أخرى
+function forgetSeat(key, below = codeNo + 1){
+  dropCodes(below);
+  forgetKey(key);
+}
+function forgetKey(key){ if(key && store.get('ftk_key') === key) ['ftk_pid', 'ftk_code', 'ftk_key'].forEach(store.del); }
 function join(){
-  socket.emit('player:join', {code: $('code').value, name: $('name').value}, (r) => {
-    if(!r.ok) return $('gateErr').textContent = r.error;
-    localStorage.setItem('ftk_pid', r.playerId); localStorage.setItem('ftk_code', r.code);
-    enter();
-  });
+  const code = $('code').value.trim().toUpperCase(), name = $('name').value;
+  request('player:join', {code, name}, `${code} ${name.trim()}`, name);
 }
 function createRoom(){
   const name = $('name').value.trim();
-  if(!name){ $('gateErr').textContent = 'أدخل اسمك أولاً'; return; }
-  socket.emit('player:create_room', {name}, (r) => {
-    if(!r.ok) return $('gateErr').textContent = r.error;
-    localStorage.setItem('ftk_pid', r.playerId); localStorage.setItem('ftk_code', r.code);
-    enter();
+  if(!name) return gateError('أدخل اسمك أولاً');
+  request('player:create_room', {name}, name, name);
+}
+function gateError(text){ $('gateErr').textContent = text; $('gateErr').scrollIntoView({block: 'nearest'}); }
+// كل طلب دخول (انضمام، إنشاء، رجوع بالرمز) يحمل رقم محاولة سريًّا من هذا الجهاز. إن انقطع الاتصال قبل الرد نعيد نفس الطلب،
+// فلا يأخذ اللاعب مقعدين ولا يضيع مقعده بين طلب قُبل ورد لم يصل. ويبقى الرقم محفوظًا لو حُدّثت الصفحة وأُعيد نفس الطلب
+let claim = null;
+function attemptFor(what){
+  try { const [was, id] = JSON.parse(store.get('ftk_try')); if(was === what && id) return id; } catch(e){}
+  const fresh = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+  store.set('ftk_try', JSON.stringify([what, fresh]));
+  return fresh;
+}
+function request(ev, p, what, name){
+  $('gateErr').textContent = '';
+  if(claim && socket.connected) return; // طلب واحد في الطريق. وبلا اتصال يُرسل آخر ما كُتب عند رجوعه
+  claim = {ev, name, p: {...p, attempt: attemptFor(`${ev} ${what}`)}};
+  if(socket.connected) sendClaim();
+  else gateError('لا يوجد اتصال الآن. نكمل وحدنا حين يرجع.');
+}
+function recover(){
+  const recovery = $('recKey').value;
+  request('player:recover', {code: $('recCode').value.trim(), recovery}, recovery.toUpperCase().replace(/[^0-9A-Z]/g, ''));
+}
+socket.on('connect', () => { if(claim) sendClaim(); }); // أُدخل بلا اتصال، أو انقطع قبل أن يصل الرد
+function sendClaim(){
+  const mine = claim;
+  socket.emit(mine.ev, mine.p, (r) => {
+    if(!r.ok){
+      if(claim !== mine) return;
+      claim = null;
+      return gateError(r.error);
+    }
+    claim = null;
+    store.del('ftk_try');
+    if(mine.name) store.set('ftk_name', mine.name.trim());
+    $('recKey').value = '';
+    openSeat(r);
+    inSeat(r);
+    showRecovery(true);
   });
 }
-function enter(){ $('gate').classList.add('hidden'); $('game').classList.remove('hidden'); }
+function openRecovery(code){
+  $('recBox').hidden = false; $('btnHaveCode').hidden = true;
+  if(code) $('recCode').value = code;
+}
+function enter(){
+  $('gate').classList.add('hidden'); $('game').classList.remove('hidden');
+  if(location.search) history.replaceState(null, '', '/player.html'); // الرابط أدى غرضه: التحديث يرجع إلى المقعد
+}
 
-const savedPid = localStorage.getItem('ftk_pid'), savedCode = localStorage.getItem('ftk_code');
-if(savedPid && savedCode){
-  socket.emit('player:rejoin', {code: savedCode, playerId: savedPid}, (r) => {
-    if(r.ok) enter(); else { localStorage.removeItem('ftk_pid'); localStorage.removeItem('ftk_code'); }
+const CLOSED_AR = {
+  moved: 'انتقل مقعدك إلى جهاز آخر، فأُغلقت هذه الصفحة.',
+  logout: 'خرجت من اللعبة في صفحة أخرى، فأُغلقت هذه الصفحة.',
+  lost: 'لم يعد هذا المقعد متاحًا لهذه الصفحة. إن نقلته إلى جهاز آخر فأكمل منه.',
+  released: 'انتهى حجز مقعدك بعد نصف دقيقة من الانقطاع. إن لم تبدأ اللعبة فانضم من جديد.',
+};
+// اتصال هذه الصفحة: يسأل عن المقعد عند كل رجوع، ويقول ما حدث للأوامر التي ضاع ردها
+const conn = FTKConn(socket, {has: () => !!S, ask: () => { if(!claim) rejoin(); }, say: (t) => { if(![...$('toasts').children].some(x => x.textContent.includes(t))) toast(t, 'info', 'alert'); }});
+function rejoinSaved(){
+  seat = savedSeat();
+  mySeat = seatName(seat);
+  if(socket.connected) rejoin();
+}
+socket.on('connect', () => { if(seat && !claim && $('game').classList.contains('hidden')) rejoin(); }); // المقعد المحفوظ، أول اتصال
+function rejoin(){
+  const mine = seat;
+  socket.emit('player:rejoin', {code: mine.code, playerId: mine.pid, key: mine.key, have: secretsHave, pending: conn.pending()}, (r) => {
+    if(seat !== mine) return;
+    if(r.ok){ inSeat(r); return; }
+    const open = !$('game').classList.contains('hidden');
+    if(r.reason === 'room' || conn.restarted(r.boot, conn.boot || store.get('ftk_boot'))) return roomGone(conn.goneWhy(r.boot, conn.boot || store.get('ftk_boot')));
+    // المفتاح الصحيح لا يوقفه حد المحاولات أبدًا، فالرد limit يعني أيضًا أن المقعد لم يعد لهذه الصفحة
+    if(open) return seatClosed({released: 'released', limit: 'lost'}[r.reason] || 'moved');
+    if(r.reason === 'limit') return gateError(r.error);
+    if(store.get('ftk_key') !== mine.key && savedSeat()) return rejoinSaved(); // حُفظ مفتاح أحدث للتو
+    if(r.reason === 'seat') openRecovery(mine.code);
+    if(r.reason === 'released') fillGate(mine.code);
+    forgetSeat(mine.key, Infinity);
+    seat = null;
+    gateError(r.error);
   });
+}
+// السيرفر أكد المقعد
+function inSeat(r){
+  store.set('ftk_boot', r.boot);
+  conn.up(r);
+  inFlight.clear(); // عُرفت نتيجة كل ما أُرسل قبل الانقطاع: لا زرّ يبقى مقفلًا
+  enter();
+  renderAction();
+}
+let states = 0;
+// الغرفة انتهت: لا رجوع إليها ولا سؤال عنها. بوابة فيها السبب وطريق الصفحة الرئيسية
+function roomGone(why){
+  forgetSeat(seat?.key, Infinity);
+  seat = null; conn.out();
+  if($('game').classList.contains('hidden')) return showClosed(why);
+  location.replace(`/player.html?closed=${why}`);
+}
+socket.on('room_closed', (d) => { if(seat) roomGone(d.reason); });
+function showClosed(why){
+  $('seatClosed').textContent = CLOSED_AR[why]; $('seatClosed').hidden = false;
+  if(conn.TEXT[why]){
+    const home = document.createElement('a');
+    home.href = '/'; home.textContent = 'الصفحة الرئيسية'; home.style.color = 'inherit';
+    $('seatClosed').append(' ', home);
+  }
+}
+Object.assign(CLOSED_AR, conn.TEXT);
+const q = new URLSearchParams(location.search), closedWhy = q.get('closed');
+if(q.has('recover')) openRecovery();
+if(CLOSED_AR[closedWhy]){
+  showClosed(closedWhy);
+  history.replaceState(null, '', '/player.html'); // تحديث الصفحة بعد قراءة السبب = دخول عادي
+}
+function fillGate(code){ $('code').value = code; if(!$('name').value) $('name').value = store.get('ftk_name') || ''; }
+// قادم من رابط أو من نموذج الصفحة الرئيسية: ?code=ABCD&name=فلان. الرابط الصريح لغرفة أخرى يسبق المقعد المحفوظ [E16]:
+// لا يُرسل مفتاحه، ويبقى محفوظًا إلى أن يدخل غرفة جديدة، وله زرّ يرجع إليه
+const qCode = (q.get('code')||'').trim().toUpperCase(), qName = (q.get('name')||'').trim(), mine0 = savedSeat();
+if(qCode) $('code').value = qCode;
+if(qName) $('name').value = qName;
+if(mine0 && !closedWhy && (!qCode || qCode === mine0.code)){
+  rejoinSaved();
 } else {
-  // قادم من نموذج الصفحة الرئيسية: ?code=ABCD&name=فلان
-  const q = new URLSearchParams(location.search);
-  const qCode = (q.get('code')||'').trim().toUpperCase(), qName = (q.get('name')||'').trim();
-  if(qCode) $('code').value = qCode;
-  if(qName) $('name').value = qName;
+  if(closedWhy === 'released') fillGate(tabStore('get', 'ftk_closed')?.split('_')[0] || '');
+  else if(closedWhy && !conn.TEXT[closedWhy]) openRecovery();
+  if(mine0 && !closedWhy){
+    $('btnOldRoom').hidden = false;
+    $('btnOldRoom').textContent = `ارجع إلى غرفتك السابقة ${mine0.code}`;
+  }
   if(qCode && qName) join();
 }
-socket.io.on('reconnect', () => { // إعادة ربط تلقائية عند رجوع الشبكة
-  const pid = localStorage.getItem('ftk_pid'), cd = localStorage.getItem('ftk_code');
-  if(pid && cd) socket.emit('player:rejoin', {code: cd, playerId: pid}, () => {});
-});
+// أُغلقت الصفحة: لا تدخل وحدها إلا نفس المقعد بمفتاح أحدث حفظته صفحة أخرى هنا (قد يتأخر حفظه لحظة)،
+// لا مقعدًا في غرفة أخرى يحفظه المتصفح. والمفتاح الباطل يُمحى بعدها، لا قبل أن تكتب الصفحة الأخرى مكانه
+if(closedWhy){
+  const [name, dead] = (tabStore('get', 'ftk_closed') || '').split(' ');
+  let left = 15;
+  (function look(){
+    if(seat || claim) return;
+    const s = savedSeat();
+    if(s && seatName(s) === name && s.key !== dead) return rejoinSaved();
+    if(--left) return setTimeout(look, 100);
+    forgetKey(dead);
+  })();
+}
+function tabStore(what, k, v){ try { return sessionStorage[what + (what === 'clear' ? '' : 'Item')](k, v); } catch(e){ return null; } }
+// المقعد لم يعد لهذه الصفحة: تُحمَّل من جديد، فلا يبقى فيها دور ولا سرّ. وإن كان للمتصفح مفتاح أحدث تدخل به وحدها
+function seatClosed(reason){
+  if(reason === 'logout') forgetSeat(seat?.key); else dropCodes(codeNo + 1);
+  tabStore('set', 'ftk_closed', `${mySeat} ${seat?.key}`);
+  location.replace(`/player.html?closed=${reason}`);
+}
+socket.on('seat_closed', (d) => seatClosed(d.reason));
 
-function ack(r){ if(r && !r.ok){ $('err').textContent = r.error; setTimeout(() => $('err').textContent = '', 4000); } }
-function emitA(ev, p){ socket.emit(ev, p || {}, ack); }
+function ack(r){
+  if(!r || r.ok) return;
+  $('err').textContent = r.error; setTimeout(() => $('err').textContent = '', 4000);
+  document.querySelector('.toast--refusal')?.remove();   // سببُ الرفض الأخير يكفي
+  toast(r.error, 'alert', 'alert')?.classList.add('toast--refusal'); // #err داخل الصفحة وقد يكون خارج الشاشة
+}
+// كل أمر يمر من هنا: لا يُرسل بلا اتصال مؤكد، ولا يُكرَّر وحده بعد انقطاع. إن قُبل ولم تصل الحالة الجديدة نطلبها
+function act(ev, p, done = ack){
+  const n = states;
+  return conn.act(ev, p || {}, (r, late) => {
+    if(r.lost) r = {ok: true, lost: true}; // قيل لصاحبه إنه لم يصل، والاختيار باقٍ
+    done(r);
+    if(r.ok && !late && states === n) rejoin();
+  });
+}
+function emitA(ev, p){ act(ev, p); }
+// لمسةٌ واحدة = رسالةٌ واحدة: الزرّ ينتظر ردّ الخادم، والرفض يُبقي الاختيار كما هو ليُعدَّل أو يُعاد [A3][F2]
+const inFlight = new Set();
+function emitOnce(ev, p){
+  if(inFlight.has(ev)) return;
+  inFlight.add(ev);
+  if(!act(ev, p, (r) => { inFlight.delete(ev); ack(r); renderAction(); })) inFlight.delete(ev);
+  renderAction();
+}
 
 /* ============================================================
    أحداث الخادم
    ============================================================ */
-socket.on('state', (s) => { S = s; ME = s.you; render(); });
+socket.on('state', (s) => { states++; S = s; ME = s.you; useCode(ME.recoveryNo); render(); });
 
-socket.on('secret', (info) => {
-  if(info.type === 'telescope'){ pendingTelescope = true; }
-  addSecret(fmtSecret(info));
-  if(info.type === 'instigator_forced'){
-    toast(`تم تنفيذ قدرة المحرّك الخفي عليك! سُحبت ${info.gunsTaken} مسدسات.`, 'alert', 'bolt');
+socket.on('secret', (info, meta) => {
+  if(meta && secretsHave.includes(meta.n)) return;
+  if(meta) secretsHave.push(meta.n);
+  addSecret(fmtSecret(info), meta?.round);
+  if(info.type === 'instigator_forced' && !meta?.replay){
+    toast(fmtSecret(info), 'alert', 'bolt');
   }
+  else if(meta && meta.n >= secretsSeen()) noticeSecret();
   if(S) renderAction();
 });
+// إشعارٌ محايد: لا يقول ما السرّ ولا نوعَه، فقد يكون غيرُك ينظر. يبقى حتى تفتحه أو تغلقه، ولا يتكرّر بعدها
+function secretsKey(){ return `ftk_seen_${mySeat}`; }
+function secretsSeen(){ return Number(store.get(secretsKey())) || 0; }
+function markSecretsSeen(){
+  store.set(secretsKey(), secretsHave.length ? Math.max(...secretsHave) + 1 : 0);
+  document.querySelector('.toast--secret')?.remove();
+}
+function noticeSecret(){
+  if(document.querySelector('.toast--secret')) return;
+  const t = toast('وصلتك معلومة سرّية جديدة — اضغط هنا لقراءتها وحدك', 'keep', 'scroll');
+  t.classList.add('toast--secret');
+  t.addEventListener('click', (e) => {
+    markSecretsSeen();
+    if(e.target.closest('.icon-btn')) return;            // زرّ الإغلاق: لا نفتح شيئًا
+    if(!$('secretsCard').classList.contains('is-open')) toggleFold('secretsCard');
+    $('secretsCard').scrollIntoView({block: 'start'});
+  });
+}
 socket.on('prompt', (info) => {
-  if(info.type === 'instigator_offer' || info.type === 'archivist_offer') renderAction();
+  if(info.type === 'archivist_offer') renderAction();
 });
 // [F06/Flogging] إشعار عام بحدث على ظهر السفينة (نتائج Map Actions العامة)
 socket.on('public_toast', (d) => {
@@ -433,13 +666,13 @@ socket.on('public_toast', (d) => {
 /* ============================================================
    سجلّ الأسرار — خطٌّ زمنيّ، يُضاف إليه ولا يُعاد بناؤه
    ============================================================ */
-function addSecret(txt){
+function addSecret(txt, atRound){
   const box = $('secrets');
   const item = document.createElement('div');
   item.className = 'tl-item';
   const round = document.createElement('div');
   round.className = 'tl-round';
-  round.textContent = S?.round ? `الجولة ${S.round}` : '';
+  round.textContent = (atRound || S?.round) ? `الجولة ${atRound || S.round}` : '';
   const body = document.createElement('div');
   body.className = 'tl-text';
   body.textContent = txt;                 // نصٌّ لا ترميز — لا حقنَ ممكن
@@ -453,7 +686,7 @@ function addSecret(txt){
   setTimeout(() => $('secretsCard').classList.remove('is-changed'), 700);
 }
 function fmtSecret(i){
-  if(i.type === 'instigator_forced') return `تم تنفيذ قدرة المحرّك الخفي عليك، وسُحبت جميع مسدساتك المتبقية للتمرد! (عددها: ${i.gunsTaken})`;
+  if(i.type === 'instigator_forced') return `المحرّك الخفي أضاف إلى قبضتك ${gunsAr(i.gunsTaken)}. إذا فشل التمرّد يرجع لك كل ما فيها.`;
   if(i.type === 'cabin_search') return `فحصت كابينة ${i.target}: إنه ${FACTION_AR[i.faction]}`;
   if(i.type === 'mermaid') return 'آخر 3 أوراق في الأعماق: ' + i.cards.map(c => `${COLOR_AR[c.color]} · ${ACTION_AR[c.action]}`).join(' | ');
   if(i.type === 'telescope') return `الورقة العلوية: ${COLOR_AR[i.topCard.color]} · ${ACTION_AR[i.topCard.action]} — قرّر في لوحة الإجراءات`;
@@ -474,6 +707,8 @@ function revealId(){
   setTimeout(() => card.classList.remove('is-revealing'), 560);
   let left = 17;
   $('idTimer').textContent = `يُخفى بعد ${left} ث`;
+  // زرُّ التفعيل يظهر على الشاشة فور الكشف
+  $('idContent').querySelector('.charctl')?.scrollIntoView({block: 'nearest'});
   clearInterval(idTimerInt);
   idTimerInt = setInterval(() => {
     left--; $('idTimer').textContent = left > 0 ? `يُخفى بعد ${left} ث` : '';
@@ -498,6 +733,7 @@ document.addEventListener('visibilitychange', () => { if(document.hidden && idTi
 function toggleFold(id){
   const el = $(id);
   const open = el.classList.toggle('is-open');
+  if(id === 'secretsCard' && open) markSecretsSeen();
   try { localStorage.setItem('ftk_fold_' + id, open ? '1' : '0'); } catch(e){}
   if(id === 'mapCard' && open && S) FTKMap.update($('mapSvg'), S);
 }
@@ -537,6 +773,9 @@ function render(){
   renderStatusBoard();
   renderMyGuns();
   if($('mapCard').classList.contains('is-open')) FTKMap.update($('mapSvg'), S);
+  // انتهى سؤالُك (استخدمتَ أو تخطّيت): اختيارُه لا يبقى للسؤال التالي
+  if(askedNo && askedNo !== ME?.yourQuestion) picks = {};
+  askedNo = ME?.yourQuestion;
   renderIdentity();
   // FLIP يعبر الكتلتين: نلتقط موضعَ كلِّ لاعبٍ قبل الترتيب — سواءٌ كان في
   // بطاقة منصبٍ أو في صفِّ طاقم — ثمّ نعكس الفرق بعده. فالترقيةُ من الطاقم
@@ -546,26 +785,38 @@ function render(){
   renderCrew();
   flipSeats(before);
   renderAction();
+  // [N415] النهاية آخر ما يُعرض: لا نافذة ورقة أو تصويت فوق النتيجة أو بعدها
+  if(S.winner){
+    shownMutiny = S.lastMutiny?.no ?? null; firstPaint = false;
+    lastPlayedCardTime = S.lastPlayedCard?.timestamp; lastActivatedCharTime = S.lastActivatedCharacter?.timestamp;
+    return renderWin();
+  }
   renderWin();
 
-  // نافذة كشف التمرّد عند post_reveal
-  if(S.phase === 'post_reveal' && S.mutinyRevealed && !mutinyModalSeen) showMutinyOverlay();
+  // نافذة كشف التمرّد عند post_reveal، ثم النتيجة حين يحسمها الخادم. الصفحة لا تحسبها [A2]
+  // ونتيجةٌ لم تُغلق بعد لا تطمسها نافذة أخرى: تظهر البقية بعد إغلاقها
+  const reading = () => modalKind === 'mutiny_result';
+  if(S.phase === 'post_reveal' && S.mutinyRevealed && !mutinyModalSeen && !reading()) showMutinyOverlay();
   if(S.phase !== 'post_reveal' && modalKind === 'mutiny') closeModal();
+  if((S.lastMutiny?.no ?? null) !== shownMutiny){
+    shownMutiny = S.lastMutiny?.no ?? null;
+    if(shownMutiny !== null && !firstPaint) showMutinyResult(S.lastMutiny);
+  }
 
   // نافذة الفريق المعيَّن عند loyalty_commit
-  if(S.phase === 'loyalty_commit' && S.captainId && S.lieutenantId && S.navigatorId && !teamModalSeen) showTeamOverlay();
+  if(S.phase === 'loyalty_commit' && S.captainId && S.lieutenantId && S.navigatorId && !teamModalSeen && !reading()) showTeamOverlay();
   if(S.phase !== 'loyalty_commit' && modalKind === 'team') closeModal();
 
   // ورقةُ ملاحةٍ لُعبت
-  if(S.lastPlayedCard && S.lastPlayedCard.timestamp !== lastPlayedCardTime){
-    const isFresh = (Date.now() - S.lastPlayedCard.timestamp) < 8000;
+  if(S.lastPlayedCard && S.lastPlayedCard.timestamp !== lastPlayedCardTime && !reading()){
+    const isFresh = (S.now - S.lastPlayedCard.timestamp) < 8000;
     lastPlayedCardTime = S.lastPlayedCard.timestamp;
     if(isFresh){ showNavCardOverlay(); bus.emit('round_ended', S.lastPlayedCard); }
   }
 
   // بطاقةُ شخصيةٍ فُعّلت
-  if(S.lastActivatedCharacter && S.lastActivatedCharacter.timestamp !== lastActivatedCharTime){
-    const isFresh = (Date.now() - S.lastActivatedCharacter.timestamp) < 8000;
+  if(S.lastActivatedCharacter && S.lastActivatedCharacter.timestamp !== lastActivatedCharTime && !reading()){
+    const isFresh = (S.now - S.lastActivatedCharacter.timestamp) < 8000;
     lastActivatedCharTime = S.lastActivatedCharacter.timestamp;
     if(isFresh){ showCharOverlay(); bus.emit('ability_used', S.lastActivatedCharacter); }
   }
@@ -577,15 +828,6 @@ function render(){
    phase/captainId: from publicState() | ME.yourId: from privateState().yourId */
 function detectTransitions(){
   if(seenState){
-    // [§2.10] خروجٌ من مسار حسم المطيانة إلى مرحلة أخرى
-    const leftMutiny = (prevPhase === 'post_reveal' || prevPhase === 'mutiny_tie')
-      && S.phase !== 'post_reveal' && S.phase !== 'mutiny_tie';
-    if(leftMutiny){
-      if(S.phase === 'appoint_team' || S.captainId !== prevCaptainId)
-        toast(`نجح التمرّد! القبطان الجديد: ${pName(S.captainId)}`, 'alert', 'swords');
-      else
-        toast('فشل التمرّد. تابِع القبطان.', 'info', 'anchor');
-    }
     // [§2.7] صرتَ أنت القبطان (لأي سبب: مطيانة/سُكر/كبير الطهاة…)
     if(ME && S.captainId === ME.yourId && prevCaptainId !== ME.yourId)
       toast('أنت القبطان الآن', 'alert', 'anchor');
@@ -639,7 +881,7 @@ function phaseAsk(){
     case 'lobby': txt = 'انتظار اكتمال الطاقم'; break;
     case 'pirate_gathering': txt = ME?.faction === 'pirate' ? 'تعرّف على رفاقك بصمت' : 'أغمض عينيك — القراصنة يتعارفون'; break;
     case 'appoint_team': txt = isCap() ? 'عيّن مساعدك وملّاحك' : `القبطان ${pName(S.captainId)} يختار فريقه`; break;
-    case 'loyalty_commit': txt = isCap() ? 'انتظر قبضات الطاقم' : `العتبة ${mutinyThreshold()} مسدسات — قرّر بصمت`; break;
+    case 'loyalty_commit': txt = isCap() ? 'انتظر قبضات الطاقم' : `العتبة ${gunsAr(S.mutinyThreshold)} — قرّر بصمت`; break;
     case 'post_reveal': txt = isCap() ? 'نافذة البطاقات مفتوحة، ثم احسم' : 'كُشفت المسدسات'; break;
     case 'mutiny_tie': txt = 'تعادل — يُحسم بالاختيار'; break;
     case 'nav_captain': txt = 'القبطان يختار ورقته'; break;
@@ -664,7 +906,7 @@ function renderStatusBoard(){
   items.push(`<span class="sb-item">${ic('cards')}السحب <b>${S.drawPileCount ?? 0}</b></span>`);
   items.push(`<span class="sb-item">${ic('wave')}الأعماق <b>${S.discardPileCount ?? 0}</b></span>`);
   const isMutinyPhase = ['loyalty_commit','post_reveal','mutiny_tie'].includes(S.phase);
-  items.push(`<span class="sb-item${isMutinyPhase ? ' sb-item--alert' : ''}">${ic('flintlock')}العتبة <b>${mutinyThreshold()}</b></span>`);
+  items.push(`<span class="sb-item${isMutinyPhase ? ' sb-item--alert' : ''}">${ic('flintlock')}العتبة <b>${S.mutinyThreshold}</b></span>`);
   // «آخر حدث» يُبنى من بياناتنا المترجَمة لا من نصّ سجلّ الخادم:
   // ذاك السجلّ لسان الراوي، وفيه معرّفاتٌ داخلية وأسماءٌ إنجليزية
   // (مثل «كُشفت ورقة red (mermaid) — h1_1 → h2_0») لا مكان لها أمام لاعب.
@@ -750,24 +992,20 @@ function renderIdentity(){
 
   if(ME.character){
     h += `<div class="charbox">
-      <div class="char-shine" id="charShine">
-        <img src="/cards/${esc(ME.character.id)}.png" alt="${esc(ME.character.nameAr)}" class="char-img" onerror="this.style.display='none'">
-      </div>
       <div class="charbox__name">${ic('cards')}${esc(ME.character.nameAr)}${ME.character.revealed ? ' <span class="tag">(مكشوفة)</span>' : ''}</div>
       <p class="muted" style="margin-top:.35rem">${esc(ME.character.desc)}</p>`;
-    S.myCharacter = ME.character.id;
-    if(S.myCharacter && ABILITY_TIMING[S.myCharacter]){
-      const timing = ABILITY_TIMING[S.myCharacter];
-      const isNow = timing.triggerPhase === 'anytime'
-        ? ACTIVE_PHASES.includes(S.phase)
-        : S.phase === timing.triggerPhase;
+    if(!ME.character.revealed && ABILITY_HINT[ME.character.id]){
+      const isNow = ME.yourCardNow.usable;
       h += `<div class="ability-timing ${isNow ? 'ability-timing--active' : ''}" data-now="${isNow}">
-        ${ic('hourglass')}<span>${esc(timing.hint)}</span></div>`;
+        ${ic('hourglass')}<span>${isNow ? 'متاحة الآن' : 'ليس وقتها الآن'}. ${esc(ABILITY_HINT[ME.character.id])}</span></div>`;
     }
-    if(!ME.character.revealed && !['lobby','pirate_gathering','game_over'].includes(S.phase)){
-      h += charControls();
+    // أدواتُ البطاقة في مكانٍ واحد: في الشريط السفلي حين تُسأل، وهنا في غير ذلك. وقبل الصورة كي تصلها بلا بحث
+    if(!ME.character.revealed && !ME.yourCharacterPausePending && !['lobby','pirate_gathering','game_over'].includes(S.phase)){
+      h += `<div class="charctl">${charControls()}${actBtn()}</div>`;
     }
-    h += `</div>`;
+    h += `<div class="char-shine" id="charShine">
+        <img src="/cards/${esc(ME.character.id)}.png" alt="${esc(ME.character.nameAr)}" class="char-img" onerror="this.style.display='none'">
+      </div></div>`;
   }
   h += `<div style="margin-top:var(--space-3)"><button onclick="hideId()">${ic('eyeOff','ico-gun')} إخفاء الآن</button></div>`;
 
@@ -776,6 +1014,7 @@ function renderIdentity(){
     const wasNow = host.querySelector('.ability-timing')?.dataset.now;
     host.innerHTML = h;
     host.dataset.sig = h;
+    applyPicks(host);
     // نبضةٌ واحدة حين يدخل وقتُ القدرة (لا نبضٌ متكرّر)
     const at = host.querySelector('.ability-timing');
     if(at && at.dataset.now === 'true' && wasNow === 'false') at.classList.add('is-arrived');
@@ -783,33 +1022,50 @@ function renderIdentity(){
 }
 
 // عناصر تفعيل البطاقة حسب نوعها — المنسدلات كما هي بمعرّفاتها
+// أهدافُ البطاقة: لا يُختار أحدٌ نيابةً عن اللاعب، واختيارُه يبقى ما دام ممكنًا أينما عُرضت الأدوات
+let picks = {}, askedNo = null;
+function tSel(id, filter, hint){
+  return pSel(id, filter).replace('<select ', `<select data-pick aria-label="${hint}" onchange="picks[this.id]=this.value" `)
+    .replace(/(<select[^>]*>)/, `$1<option value="">— ${hint} —</option>`);
+}
+function applyPicks(host){
+  host.querySelectorAll('select[data-pick]').forEach(s => {
+    s.value = picks[s.id] || '';
+    if(s.selectedIndex < 0){ s.value = ''; delete picks[s.id]; }   // لم يعد ممكنًا: يختار من جديد
+  });
+}
+function picksReady(){
+  const ready = [...document.querySelectorAll('select[data-pick]')].every(s => s.value);
+  if(!ready) ack({ok: false, error: 'حدّد اختيارك من القائمة أولًا'});
+  return ready;
+}
+function skipCard(){ emitA('character:skip_decision', {q: ME.yourQuestion}); }
 function charControls(){
   const id = ME.character.id;
-  const others = p => p.id !== ME.yourId && p.alive && !p.eliminated;
-  let h = '<div style="margin-top:var(--space-2)">';
-  if(['kleptomaniac','troublemaker','peacemaker','mentor','smuggler','archivist','instigator','debt_collector'].includes(id))
-    h += pSel('chT', others);
-  if(['minstrel'].includes(id))
-    h += pSel('chT', p => p.id !== ME.yourId && p.alive && !p.eliminated && p.id !== S.captainId)
-       + pSel('chT2', p => p.id !== ME.yourId && p.alive && !p.eliminated && p.id !== S.captainId);
-  if(['agitator','spiritualist'].includes(id))
-    h += pSel('chT', others) + pSel('chT2', others);
-  if(id === 'spiritualist') h += `<label class="field-label" for="chR">المستلم:</label>` + pSel('chR');
-  if(id === 'consultant') h += `<label class="field-label" for="chT">المساعد القادم:</label>` + pSel('chT', others);
-  if(id === 'herbalist'){
-    h += `<label class="field-label" for="chT">انقل علامة الاستراحة من:</label>` + pSel('chT', p => p.offDuty)
-       + `<label class="field-label" for="chT2">إلى:</label>` + pSel('chT2', p => !p.offDuty);
-  }
-  h += `<button class="primary" style="margin-top:var(--space-2);width:100%" onclick="actChar()">${ic('bolt','ico-gun')} تفعيل البطاقة</button></div>`;
-  return h;
+  if(ME.yourLookoutQueued) return '<p class="muted">معاينتك تبدأ وحدها بعد قرار التلسكوب.</p>';
+  if(id === 'kleptomaniac' && S.voteOpen) return '<p class="muted">السرقة ممنوعة أثناء التصويت، إلى أن تُحسم النتيجة.</p>';
+  // الأسماء كما يقبلها السيرفر الآن [E12]. النفس مسموحة لبعض البطاقات فقط [قرارا 11 و12]
+  const {first = [], second = []} = ME.yourCardNow, one = p => first.includes(p.id), two = p => second.includes(p.id);
+  let h = '';
+  const LABEL = {instigator: 'اختر لاعبًا', kleptomaniac: 'اختر لاعبًا', troublemaker: 'اختر لاعبًا', peacemaker: 'اختر لاعبًا',
+    mentor: 'بطاقة مكشوفة', debt_collector: 'من فريق الملاحة', archivist: 'القبطان أو المساعد', smuggler: 'القبطان أو المساعد', consultant: 'المساعد القادم'};
+  if(LABEL[id]) h += tSel('chT', one, LABEL[id]);
+  if(id === 'minstrel' || id === 'agitator') h += tSel('chT', one, 'اللاعب الأول') + tSel('chT2', two, 'اللاعب الثاني');
+  if(id === 'spiritualist') h += tSel('chT', one, 'يعطي الأول') + tSel('chT2', two, 'يعطي الثاني') + tSel('chR', null, 'المستلم');
+  if(id === 'herbalist') h += tSel('chT', one, 'انقل الاستراحة من') + tSel('chT2', two, 'إلى');
+  return h && `<div class="pickrow">${h}</div>`;
 }
+function actBtn(){ return `<button class="primary" ${ME.yourCardNow.usable ? '' : 'disabled'} onclick="actChar()">${ic('bolt','ico-gun')} تفعيل البطاقة</button>`; }
 function actChar(){
+  if(!picksReady()) return;
   const v = x => document.getElementById(x)?.value;
   const payload = {targetId: v('chT'), targetIds: [v('chT'), v('chT2')], receiverId: v('chR') || ME.yourId,
     ltId: v('chT'), fromId: v('chT'), toId: v('chT2')};
-  socket.emit('character:activate', payload, (r) => {
+  act('character:activate', payload, (r) => {
     ack(r);
+    if(r.lost) return;
     if(r && r.ok){
+      picks = {};
       $('idCard').classList.add('is-used');
       $('charShine')?.classList.add('is-sweep');
       setTimeout(() => { $('idCard').classList.remove('is-used'); $('charShine')?.classList.remove('is-sweep'); }, 950);
@@ -867,7 +1123,7 @@ function renderOfficers(){
         gunsEl.replaceChildren(); delete gunsEl.dataset.n;
         if(!firstPaint && !REDUCED){ el.classList.add('is-changed'); setTimeout(() => el.classList.remove('is-changed'), 700); }
       }
-      syncGuns(gunsEl, p.guns);
+      syncGuns(gunsEl, gunsOf(p));
       const bh = badgesFor(p).join('');
       if(badgesEl.dataset.sig !== bh){ badgesEl.innerHTML = bh; badgesEl.dataset.sig = bh; }
     }
@@ -931,7 +1187,7 @@ function renderCrew(){
       nameHost.appendChild(b);
     }
     el.classList.toggle('dead', !p.alive);
-    syncGuns(el.querySelector('.guns'), p.guns);
+    syncGuns(el.querySelector('.guns'), gunsOf(p));
     const metaEl = el.querySelector('.crew-row__meta');
     const mh = badgesFor(p).join('');
     if(metaEl.dataset.sig !== mh){ metaEl.innerHTML = mh; metaEl.dataset.sig = mh; }
@@ -1000,7 +1256,7 @@ function badgesFor(p){
   // عددُ التمرّد المكشوف
   if(S.mutinyRevealed && S.mutinyRevealed[p.id] !== undefined){
     const base = S.mutinyRevealed[p.id];
-    const doubled = S.troublemakerTarget === p.id;
+    const doubled = S.doubledIds.includes(p.id);
     out.push(`<span class="badge warn">${ic('flintlock')}تمرّد ${base}${doubled ? ' ×2' : ''}</span>`);
   }
   // نقاط السِّيَر
@@ -1029,37 +1285,37 @@ function renderAction(){
   let h = '';                       // لوحة السياق
   let dock = null;                  // {label, body, turn}
 
-  const done = () => { paintPanel(h); paintDock(dock); };
+  const done = () => {
+    // [C04] قرارُ المراقب (ينجو من التحديث عبر yourLookoutPending) يسبق أزرارَ المرحلة: لمسةٌ واحدة ثم تعود
+    if(ME.yourLookoutPending && S.phase !== 'game_over')
+      dock = {turn: true, label: `${ic('eye')}<span><b>المراقب:</b> الورقة العلوية في سجلّ أسرارك. قرّر مصيرها</span>`,
+        body: `<div class="act-row">
+          <button class="primary" onclick="lookoutDecide('keep')">أبقِها فوق المجموعة</button>
+          <button class="primary" onclick="lookoutDecide('discard')">ارمِها في الأعماق</button></div>`};
+    paintPanel(h); paintDock(dock);
+  };
 
   if(S.pausedForCharacters){
-    const names = S.pausedForCharacters.pendingPlayers.map(p => p.name).join('، ');
-    h += `<div class="pendnote">${ic('hourglass')}<span>اللعبة متوقّفة بانتظار قرارات الشخصيات من: <b>${esc(names)}</b></span></div>`;
-    if(ME && ME.yourCharacterPausePending){
+    h += `<div class="pendnote">${ic('hourglass')}<span>بانتظار قرار بطاقة</span></div>`;
+    if(ME && ME.yourConsultantRepick){
+      dock = {turn: true, label: `${ic('scroll')}<span>اختيارك السابق لم يعد ممكنًا — اختر مساعدًا آخر</span>`,
+        body: `${tSel('cpSel', p => ME.yourCardNow.first?.includes(p.id), 'اختر المساعد')}<div class="act-row"><button class="primary" onclick="picksReady() && emitA('character:activate',{ltId:val('cpSel')})">تأكيد الاختيار</button>
+          <button onclick="skipCard()">اترك الاختيار للقبطان</button></div>`};
+    } else if(ME && ME.yourCharacterPausePending){
       dock = {turn: true, label: `${ic('cards')}<span>حان وقت بطاقتك: <b>${esc(ME.character.nameAr)}</b></span>`,
-        body: `<div class="act-row">
-          <button class="primary" onclick="revealId()">${ic('eye','ico-gun')} اعرض الهوية للتفعيل</button>
-          <button class="danger" onclick="emitA('character:skip_decision')">${ic('close','ico-gun')} تخطٍّ</button>
+        body: `${charControls()}<div class="act-row">
+          ${actBtn()}
+          <button class="danger" onclick="skipCard()">${ic('close','ico-gun')} تخطٍّ</button>
         </div>`};
     } else {
-      dock = {label: `${ic('hourglass')}<span>بانتظار قرارات اللاعبين…</span>`, body: ''};
+      dock = {label: `${ic('hourglass')}<span>بانتظار قرار بطاقة</span>`, body: ''};
     }
     return done();
   }
 
-  // [C04] واجهة قرار المراقب الثابتة (تنجو من تحديث الصفحة عبر yourLookoutPending).
-  // تبقى في اللوحة لا في الرصيف: هذا القرارُ يتعايش مع مرحلةٍ جارية، ولو ذهب
-  // إلى الرصيف لطمسته أزرارُ المرحلة التي تُبنى بعده.
-  if(ME && ME.yourLookoutPending){
-    h += `<div class="pendnote">${ic('eye')}<span><b>المراقب:</b> الورقة العلوية في سجلّ أسرارك. قرّر مصيرها.</span></div>
-      <div class="act-row">
-        <button class="primary" onclick="lookoutDecide('keep')">أبقِها فوق المجموعة</button>
-        <button class="primary" onclick="lookoutDecide('discard')">ارمِها في الأعماق</button>
-      </div>`;
-  }
-
   // عرض الأرشيفي
   if(ME && ME.yourArchivistPending && ME.archivistOfferedBy){
-    h += `<div class="pendnote">${ic('scroll')}<span><b>${esc(ME.archivistOfferedBy)}</b> (الأرشيفي) يعرض عليك استبدال أوراق الملاحة الخاصة بك.
+    h += `<div class="pendnote">${ic('scroll')}<span>${ME.character?.id === 'archivist' ? 'بطاقتك (الأرشيفي) تتيح لك' : `<b>${esc(ME.archivistOfferedBy)}</b> (الأرشيفي) يعرض عليك`} استبدال أوراق الملاحة الخاصة بك.
       هل تتخلّص من أوراقك الحالية وتسحب ورقتين جديدتين؟</span></div>`;
     if(ME.navCards && ME.navCards.length){
       h += `<p class="act-title">أوراقك الحالية:</p><div class="navhand">`;
@@ -1074,19 +1330,8 @@ function renderAction(){
     return done();
   }
 
-  // عرض المحرّك الخفي
-  if(ME && ME.yourInstigatorPending && ME.instigatorOfferedBy){
-    h += `<div class="pendnote pendnote--warn">${ic('bolt')}<span><b>${esc(ME.instigatorOfferedBy)}</b> (المحرّك الخفي) يطلب منك إضافة <b>كل مسدساتك</b> للتمرّد الحالي!</span></div>`;
-    dock = {turn: true, label: `${ic('bolt')}<span>طلبُ المحرّك الخفي</span>`,
-      body: `<div class="act-row">
-        <button class="primary" onclick="instResp('${esc(ME.instigatorId)}', true)">أوافق — كل مسدساتي</button>
-        <button onclick="instResp('${esc(ME.instigatorId)}', false)">أرفض</button>
-      </div>`};
-    return done();
-  }
-
   // قرار التلسكوب
-  if(pendingTelescope){
+  if(ME.yourTelescopePending){
     h += `<div class="pendnote">${ic('telescope')}<span>رأيت الورقة العلوية (في سجلّ أسرارك). ماذا تفعل بها؟</span></div>`;
     dock = {turn: true, label: `${ic('telescope')}<span>قرارُ التلسكوب</span>`,
       body: `<div class="act-row">
@@ -1096,7 +1341,7 @@ function renderAction(){
     return done();
   }
 
-  if(me.alive === false){
+  if(me.alive === false && S.phase !== 'game_over'){
     h += `<p class="muted">${me.eliminated === 'kraken' ? 'أكلك الكراكن. التزم الصمت' : 'قفزت من السفينة. التزم الصمت'} — لكنك تفوز مع فريقك إن فاز!</p>`;
     dock = {label: `${ic('wave')}<span>خرجتَ من الرحلة — التزم الصمت</span>`, body: ''};
     return done();
@@ -1114,7 +1359,7 @@ function renderAction(){
         dock = {label: `${ic('alert')}<span>يلزم 5 لاعبين على الأقل (الحالي: ${S.players.length})</span>`,
           body: `<button class="primary" disabled>جاهز لبدء اللعب</button>`};
       } else {
-        dock = {turn: !isReady, label: `${ic('users')}<span>يبدأ اللعب فور جاهزية الجميع</span>`,
+        dock = {turn: !isReady, label: `${ic('users')}<span>${S.players.some(p => !p.connected) ? 'ننتظر المنقطع: يرجع أو ينتهي حجزه' : 'يبدأ اللعب فور جاهزية الجميع'}</span>`,
           body: `<button class="${isReady ? 'danger' : 'primary'}" onclick="emitA('player:toggle_ready')">
             ${isReady ? ic('close','ico-gun') + ' إلغاء الجاهزية' : ic('check','ico-gun') + ' جاهز لبدء اللعب'}</button>`};
       }
@@ -1146,14 +1391,25 @@ function renderAction(){
         dock = {turn: true, label: `${ic('compass')}<span>عيّن ملّاح الطوارئ</span>`,
           body: `<button class="primary" onclick="emitA('captain:emergency_navigator',{navId:val('emNav')})">تعيين ملّاح الطوارئ</button>`};
       } else if(isCapV){
+        const crew = S.players.filter(p => p.alive && p.id !== ME.yourId);
         h += `<p class="act-title">أنت القبطان — عيّن فريق الملاحة</p>`;
+        if(crew.length < 2){
+          const only = crew[0], pinned = only && S.consultantLtPick === only.id;
+          h += only
+            ? `<label class="field-label" for="posSel">موقع ${esc(only.name)} (الموقع الآخر يُحسم عشوائيًّا):</label>
+               <select id="posSel"><option value="ltId">المساعد (Lieutenant)</option>${pinned ? '' : '<option value="navId">الملّاح (Navigator)</option>'}</select>`
+            : `<p class="muted">أنت وحدك على السفينة — المواقع الفارغة تُحسم عشوائيًّا.</p>`;
+          dock = {turn: true, label: `${ic('anchor')}<span>عيّن فريق الملاحة</span>`,
+            body: `<button class="primary" onclick="emitA('captain:appoint', ${only ? `{[val('posSel')]:'${esc(only.id)}'}` : '{}'})">تعيين الفريق</button>`};
+          break;
+        }
         if(S.consultantLtPick){
           h += `<div class="pendnote">${ic('scroll')}<span>المستشار قرّر أن المساعد هو ${esc(pName(S.consultantLtPick))}</span></div>`;
           h += `<label class="field-label" for="ltSel">المساعد (Lieutenant):</label>${pSel('ltSel', p => p.id === S.consultantLtPick)}`;
         } else {
-          h += `<label class="field-label" for="ltSel">المساعد (Lieutenant):</label>${pSel('ltSel', p => p.id !== ME.yourId && !p.offDuty)}`;
+          h += `<label class="field-label" for="ltSel">المساعد (Lieutenant):</label>${pSel('ltSel', canAppoint)}`;
         }
-        h += `<label class="field-label" for="navSel">الملّاح (Navigator):</label>${pSel('navSel', p => p.id !== ME.yourId && !p.offDuty)}`;
+        h += `<label class="field-label" for="navSel">الملّاح (Navigator):</label>${pSel('navSel', p => canAppoint(p) && p.id !== S.consultantLtPick)}`;
         dock = {turn: true, label: `${ic('anchor')}<span>عيّن فريق الملاحة</span>`,
           body: `<button class="primary" onclick="appoint()">تعيين الفريق</button>`};
       } else {
@@ -1175,23 +1431,25 @@ function renderAction(){
           btn = `<button class="primary" disabled>أرُوني ولاءكم! 1، 2، 3!</button>`;
         } else {
           btn = `<button class="primary" ${committed.length < elig.length ? 'disabled' : ''}
-            onclick="emitA('captain:reveal_mutiny')">${ic('flintlock','ico-gun')} أرُوني ولاءكم! 1، 2، 3!</button>`;
+            onclick="emitOnce('captain:reveal_mutiny')">${ic('flintlock','ico-gun')} أرُوني ولاءكم! 1، 2، 3!</button>`;
         }
         dock = {turn: committed.length >= elig.length && S.mutinyCommitDelayLeft <= 0,
           label: `${ic('fist')}<span>قرّر ${committed.length}/${elig.length} من الطاقم</span>`, body: btn};
       } else if(committed.includes(ME.yourId)){
-        h += `<p class="muted">قبضتك مغلقة فوق الطاولة. بانتظار البقيّة…</p>`;
+        h += `<p class="muted">قبضتك مغلقة فوق الطاولة. بانتظار البقيّة…</p>
+          <p class="muted">في قبضتك ${gunsAr(ME.vote.mine)}، وخارجها ${gunsAr(ME.guns - ME.vote.mine)}. مسدساتك كلها معك إلى أن تُحسم النتيجة.</p>`;
         dock = {label: `${ic('check')}<span>ثُبّتت قبضتك — بانتظار البقيّة</span>`, body: ''};
       } else {
         h += `<p class="act-title">كم مسدسًا تضع في قبضتك سرًّا؟</p>
-          <p class="tag">صفر = ولاءٌ للقبطان · أكثر = تمرّد! والعتبة ${mutinyThreshold()} مسدسات.</p>`;
+          <p class="tag">صفر = ولاءٌ للقبطان · أكثر = تمرّد!<br>العتبة: ${gunsAr(S.mutinyThreshold)} من كل الطاقم<br>حدّك: ${gunsAr(ME.vote.max)}</p>
+          ${VOTE_WHY[ME.vote.reason] ? `<div class="pendnote">${ic('cards')}<span>${VOTE_WHY[ME.vote.reason]}</span></div>` : ''}`;
         if(S.mutinyCommitDelayLeft > 0){
           setTimeout(() => startCommitTimer(S.mutinyCommitDelayLeft), 50);
           dock = {label: `${ic('hourglass')}<span id="mutiny-countdown">متاح خلال ${S.mutinyCommitDelayLeft} ثوانٍ</span>`,
-            body: gunPool(ME.guns, true)};
+            body: gunPool(true)};
         } else {
           dock = {turn: true, label: `${ic('fist')}<span>ضع مسدساتك سرًّا ثمّ ثبّت قبضتك</span>`,
-            body: gunPool(ME.guns, false)};
+            body: gunPool(false)};
         }
       }
       break;
@@ -1202,15 +1460,13 @@ function renderAction(){
       if(isCapV){
         h += `<div class="pendnote">${ic('flintlock')}<span>كُشفت المسدسات! يمكن لأصحاب بطاقات «بعد الكشف» تفعيلها الآن من بطاقة هويتك. عند الجهوزية احسم التمرّد.</span></div>`;
         let btn;
-        if(S.pendingInstigator){
-          btn = `<button class="primary" disabled>بانتظار قرار المستفز…</button>`;
-        } else if(S.mutinyResolveDelayLeft > 0){
+        if(S.mutinyResolveDelayLeft > 0){
           btn = `<button class="primary" id="resolveMutinyBtn" disabled>حسم التمرّد (متاح خلال ${S.mutinyResolveDelayLeft} ثانية)</button>`;
           startResolveTimer(S.mutinyResolveDelayLeft);
         } else {
-          btn = `<button class="primary" onclick="emitA('captain:resolve_mutiny')">${ic('swords','ico-gun')} حسم التمرّد</button>`;
+          btn = `<button class="primary" onclick="emitOnce('captain:resolve_mutiny')">${ic('swords','ico-gun')} حسم التمرّد</button>`;
         }
-        dock = {turn: !S.pendingInstigator && S.mutinyResolveDelayLeft <= 0,
+        dock = {turn: S.mutinyResolveDelayLeft <= 0,
           label: `${ic('swords')}<span>احسم التمرّد</span>`, body: btn};
       } else {
         h += `<p class="muted">كُشفت المسدسات. نافذة بطاقات الشخصيات مفتوحة، ثم يحسم القبطان ${esc(pName(S.captainId))} التمرّد.</p>`;
@@ -1274,22 +1530,16 @@ function renderAction(){
       break;
     case 'card_action':
       if(S.pendingAction === 'mermaid' && isCapV){
-        h += `<p class="act-title">من يرى آخر 3 أوراق في الأعماق؟</p>${pSel('mmT')}`;
+        h += `<p class="act-title">من يرى آخر 3 أوراق في الأعماق؟</p>${pSel('mmT', p => p.id !== S.captainId)}`;
         dock = {turn: true, label: `${ic('wave')}<span>اختر من يرى الأعماق</span>`,
           body: `<button class="primary" onclick="emitA('captain:mermaid',{targetId:val('mmT')})">اختيار</button>`};
+      } else if(S.pendingAction === 'telescope' && S.pendingStage === 'decide'){
+        h += '<p class="muted">من اختاره القبطان ينظر إلى الورقة العلوية ويقرّر…</p>';
+        dock = {label: `${ic('hourglass')}<span>ننتظر قرار صاحب التلسكوب…</span>`, body: ''};
       } else if(S.pendingAction === 'telescope' && isCapV){
-        h += `<p class="act-title">من ينظر إلى الورقة العلوية؟</p>${pSel('tsT')}`;
+        h += `<p class="act-title">من ينظر إلى الورقة العلوية؟</p>${pSel('tsT', p => p.id !== S.captainId)}`;
         dock = {turn: true, label: `${ic('telescope')}<span>اختر من ينظر</span>`,
           body: `<button class="primary" onclick="emitA('captain:telescope_pick',{targetId:val('tsT')})">اختيار</button>`};
-      } else if(S.pendingAction === 'spiritualist_wait'){
-        if(ME.character?.id === 'spiritualist' && !ME.character?.revealed){
-          h += `<div class="pendnote">${ic('kraken')}<span>نافذة الورقة الصفراء: يمكنك تفعيل بطاقتك الآن من بطاقة الهوية، أو تخطّي النافذة.</span></div>`;
-          dock = {turn: true, label: `${ic('cards')}<span>نافذة الروحاني</span>`,
-            body: `<button class="primary" onclick="emitA('character:skip_spiritualist')">تخطّي النافذة</button>`};
-        } else {
-          h += `<p class="muted">بانتظار قرار الروحاني…</p>`;
-          dock = {label: `${ic('hourglass')}<span>بانتظار قرار الروحاني…</span>`, body: ''};
-        }
       } else {
         h += `<p class="muted">${esc(ACTION_AR[S.pendingAction] || '')} جارٍ…</p>`;
         dock = {label: `${ic('hourglass')}<span>${esc(ACTION_AR[S.pendingAction] || 'حدثُ الورقة')} جارٍ…</span>`, body: ''};
@@ -1298,16 +1548,21 @@ function renderAction(){
     case 'cult_ritual':
       if(ME.faction === 'cult_leader'){
         if(S.pendingAction === 'conversion'){
-          h += `<div class="pendnote">${ic('kraken')}<span>حوّل لاعبًا لطائفتك (المفحوصون غير قابلين).</span></div>${pSel('cvT', p => p.id !== ME.yourId)}`;
-          dock = {turn: true, label: `${ic('kraken')}<span>مراسم التحويل</span>`,
-            body: `<div class="act-row">
-              <button class="primary" onclick="emitA('cult:convert',{targetId:val('cvT')})">تحويل</button>
-              <button onclick="emitA('cult:skip')">لا أحد مناسب — تخطٍّ</button></div>`};
+          // [قرار 18] التخطّي يظهر فقط حين لا يبقى أحد قابل للتحويل
+          if(ME.yourSkipAllowed){
+            h += `<div class="pendnote">${ic('kraken')}<span>لا يوجد لاعب قابل للتحويل.</span></div>`;
+            dock = {turn: true, label: `${ic('kraken')}<span>مراسم التحويل</span>`,
+              body: `<button class="primary" onclick="emitA('cult:skip')">تخطٍّ</button>`};
+          } else {
+            h += `<div class="pendnote">${ic('kraken')}<span>حوّل لاعبًا لطائفتك (المفحوصون غير قابلين).</span></div>${pSel('cvT', p => ME.convertTargets?.includes(p.id))}`;
+            dock = {turn: true, label: `${ic('kraken')}<span>مراسم التحويل</span>`,
+              body: `<button class="primary" onclick="emitA('cult:convert',{targetId:val('cvT')})">تحويل</button>`};
+          }
         } else if(S.pendingAction === 'guns_stash'){
-          h += `<div class="pendnote">${ic('kraken')}<span>وزّع 3 مسدسات سرًّا (يجوز لنفسك).</span></div>
-            <label class="field-label" for="gs1">مسدس 1:</label>${pSel('gs1')}
-            <label class="field-label" for="gs2">مسدس 2:</label>${pSel('gs2')}
-            <label class="field-label" for="gs3">مسدس 3:</label>${pSel('gs3')}`;
+          // [قرار 4] يوزَّع المتوفر فقط إن نقص الاحتياطي عن 3
+          const stash = Math.min(3, S.generalSupply);
+          h += `<div class="pendnote">${ic('kraken')}<span>${stash ? `وزّع المسدسات المتوفرة سرًّا: ${stash} (يجوز لنفسك).` : 'الاحتياطي فارغ — لا مسدسات للتوزيع.'}</span></div>`;
+          for(let i = 1; i <= stash; i++) h += `<label class="field-label" for="gs${i}">مسدس ${i}:</label>${pSel('gs' + i)}`;
           dock = {turn: true, label: `${ic('flintlock')}<span>وزّع المسدسات سرًّا</span>`,
             body: `<button class="primary" onclick="gunsStash()">توزيع</button>`};
         } else if(S.pendingAction === 'cult_cabin_search'){
@@ -1327,7 +1582,7 @@ function renderAction(){
     case 'game_over':
       h += `<p class="muted">انتهت الرحلة!</p>`;
       dock = {label: `${ic('crown')}<span>${esc(VIC_AR[S.winner] || 'انتهت الرحلة')}</span>`,
-        body: `<button class="primary" onclick="showWin()">عرض النتائج</button>`};
+        body: `<button class="primary" id="btnResult" onclick="showWin()">عرض النتائج</button>`};
       break;
   }
   done();
@@ -1338,7 +1593,9 @@ function lobbyRows(readyIds){
     const r = readyIds.includes(p.id);
     return `<div class="lobby-row">
       <span>${esc(p.name)}${p.id === ME.yourId ? ' (أنت)' : ''}</span>
-      <span class="badge ${r ? 'ready' : ''}">${r ? ic('check') + 'جاهز' : ic('hourglass') + 'ينتظر'}</span>
+      ${p.connected === false && S.phase === 'lobby'
+        ? `<span class="badge warn">${ic('alert')}منقطع، مقعده محجوز نصف دقيقة</span>`
+        : `<span class="badge ${r ? 'ready' : ''}">${r ? ic('check') + 'جاهز' : ic('hourglass') + 'ينتظر'}</span>`}
     </div>`;
   }).join('');
 }
@@ -1353,26 +1610,32 @@ function navCardHtml(c, onclick){
 }
 
 // مِسبحة المسدسات — أيقونةٌ لكل مسدس، ومجموعٌ صريح، وتأكيدٌ واحد
-let poolPick = 0;
-function gunPool(max, disabled){
-  max = Math.max(0, Number(max) || 0);
-  if(poolPick > max) poolPick = 0;
-  let slots = '';
+const VOTE_WHY = {
+  excluded: 'المنشد استبعدك من هذا التمرّد: صوتك صفر.',
+  forced: 'المحرّض يلزمك بمسدس واحد على الأقل.',
+  equalizer: 'المُعادِل: يكفي مسدس واحد لنجاح التمرّد، ولكل لاعب مسدس واحد كحد أقصى.',
+};
+let poolPick = 0, poolVote = null;   // poolPick = null: لم يختر بعد، ولا يُرسل شيء
+function gunPool(waiting){
+  const {min, max} = ME.vote;
+  if(poolVote !== S.voteNo){ poolVote = S.voteNo; poolPick = min ? null : 0; }       // تصويت جديد يبدأ من جديد [N402]
+  else if(poolPick !== null && (poolPick < min || poolPick > max)) poolPick = null;  // تغيّر المسموح: يختار هو، ولا يُستبدل اختياره
+  const sending = inFlight.has('player:commit_guns'), off = waiting || sending ? 'disabled' : '';
+  let slots = min ? '' : `<button class="gunpool__slot${poolPick === 0 ? ' is-on' : ''}" ${off}
+    onclick="setPool(0)" aria-label="صفر — ولاء" aria-pressed="${poolPick === 0}">${ic('handshake')}</button>`;
   for(let i = 1; i <= max; i++){
-    slots += `<button class="gunpool__slot${i <= poolPick ? ' is-on' : ''}" ${disabled ? 'disabled' : ''}
+    slots += `<button class="gunpool__slot${i <= poolPick ? ' is-on' : ''}" ${off}
       onclick="setPool(${i})" aria-label="${i} مسدسات" aria-pressed="${i <= poolPick}">${ic('flintlock')}</button>`;
   }
-  const zero = `<button class="gunpool__slot${poolPick === 0 ? ' is-on' : ''}" ${disabled ? 'disabled' : ''}
-    onclick="setPool(0)" aria-label="صفر — ولاء" aria-pressed="${poolPick === 0}">${ic('handshake')}</button>`;
-  return `<div class="gunpool"><div class="gunpool__slots">${zero}${slots}</div>
-      <span class="gunpool__sum">المجموع <b>${poolPick}</b></span></div>
-    <button class="primary" ${disabled ? 'disabled' : ''} onclick="commitPool()">
-      ${poolPick === 0 ? ic('handshake','ico-gun') + ' ولاءٌ للقبطان' : ic('fist','ico-gun') + ' ثبّت قبضتك'}</button>`;
+  const label = sending ? 'يُرسل…' : poolPick === null ? 'اختر عددًا أولًا'
+    : poolPick === 0 ? ic('handshake','ico-gun') + ' ولاءٌ للقبطان' : ic('fist','ico-gun') + ' ثبّت قبضتك';
+  return `<div class="gunpool"><div class="gunpool__slots">${slots}</div>
+      <span class="gunpool__sum">المجموع <b>${poolPick ?? '—'}</b></span></div>
+    <button class="primary" ${off || (poolPick === null ? 'disabled' : '')} onclick="commitPool()">${label}</button>`;
 }
 function setPool(n){ poolPick = n; renderAction(); }
 function commitPool(){
-  emitA('player:commit_guns', {count: poolPick});
-  poolPick = 0;
+  if(poolPick !== null) emitOnce('player:commit_guns', {count: poolPick, vote: S.voteNo});
 }
 
 /* ---------- طلاءُ اللوحة والرصيف ---------- */
@@ -1404,13 +1667,14 @@ function paintDock(d){
   if(bh.dataset.sig !== body){
     const activeId = document.activeElement?.id;
     const saved = {};
-    bh.querySelectorAll('select').forEach(s => { if(s.id) saved[s.id] = s.value; });
+    bh.querySelectorAll('select:not([data-pick])').forEach(s => { if(s.id) saved[s.id] = s.value; }); // أهدافُ البطاقة لها applyPicks
     bh.innerHTML = body;
     bh.dataset.sig = body;
     Object.entries(saved).forEach(([id, v]) => {
       const s = document.getElementById(id);
       if(s && [...s.options].some(o => o.value === v)) s.value = v;
     });
+    applyPicks(bh);
     if(activeId) document.getElementById(activeId)?.focus({preventScroll: true});
   }
   dock.classList.toggle('is-waiting', !body);
@@ -1495,20 +1759,15 @@ function deny(){
   });
 }
 function tsDecide(discard){
-  pendingTelescope = false;
   emitA('player:telescope_decide', {discard});
   // إقفالٌ فوريّ كي لا ينقر اللاعب مرّتين قبل وصول الحالة التالية
   paintDock({label: `${ic('check')}<span>سُجّل اختيارك — بانتظار المرحلة التالية…</span>`, body: ''});
 }
-function instResp(instId, accepted){
-  socket.emit('character:instigator_response', {instigatorId: instId, accepted}, ack);
-  renderAction();
-}
 function archivistResp(accept){
-  socket.emit('archivist:respond', {accept}, ack);
+  act('archivist:respond', {accept});
   renderAction();
 }
-function lookoutDecide(d){ socket.emit('character:activate', {decide: d}, ack); }
+function lookoutDecide(d){ act('character:activate', {decide: d}, (r) => { ack(r); if(r?.notice) toast(r.notice, 'info', 'eye'); }); }
 function gunsStash(){
   const alloc = {};
   [val('gs1'), val('gs2'), val('gs3')].forEach(id => { if(id) alloc[id] = (alloc[id] || 0) + 1; });
@@ -1522,7 +1781,7 @@ let modalKind = null;
 let lastFocus = null;
 
 function showModal({kind, title, titleIco, body, tone, actions, dismissible = true}){
-  closeModal();
+  clearModal();
   modalKind = kind || 'generic';
   lastFocus = document.activeElement;
   const root = $('modalRoot');
@@ -1553,6 +1812,11 @@ function showModal({kind, title, titleIco, body, tone, actions, dismissible = tr
 }
 function onModalKey(e){ if(e.key === 'Escape') closeModal(); }
 function closeModal(){
+  const wasResult = modalKind === 'mutiny_result';
+  clearModal();
+  if(wasResult) render();   // ما انتظر خلف النتيجة يظهر الآن
+}
+function clearModal(){
   const root = $('modalRoot');
   if(!root.firstChild) return;
   root.replaceChildren();
@@ -1584,26 +1848,37 @@ function showTeamOverlay(){
 /* ---------- كشف التمرّد ---------- */
 function showMutinyOverlay(){
   mutinyModalSeen = true;
-  let total = 0;
-  const rows = [];
-  Object.entries(S.mutinyRevealed).forEach(([pid, n]) => {
-    const p = S.players.find(q => q.id === pid);
-    if(!p) return;
-    const doubled = S.troublemakerTarget === pid;
-    const shown = doubled ? n * 2 : n;
-    total += shown;
-    const label = shown === 0
-      ? `${ic('handshake')} ولاءٌ للقبطان`
-      : `${GUN_ICO}${shown} مسدس${doubled ? ' ×2' : ''}`;
-    rows.push(`<div class="mrow"><span>${esc(p.name)}</span><strong>${label}</strong></div>`);
+  const all = Object.entries(S.mutinyRevealed);
+  const rows = all.map(([pid, n]) => mutinyRow(pName(pid), n ? `${GUN_ICO}${n} مسدس` : `${ic('handshake')} ولاءٌ للقبطان`));
+  showMutinyWindow('mutiny', 'كُشفت القبضات', 'info', '', all.reduce((t, [, n]) => t + n, 0), S.mutinyThreshold,
+    '<p class="muted">البطاقات ممكن تغيّر المجموع. النتيجة بعد الحسم.</p>', rows);
+}
+// ما وضعه كل لاعب، وما حُسب له، وما صُرف منه فعلاً: ثلاثة أرقام قد تختلف
+function showMutinyResult(m){
+  const verdict = !m.success ? `فشل التمرّد، ويستمرّ ${esc(pName(m.captainId))} قبطانًا.`
+    : m.captainId === m.previousCaptainId ? `نجح التمرّد، ويبقى ${esc(pName(m.captainId))} قبطانًا: لا أحد من المتمرّدين يصلح قبطانًا.`
+    : `نجح التمرّد! القبطان الجديد: ${esc(pName(m.captainId))}.`;
+  const mine = m.rows.find(r => r.id === ME?.yourId);
+  const own = mine && mine.vote + mine.forced > 0
+    ? `<p class="muted">${mine.spent ? `صُرف منك ${gunsAr(mine.spent)}` : 'ما صُرف منك شيء'}${mine.back ? `، ورجع لك ${gunsAr(mine.back)}` : ''}.</p>` : '';
+  const rows = m.rows.map(r => {
+    const put = r.vote + r.forced, note = [];
+    if(r.forced) note.push(`صوته ${r.vote}، وأضاف المحرّك الخفي ${r.forced}`);
+    if(r.score !== put) note.push(`وضع ${put} ويُحسب ${r.score}`);
+    if(m.success && r.back) note.push(`صُرف ${r.spent}، ورجع ${r.back}`);
+    return mutinyRow(pName(r.id), put ? `${GUN_ICO}${r.score} مسدس` : `${ic('handshake')} ولاءٌ للقبطان`, note.join(' · '));
   });
-  const threshold = mutinyThreshold();
-  const success = total >= threshold;
-  showModal({kind: 'mutiny', title: 'نتائج كشف التمرّد', titleIco: 'flintlock',
-    tone: success ? 'danger' : 'info',
-    body: `<div class="tally-big ${success ? 'is-success' : 'is-fail'}" id="tally">0
-        <small>من أصل ${threshold} مسدسات مطلوبة</small></div>
-      <p class="muted">${success ? 'نجح التمرّد! سيتغيّر القبطان.' : 'فشل التمرّد! يستمرّ القبطان الحالي.'}</p>
+  showMutinyWindow('mutiny_result', 'نتيجة التمرّد', m.success ? 'danger' : 'info', m.success ? 'is-success' : 'is-fail',
+    m.total, m.threshold, `<p class="muted">${verdict}</p>${own}`, rows);
+}
+function mutinyRow(name, value, note){
+  return `<div class="mrow"><span>${esc(name)}${note ? `<small class="mrow__note">${note}</small>` : ''}</span><strong>${value}</strong></div>`;
+}
+function showMutinyWindow(kind, title, tone, tally, total, threshold, text, rows){
+  showModal({kind, title, titleIco: 'flintlock', tone,
+    body: `<div class="tally-big ${tally}" id="tally">0
+        <small>المطلوب ${gunsAr(threshold)}</small></div>
+      ${text}
       <div class="mrows mrows--stagger" id="mrows">${rows.join('')}</div>`});
   // ظهورٌ متتابع للصفوف، والمجموع يعدّ تصاعديًّا
   const list = $('mrows');
@@ -1679,26 +1954,64 @@ function toast(msg, kind, icoName){
   x.addEventListener('click', () => t.remove());
   t.appendChild(x);
   $('toasts').appendChild(t);
-  setTimeout(() => { t.classList.add('is-fade'); setTimeout(() => t.remove(), 450); }, 6000);
+  if(kind !== 'keep') setTimeout(() => { t.classList.add('is-fade'); setTimeout(() => t.remove(), 450); }, 6000);
+  return t;
 }
 
 /* ============================================================
    الخروج
    ============================================================ */
 function confirmExit(){
-  confirmModal({
-    title: 'الخروج من اللعبة؟',
-    text: 'ستعود إلى الصفحة الرئيسية وتترك هذه الرحلة.',
-    tone: 'danger', okText: 'خروج',
-    onOk: leaveGame,
+  showModal({kind: 'confirm', title: 'الخروج من اللعبة؟', tone: 'danger', titleIco: 'alert',
+    body: `<p class="muted">تخرج من كل صفحات اللعبة في هذا المتصفح، وتبدأ مهلة الانقطاع المعتادة. لا ترجع بعدها إلا برمز الرجوع${S?.hasNarrator ? ' أو برمز من الراوي' : ''}.</p>${codeBox()}`,
+    actions: [{text: 'خروج', danger: true, onClick: leaveGame}, {text: 'إلغاء'}]});
+}
+
+/* ============================================================
+   رمز الرجوع الشخصي [ف31] — مخفيٌّ حتى يطلبه صاحبه، فقد يكون غيرُه ينظر
+   ============================================================ */
+function codeBox(){
+  return `<div class="rec-box"><b>رمز الرجوع</b> <span class="rec-code" dir="ltr">••••-••••-••••-••••</span>
+    <div class="act-row"><button data-rec="show" onclick="showCode()">${ic('eye','ico-gun')} اعرضه</button>
+      <button onclick="copyCode()">نسخ</button></div></div>`;
+}
+function showRecovery(first){
+  showModal({kind: 'recovery', title: first ? 'احفظ رمز رجوعك' : 'رمز الرجوع', titleIco: 'lock', tone: 'info',
+    body: `<p class="muted">إذا غيّرت جوالك أو مُسح المتصفح، هذا الرمز يرجّعك لمقعدك. احفظه في مكان خاص ولا تعطه أحدًا: من معه الرمز يدخل مكانك. يُستخدم مرة واحدة، وينتهي بنهاية اللعبة.</p>
+      ${S?.hasNarrator ? '<p class="muted">إن ضاع منك، يستطيع راوي الغرفة إعطاءك رمزًا مؤقتًا وأنت منقطع.</p>'
+        : '<p><b>هذه الغرفة بلا راوٍ: إن ضاع الرمز والمتصفح معًا فلا طريقة للرجوع.</b></p>'}${store.broken() ? '<p><b>هذا المتصفح لا يحفظ شيئًا: لو حدّثت الصفحة أو أغلقتها لا ترجع إلا بهذا الرمز.</b></p>' : ''}${codeBox()}
+      <button class="ghost" onclick="newCode()">أصدر رمزًا جديدًا ويبطل القديم</button>`});
+}
+const codeSlot = () => document.querySelector('#modalRoot .rec-code');
+function showCode(){
+  const slot = codeSlot(); if(!slot) return;
+  slot.dataset.open = '1';
+  slot.textContent = myCode() || 'لا رمز هنا: أصدر رمزًا جديدًا';
+}
+function refreshCode(){ if(codeSlot()?.dataset.open) showCode(); }
+window.addEventListener('storage', (e) => { if(e.key === codeKey(codeNo)) refreshCode(); }); // حفظته صفحة أخرى
+function copyCode(){
+  const code = myCode(); if(!code) return showCode();
+  const done = () => toast('نُسخ رمز الرجوع. الصقه في مكان خاص.', 'info', 'check');
+  // النسخ المباشر يحتاج اتصالاً آمنًا؛ وإلا نعرضه محدَّدًا لينسخه بيده
+  (navigator.clipboard?.writeText(code) || Promise.reject()).then(done).catch(() => { showCode(); getSelection().selectAllChildren(codeSlot()); });
+}
+function newCode(){
+  if(inFlight.has('player:new_recovery_code')) return;
+  if(!conn.confirmed) return toast('لا يوجد اتصال الآن. أعد الطلب بعد الرجوع.', 'info', 'alert');
+  inFlight.add('player:new_recovery_code');
+  socket.once('disconnect', () => inFlight.delete('player:new_recovery_code'));
+  socket.emit('player:new_recovery_code', {}, (r) => {
+    inFlight.delete('player:new_recovery_code'); ack(r);
+    if(r?.ok){ keepCode(r); showCode(); toast('رمز جديد. القديم لم يعد يعمل.', 'info', 'check'); }
   });
 }
 function leaveGame(){
-  if(socket) socket.disconnect();
-  localStorage.removeItem('ftk_pid');
-  localStorage.removeItem('ftk_code');
-  sessionStorage.clear();
-  window.location.href = '/';
+  // الخروج ينهي المقعد في كل صفحات هذا المتصفح. إن لم يصل الرد (بلا اتصال) نخرج من هنا على الأقل
+  const key = seat?.key, go = () => { seat = null; forgetSeat(key); tabStore('clear'); window.location.href = '/'; };
+  socket.off('seat_closed');
+  setTimeout(go, 1500);
+  socket.emit('player:logout', {}, go);
 }
 
 /* ============================================================

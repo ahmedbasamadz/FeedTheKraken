@@ -405,7 +405,15 @@ ok('update مع usedMapActions لا يرمي', !threw);
         }
         break;
       }
-      case PHASES.CULT_RITUAL: room.cultSkipRitual(room.captainId); break;
+      case PHASES.CULT_RITUAL: { // Approved rule (decision 18): only the leader acts, and a conversion is skipped only when nobody can be converted (was: the captain skipped every ritual)
+        const leader = room.players.find(p => p.faction === 'cult_leader'), can = room.convertiblePlayers();
+        if (room.pending.ritual === 'conversion' && can.length) {
+          let refused = false; try { room.cultSkipRitual(leader.id); } catch (e) { refused = true; }
+          if (!refused) ok('GameRoom: لا تخطٍّ للتحويل ما دام أحد قابلاً له', false);
+          room.cultConvert(leader.id, can[0].id);
+        } else room.cultSkipRitual(leader.id);
+        break;
+      }
       case PHASES.MUTINY_TIE: room.resolveTieDrop(room.mutiny.tieChooser, room.mutiny.tieQueue[0]); break;
       default: break;
     }

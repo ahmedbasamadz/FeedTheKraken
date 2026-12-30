@@ -240,7 +240,7 @@ input:focus-visible, select:focus-visible { border-color: var(--mist); }
 }
 .helm-bar__brand .ico { width: 24px; height: 24px; color: var(--mist); }
 .helm-bar__brand span { display: none; }
-@media (min-width: 24rem) { .helm-bar__brand span { display: inline; } }
+@media (min-width: 36rem) { .helm-bar__brand span { display: inline; } }
 
 .room-code {
   font-family: var(--font-display); font-weight: 800; font-size: 1.25rem;
@@ -257,7 +257,9 @@ input:focus-visible, select:focus-visible { border-color: var(--mist); }
   font-size: var(--fs-sm); color: var(--mist-dim);
 }
 .my-guns__label { color: var(--mist-mut); display: none; }
-@media (min-width: 26rem) { .my-guns__label { display: inline; } }
+@media (min-width: 36rem) { .my-guns__label { display: inline; } }
+/* على الجوال: أيقونةٌ واحدة والعدد، كي لا يعرض الرأسُ أكثر من الشاشة مهما كثرت المسدسات */
+@media (max-width: 35.99rem) { .my-guns .gun-ico ~ .gun-ico { display: none; } }
 .my-guns .guns { gap: 3px; }
 
 /* قائمة الرأس */
@@ -634,6 +636,11 @@ input:focus-visible, select:focus-visible { border-color: var(--mist); }
 .act-row { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 .act-row > button { flex: 1 1 12rem; }
 
+/* أهدافُ البطاقة وزرُّها — بعد الكشف يقف الزرّ فوق الرصيف لا تحته */
+.pickrow { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: var(--space-2); }
+.pickrow select { text-overflow: ellipsis; }
+.charctl { display: grid; gap: var(--space-2); margin-block: var(--space-2); scroll-margin-block: 5rem calc(var(--dock-h) + var(--space-3)); }
+
 .pendnote {
   display: flex; align-items: flex-start; gap: var(--space-2);
   padding: var(--space-3);
@@ -713,7 +720,7 @@ input:focus-visible, select:focus-visible { border-color: var(--mist); }
 .gunpool { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
 .gunpool__slots { display: flex; gap: 0.3rem; flex-wrap: wrap; }
 .gunpool__slot {
-  min-height: 44px; min-width: 40px; padding: 0.35rem;
+  min-height: 44px; min-width: 44px; padding: 0.35rem;
   display: grid; place-items: center;
   border: 1px solid var(--ink-500); border-radius: 8px;
   background: transparent; color: var(--ink-500);
@@ -832,7 +839,7 @@ input:focus-visible, select:focus-visible { border-color: var(--mist); }
   position: relative;
   width: min(100%, 24rem);
   max-height: min(86svh, 44rem);
-  overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column;   /* النصّ يُمرَّر، والأزرارُ تبقى ظاهرة دائمًا */
   padding: var(--space-5) var(--space-4) var(--space-4);
   background: color-mix(in oklab, var(--ink-800) 94%, transparent);
   border: 1px solid var(--ink-600); border-radius: var(--r-card);
@@ -866,7 +873,7 @@ input:focus-visible, select:focus-visible { border-color: var(--mist); }
   color: var(--mist); margin-bottom: var(--space-2);
 }
 .modal__title .ico { width: 24px; height: 24px; flex: none; color: var(--mist-mut); }
-.modal__body { display: grid; gap: var(--space-2); }
+.modal__body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .modal__actions { display: flex; gap: var(--space-2); margin-top: var(--space-4); }
 .modal__actions button { flex: 1; }
 
@@ -878,8 +885,15 @@ input:focus-visible, select:focus-visible { border-color: var(--mist); }
   background: color-mix(in oklab, var(--ink-900) 45%, transparent);
   font-size: var(--fs-sm);
 }
-.mrow strong { display: flex; align-items: center; gap: 0.3rem; font-weight: 600; }
-.mrows { display: grid; gap: 0.4rem; max-height: 40svh; overflow-y: auto; }
+/* رمز الرجوع */
+.rec-box { display: grid; gap: var(--space-2); justify-items: center; }
+.rec-code { font-family: var(--font-ui); font-size: 1.05rem; letter-spacing: 0.04em; user-select: all; overflow-wrap: anywhere; }
+#recBox[hidden], #btnHaveCode[hidden], #btnOldRoom[hidden], #seatClosed[hidden] { display: none; }
+.mrow__note { display: block; color: var(--mist-mut); }
+.mrow strong { display: flex; align-items: center; gap: 0.3rem; font-weight: 600; flex: none; }
+.mrows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.4rem; }
+/* الاسمُ الطويل يلتفّ، والعددُ يبقى داخل النافذة */
+.mrow > span { min-width: 0; overflow-wrap: anywhere; text-align: start; }
 /* ظهورٌ متتابع عند كشف المسدسات */
 .mrows--stagger .mrow { animation: mrow-in 340ms var(--ease-out) both; }
 @keyframes mrow-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
@@ -913,6 +927,7 @@ input:focus-visible, select:focus-visible { border-color: var(--mist); }
   display: grid; gap: var(--space-2); justify-items: center;
   padding-inline: var(--space-3);
   pointer-events: none;
+  margin-top: var(--conn-note, 0px);
 }
 .toast {
   display: flex; align-items: center; gap: var(--space-2);

@@ -77,8 +77,12 @@ async function testAppointAndCharacters() {
   target.guns = 3;
   const instigatorResult = room.activateCharacter(instigatorPlayer.id, { targetId: target.id });
   console.log('✓ Instigator activated successfully. Result:', instigatorResult);
-  console.log('Target guns remaining:', target.guns); // should be 0
-  if (target.guns !== 0) throw new Error('Target guns not reduced to 0');
+  // Approved rule (decision 5, A5): Instigator puts all remaining guns into the fist. They stay in the
+  // owner's balance until the mutiny is settled (was: balance set to 0 at once, lost if the mutiny failed).
+  console.log('Target guns in the fist:', room.mutiny.commitments.get(target.id)); // should be 3
+  if (room.mutiny.commitments.get(target.id) !== 3) throw new Error('Instigator did not add all 3 guns');
+  if (room._getUncommittedGuns(target) !== 0) throw new Error('Target still has guns outside the fist');
+  if (target.guns !== 3) throw new Error('Guns left the balance before the settlement');
   if (instigatorResult.secretFor !== target.id) throw new Error('Result secretFor must match target id');
 
   // Simulate yellow card drawn and played for Spiritualist

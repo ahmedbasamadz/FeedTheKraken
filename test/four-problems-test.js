@@ -70,41 +70,43 @@ async function testGunsClamping() {
     throw new Error(`Expected uncommitted guns to be 0, got ${uncommitted}`);
   }
 
-  // Try to use Kleptomaniac to steal 1 gun from player1 BEFORE mutiny is resolved
-  // This should throw an error since player1 has 0 uncommitted guns.
+  // Approved rule (decision 8, F10): Kleptomaniac is refused from the start of voting until the settlement, with the
+  // same answer for every target (was: refused only for guns in the fist, a free gun could be stolen during the vote).
   player2.character = { id: 'kleptomaniac', revealed: false };
-  
-  let didThrow = false;
-  try {
-    room.activateCharacter(player2.id, { targetId: player1.id });
-  } catch (e) {
-    didThrow = true;
-    console.log(`✓ Got expected target validation error when stealing committed guns: "${e.message}"`);
-  }
-
-  if (!didThrow) {
-    throw new Error('Expected Kleptomaniac activation to be blocked and throw an error when stealing committed guns!');
-  }
-
-  // Now, let's test successful stealing when the player actually has uncommitted guns.
-  // Give player1 1 extra gun (total = 3, committed = 2, uncommitted = 1)
-  player1.guns = 3;
-  console.log(`\nBefore Kleptomaniac (with 1 uncommitted gun): ${player1.name} has ${player1.guns} guns.`);
-  
-  room.activateCharacter(player2.id, { targetId: player1.id });
-  console.log(`After Kleptomaniac: ${player1.name} has ${player1.guns} guns (committed: 2).`);
-  if (player1.guns !== 2) {
-    throw new Error(`Expected player1 guns to be 2 after theft of 1 uncommitted gun, got ${player1.guns}`);
-  }
+  const refusals = new Set();
+  const tryToSteal = () => {
+    const before = [player1.guns, player2.guns];
+    try {
+      room.activateCharacter(player2.id, { targetId: player1.id });
+    } catch (e) {
+      refusals.add(e.message);
+      if (player1.guns !== before[0] || player2.guns !== before[1] || player2.character.revealed) {
+        throw new Error('A refused theft changed balances or used the card');
+      }
+      return;
+    }
+    throw new Error('Expected Kleptomaniac to be refused during the vote');
+  };
+  tryToSteal();          // all guns in the fist
+  player1.guns = 3;      // one gun outside the fist (total = 3, committed = 2)
+  tryToSteal();
+  if (refusals.size !== 1) throw new Error('The refusal tells what is in the fist: ' + [...refusals].join(' / '));
+  console.log(`✓ Theft refused during the vote, same answer both times: "${[...refusals][0]}"`);
 
   // Reveal and resolve mutiny (this will deduct the 2 committed guns from player1)
   room.revealMutiny();
   skipAllPending();
-  room.resolveMutinyOutcome(); // Deduct 2 from player1 (2 - 2 = 0)
+  room.resolveMutinyOutcome(); // Deduct 2 from player1 (3 - 2 = 1)
 
   console.log(`After Mutiny resolved: ${player1.name} has ${player1.guns} guns.`);
-  if (player1.guns !== 0) {
-    throw new Error(`Expected player1 guns to be 0, got ${player1.guns}`);
+  if (player1.guns !== 1) {
+    throw new Error(`Expected player1 guns to be 1, got ${player1.guns}`);
+  }
+  // After the settlement the theft works again and moves exactly one gun
+  const thief = player2.guns;
+  room.activateCharacter(player2.id, { targetId: player1.id });
+  if (player1.guns !== 0 || player2.guns !== thief + 1) {
+    throw new Error(`Expected one gun to move after the vote, got ${player1.guns} and ${player2.guns}`);
   }
   console.log('✓ Successfully resolved mutiny and clamped guns correctly!');
 
@@ -119,13 +121,19 @@ async function testGunsClamping() {
   }
   console.log('✓ Successfully clamped navigator guns to 0 on disarmed action!');
 
-  // 4. Test Narrator Override negative input clamping
-  console.log('\n--- Test Case: Narrator set_guns negative input clamping ---');
-  room.narratorOverride('set_guns', { playerId: player1.id, guns: -5 });
-  if (player1.guns !== 0) {
-    throw new Error(`Expected narrator override set_guns negative value to clamp to 0, got ${player1.guns}`);
+  // 4. Approved rule (F16): invalid narrator values are refused and change nothing (was: negative clamped to 0)
+  console.log('\n--- Test Case: Narrator set_guns invalid values ---');
+  const supply = room.generalSupply, had = player2.guns;
+  for (const guns of [-5, 1.5, '2', undefined, had + supply + 1]) {
+    let refused = false;
+    try { room.narratorOverride('set_guns', { playerId: player2.id, guns }); } catch (e) { refused = true; }
+    if (!refused || player2.guns !== had || room.generalSupply !== supply) {
+      throw new Error(`Expected narrator value ${guns} to be refused without a change, got ${player2.guns}`);
+    }
   }
-  console.log('✓ Successfully clamped negative narrator set_guns inputs to 0!');
+  room.narratorOverride('set_guns', { playerId: player2.id, guns: 0 });
+  if (player2.guns !== 0 || room.generalSupply !== supply + had) throw new Error('Guns were not returned to the supply');
+  console.log('✓ Invalid narrator values refused; guns move only to and from the supply');
 
   console.log('\n✅ All gun safety and validation tests passed successfully!');
   process.exit(0);
