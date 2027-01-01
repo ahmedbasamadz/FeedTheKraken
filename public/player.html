@@ -457,12 +457,13 @@ let firstPaint = true, teamVote = null, revealVote = null;   // رقم آخر ت
 let shownMutiny = null;   // رقم آخر نتيجة تمرّد عُرضت في هذه الصفحة
 let lastActivatedCharTime = 0, lastPlayedCardTime = 0;
 function detectTransitions(){
+  if(S.phase === 'post_reveal' && S.lastActivatedCharacter?.characterId === 'peacemaker') peaceVote = S.voteNo;
   if(seenState){
     // النتيجة أول، وبعدها «صرت القبطان»، وبعدها الفريق
     if((S.lastMutiny?.no ?? null) !== shownMutiny && S.lastMutiny){ const m = S.lastMutiny; pub('result', () => resultPub(m)); }   // 43 و44
-    if(S.captainId === ME.yourId && prevCaptainId !== ME.yourId && !S.winner) pub('captain', () => note('hat', 'صرت القبطان', 'السفينة بيدك. اختر فريقك زين.', 'land'), isCap);   // 45
+    if(S.captainId === ME.yourId && (prevCaptainId !== ME.yourId || prevPhase === 'pirate_gathering') && !['lobby', 'pirate_gathering'].includes(S.phase)) pub('captain', () => note('hat', 'صرت القبطان', 'السفينة بيدك. اختر فريقك زين.', 'land'), isCap);   // 45
     if(S.phase === 'loyalty_commit' && S.voteNo !== teamVote) pub('team', teamPub, () => S.phase === 'loyalty_commit');   // 29
-    if(S.phase === 'post_reveal' && S.voteNo !== revealVote) pub('reveal', revealPub, () => S.phase === 'post_reveal' && !!S.mutinyRevealed);   // 38
+    if(S.phase === 'post_reveal' && (prevPhase !== 'post_reveal' || S.voteNo !== revealVote)) pub('reveal', revealPub, () => S.phase === 'post_reveal' && !!S.mutinyRevealed);   // 38
     // الإعلان من الحالة نفسها، مو من نص السيرفر اللي فيه كلمة إنجليزية وإيموجي
     for(const p of S.players){
       const was = prevPlayers.get(p.id); if(!was) continue;
@@ -477,7 +478,8 @@ function detectTransitions(){
 function render(){
   if(!S || !ME) return;
   detectTransitions();
-  if(keptFor !== decision()){ kept = {}; sel = []; seats = {}; fist.clear(); keptFor = decision(); }   // قرار جديد: ما يرجع له اختيار قديم
+  if(S.winner){ line.length = 0; PUBS.length = 0; }   // النهاية آخر ما يُعرض: ما يطلع بعدها إعلان قديم
+  if(keptFor !== decision()){ kept = {}; sel = []; seats = {}; fist.clear(); again = false; keptFor = decision(); }   // قرار جديد: ما يرجع له اختيار قديم
   if(ME.character){ const i = new Image(); i.src = `/cards/${ME.character.id}.png`; }   // تتحمّل بدري، وما تنحط في الصفحة إلا وقت الكشف
   // انتهى سؤالُك (استخدمتَ أو تخطّيت): اختيارُه لا يبقى للسؤال التالي
   if(askedNo && askedNo !== ME.yourQuestion) picks = {};
@@ -486,7 +488,6 @@ function render(){
   paint();
   // [N415] النهاية آخر ما يُعرض: لا نافذة ورقة أو تصويت فوق النتيجة أو بعدها
   if(S.winner){
-    line.length = 0; PUBS.length = 0;   // النهاية آخر ما يُعرض: ما يطلع بعدها إعلان قديم
     firstPaint = false;
     lastPlayedCardTime = S.lastPlayedCard?.timestamp; lastActivatedCharTime = S.lastActivatedCharacter?.timestamp;
     return renderWin();
@@ -654,6 +655,7 @@ function nowView(){
 /* ---------- تعيين الفريق: 24 إلى 28 ---------- */
 let sel = [], seats = {};   // أسماء اختارها وما انرسلت. تنتهي مع القرار نفسه
 const fist = new Set();     // المسدسات اللي حطها في قبضته قبل يقفلها
+let again = false;          // الحد تغيّر وعدده ما عاد ينفع: يشوفه قبل يرسل شيء
 // شاشة «اختر لاعب»: اختيار، ثم زر. o.off: اللي ما ينفع وليش
 function pickView(key, icon, h, text, list, o){
   const on = sel.filter(id => list.some(p => p.id === id) && !o.off?.[id]);
@@ -694,16 +696,21 @@ function mutinyView(){
   if(done.includes(ME.yourId)) return {key: 'held', stage: `<h1>قفّلت قبضتك</h1><p>ننتظر الباقين يقررون.</p>${cov('vote')}`, act: PEEK};   // 35
   if(!ME.vote) return null;
   const {min, max, reason} = ME.vote;
-  for(const i of fist) if(i > max) fist.delete(i);
+  // تغيّر المسموح وهو يختار (المُعادِل مثلًا): لو عدده ما عاد ينفع يختار من جديد، وما يتبدّل اختياره من وراه
+  const was = fist.size;
+  if(was && (was > max || was < min)){ fist.clear(); again = true; }
+  else if([...fist].some(i => i > max)){ fist.clear(); for(let i = 1; i <= was; i++) fist.add(i); }
   const n = fist.size, say = VOTE_SAY[reason] || (S.mutinyCap === 1 && VOTE_SAY.equalizer);
   return {key: 'vote' + S.voteNo, turn: true, stage: `<h1>${reason === 'excluded' ? 'أنت برّا التمرد' : 'كم مسدس؟'}</h1><p>المطلوب ${S.mutinyCap === 1 ? 'مسدس واحد بس' : gunsW(S.mutinyThreshold)} من الطاقم كله عشان يطيح القبطان.</p>${say ? `<p class="say">${say}</p>` : ''}<div class="fist">${FIST}</div><div class="guns ${max > 4 ? 'many' : ''}" style="--n:${Math.min(4, max) || 1}">${Array.from({length: max}, (_, i) => `<button type="button" data-act="gun" data-id="${i + 1}" aria-pressed="${fist.has(i + 1)}" aria-label="مسدس ${ar(i + 1)}">${I.gun}</button>`).join('')}</div>`,
-    act: btn(n < min ? 'حط مسدس على الأقل' : n ? `قفّل القبضة على ${ar(n)}` : 'أنا مع القبطان', 'commit', '', n < min ? 'disabled' : delay(S.mutinyCommitDelayLeft) ? 'disabled' : sending('player:commit_guns'))};
+    act: again ? btn('تغيّر الحد. اختر من جديد', 'again-ok') : btn(n < min ? 'حط مسدس على الأقل' : n ? `قفّل القبضة على ${ar(n)}` : 'أنا مع القبطان', 'commit', '', n < min ? 'disabled' : delay(S.mutinyCommitDelayLeft) ? 'disabled' : sending('player:commit_guns'))};
 }
-const shownGuns = () => Object.values(S.mutinyRevealed || {}).reduce((t, n) => t + n, 0);
+const shownGuns = () => Object.entries(S.mutinyRevealed || {}).reduce((t, [id, n]) => t + n * (S.doubledIds?.includes(id) ? 2 : 1), 0);
+let peaceVote = null;   // رقم التمرد اللي انلعب فيه صانع السلام: المجموع الصحيح يطلع بعد الحسم بس
+const DOUBT = 'صانع السلام انلعب، فالمجموع ممكن ينقص. الصحيح يطلع بعد الحسم.';
 function revealView(){
   if(!isCap()) return {key: 'after', ...wait('hat', pName(S.captainId), 'يحسم التمرد.', 'معك بطاقة لهالوقت؟ تلقاها في «سرّك».')};   // 39
   const left = delay(S.mutinyResolveDelayLeft);
-  return {key: 'settle', turn: !left, stage: `<h1>احسم التمرد</h1><p>اصبر شوي. يمكن أحد عنده بطاقة تقلب النتيجة.</p>${sum(shownGuns(), S.mutinyThreshold)}`, act: btn(left ? `احسم بعد ${ar(left)}` : 'احسم', 'resolve', '', left ? 'disabled' : sending('captain:resolve_mutiny'))};   // 40
+  return {key: 'settle', turn: !left, stage: `<h1>احسم التمرد</h1><p>${peaceVote === S.voteNo ? DOUBT : 'اصبر شوي. يمكن أحد عنده بطاقة تقلب النتيجة.'}</p>${sum(shownGuns(), S.mutinyThreshold)}`, act: btn(left ? `احسم بعد ${ar(left)}` : 'احسم', 'resolve', '', left ? 'disabled' : sending('captain:resolve_mutiny'))};   // 40
 }
 function tieView(){
   const list = (S.mutinyTieQueue || []).map(id => S.players.find(p => p.id === id)).filter(Boolean);
@@ -721,9 +728,9 @@ function delay(seconds){
 const PUBS = [];   // {k, html(), live()}: اللي راح وقتها تنشال لحالها
 function pub(k, html, live){ PUBS.push({k, html, live}); }
 const note = (icon, h, text, c = '') => ({label: h, html: `<div class="big ${c}">${I[icon]}</div><h1 class="note">${H(h)}</h1><p>${esc(text)}</p>`});
-const teamPub = () => ({label: 'فريق الجولة', html: `<h1>فريق الجولة</h1><ul class="trio">${[['hat', 'القبطان', S.captainId], ['lieu', 'الملازم', S.lieutenantId], ['comp', 'الملّاح', S.navigatorId]].map(([i, t, id]) => `<li>${I[i]}<span>${t}</span><b>${H(pName(id))}</b></li>`).join('')}</ul><p class="lead">ما عجبوك؟ جهّز مسدساتك.</p>`});
-const putRow = (id, n, small = '') => `<li><span class="n">${esc(pName(id))}${small ? `<small>${small}</small>` : ''}</span>${n ? guns(n) : '<span class="r">مع القبطان</span>'}</li>`;
-const revealPub = () => ({label: 'انكشفت القبضات', html: `<h1>انكشفت القبضات</h1>${sum(shownGuns(), S.mutinyThreshold)}<ul class="list">${Object.entries(S.mutinyRevealed).sort((a, b) => b[1] - a[1]).map(([id, n]) => putRow(id, n)).join('')}</ul><p class="lead">لسا ما انحسمت. البطاقات ممكن تغيّر المجموع.</p>`});
+const teamPub = () => ({label: 'فريق الجولة', html: `<h1>فريق الجولة</h1><ul class="trio">${[['hat', 'القبطان', S.captainId], ['lieu', 'الملازم', S.lieutenantId], ['comp', 'الملّاح', S.navigatorId]].map(([i, t, id]) => `<li>${I[i]}<span>${t}</span><b>${id ? H(pName(id)) : 'بالحظ'}</b></li>`).join('')}</ul><p class="lead">ما عجبوك؟ جهّز مسدساتك.</p>`});
+const putRow = (id, n, small = '', put = n) => `<li><span class="n">${esc(pName(id))}${small ? `<small>${small}</small>` : ''}</span>${!put ? '<span class="r">مع القبطان</span>' : n ? guns(n) : `<span class="r" aria-label="صفر">${I.gun}٠</span>`}</li>`;
+const revealPub = () => ({label: 'انكشفت القبضات', html: `<h1>انكشفت القبضات</h1>${sum(shownGuns(), S.mutinyThreshold)}<ul class="list">${Object.entries(S.mutinyRevealed).sort((a, b) => b[1] - a[1]).map(([id, n]) => putRow(id, n, S.doubledIds?.includes(id) ? `تنحسب ${ar(n * 2)}` : '')).join('')}</ul><p class="lead">${peaceVote === S.voteNo ? DOUBT : 'لسا ما انحسمت. البطاقات ممكن تغيّر المجموع.'}</p>`});
 // 43 و44. ما وضعه كل لاعب، وما حُسب له، وما صُرف منه فعلاً: ثلاثة أرقام قد تختلف. كلها من السيرفر
 function resultPub(m){
   const name = pName(m.captainId), fell = m.success && m.captainId !== m.previousCaptainId, mine = m.rows.find(r => r.id === ME.yourId);
@@ -731,7 +738,7 @@ function resultPub(m){
   const text = fell ? `القبطان الجديد: ${name}.` : m.success ? `نجح التمرد، بس محد منكم ينفع قبطان، و${name} يكمّل.` : `فشل التمرد، و${name} يكمّل.`;
   const rows = [...m.rows].sort((a, b) => b.score - a.score || (b.vote + b.forced) - (a.vote + a.forced)).map(r => {
     const put = r.vote + r.forced;
-    return putRow(r.id, r.score, [r.forced && `حط ${ar(r.vote)}، والمحرّك الخفي زاد ${ar(r.forced)}`, r.score !== put && `حط ${ar(put)} وتنحسب ${ar(r.score)}`, m.success && r.back && `راح ${ar(r.spent)} ورجع ${ar(r.back)}`].filter(Boolean).join(' · '));
+    return putRow(r.id, r.score, [r.forced && `حط ${ar(r.vote)}، والمحرّك الخفي زاد ${ar(r.forced)}`, r.score !== put && `حط ${ar(put)} وتنحسب ${ar(r.score)}`, m.success && r.back && `راح ${ar(r.spent)} ورجع ${ar(r.back)}`].filter(Boolean).join(' · '), put);
   }).join('');
   return {label: fell ? 'طاح القبطان!' : 'القبطان ثابت', html: `<div class="big ${fell ? 'fall' : ''}">${I.hat}</div><h1>${fell ? 'طاح القبطان!' : 'القبطان ثابت'}</h1><p>${esc(text)} ${own}</p>${sum(m.total, m.threshold)}<ul class="list">${rows}</ul>`};
 }
@@ -795,7 +802,7 @@ const app = $('app'), painted = {};
 const ORDER = ['bar', 'top', 'stage', 'act', 'tabs', 'pub', 'toast', 'dim'];
 // اختيار من قائمة وما انرسل: يبقى لو اللاعب راح لقسم ثاني ورجع. ينتهي مع القرار نفسه
 let kept = {}, keptFor = '';
-const decision = () => [S.phase, S.round, S.pendingType, S.pendingAction, S.pendingStage, S.captainId, S.voteNo].join('|');
+const decision = () => [S.phase, S.round, S.pendingType, S.pendingAction, S.pendingStage, S.captainId, S.voteNo, S.players.filter(p => p.alive).length].join('|');
 document.addEventListener('change', e => { if(S && e.target.matches?.('select[id]:not([data-pick])')){ if(keptFor !== decision()){ kept = {}; keptFor = decision(); } kept[e.target.id] = e.target.value; } });
 function slot(name, html){
   const old = app.querySelector(`:scope > [data-slot="${name}"]`);
@@ -828,10 +835,11 @@ function sync(a, b){   // a في الصفحة، b الجديد
   y.forEach((n, i) => x[i] ? sync(x[i], n) : a.append(n)); x.slice(y.length).forEach(n => n.remove());
 }
 const TABS = [['now', 'الحين', 'comp'], ['crew', 'الطاقم', 'hat'], ['map', 'الخريطة', 'map'], ['me', 'سرّك', 'octo']];
-let sheetWas = null, sheetAt = 0, lastFocusEl = null, pubWas = null, keyWas = null, calmTill = 0;
+let shutTill = 0, sheetWas = null, sheetAt = 0, lastFocusEl = null, pubWas = null, keyWas = null, calmTill = 0;
 function paint(){
   if(!inGame) return paintBar();
   if(!S || !ME) return;
+  const had = app.contains(document.activeElement);
   for(let i = PUBS.length; i--;) if(PUBS[i].live && !PUBS[i].live()) PUBS.splice(i, 1);
   const v = view(), p = PUBS[0], now = UI.tab === 'now' || v.bare ? v : nowView();   // دورك وأنت في قسم ثاني: نقطة على «الحين»
   if(v.key !== keyWas || p !== pubWas){   // شاشة جديدة: يتغطى السر، والأزرار تبهت لحظة عشان ضغطة على اللي قبلها ما تنحسب هنا
@@ -839,7 +847,7 @@ function paint(){
   }
   paintBar();
   slot('top', `<div class="top">${I.octo}<b dir="ltr">${esc(S.code)}</b><span>${v.bare ? '' : 'الجولة ' + ar(S.round || 1)}</span>${v.bare ? '' : `<div class="gun" aria-label="مسدساتك ${ME.guns}">${I.gun}${ar(ME.guns)}</div>`}<button class="dots" type="button" data-act="menu" aria-label="القائمة">${I.dots}</button></div>`);
-  slot('stage', `<main class="stage ${v.cls || ''}" data-key="${v.key}">${v.stage}</main>`);
+  slot('stage', `<main class="stage ${v.cls || ''}" data-key="${v.key}" tabindex="-1">${v.stage}</main>`);
   slot('act', v.act ? `<div class="act ${v.actCls || ''}" data-key="${v.key}">${v.act}</div>` : '');
   slot('tabs', v.bare ? '' : `<nav class="tabs" aria-label="أقسام اللعبة">${TABS.map(([k, t, i]) => {
     const dot = k !== UI.tab && (k === 'now' ? now.turn || hidden() : k === 'me' && unread());
@@ -851,9 +859,10 @@ function paint(){
   slot('toast', t ? `<div class="toast" role="status"><button type="button" data-act="toast">${esc(t.text)}</button><button class="x" type="button" data-act="toast-x" aria-label="قفّل">×</button></div>` : '');
   paintSheet();
   if(p !== pubWas){ const was = pubWas; pubWas = p; if(p) app.querySelector(':scope > .pub').focus({preventScroll: true}); if(was && !p) pump(); }
+  if(had && !p && !UI.sheet && !app.contains(document.activeElement)) app.querySelector(':scope > .stage')?.focus({preventScroll: true});
   calm(); mapIn(); paintPeek(); mode(v.sea);
 }
-function calm(){ app.classList.toggle('settle', Date.now() < calmTill); }
+function calm(){ app.classList.toggle('settle', Date.now() < calmTill); app.classList.toggle('shut', Date.now() < shutTill); }
 function paintBar(){ slot('bar', UI.bar ? `<div class="bar" role="status">${UI.bar}</div>` : ''); }
 function paintSheet(){
   const d = UI.sheet && SHEET[UI.sheet]();
@@ -927,7 +936,7 @@ const DO = {
   'code-show': () => { UI.code = !UI.code; paint(); }, 'code-copy': copyCode, 'code-new': newCode,
   toast: () => { const k = !UI.toast && UI.keep; dropToast(); if(k?.go){ cover(); k.go(); } paint(); }, 'toast-x': () => { dropToast(); paint(); },
   last: () => toast(lastMove()),
-  'pub-ok': () => { PUBS.shift(); paint(); },
+  'pub-ok': () => { PUBS.shift(); shutTill = Date.now() + 450; setTimeout(calm, 460); paint(); },
   pick: id => { sel = sel[0] === id ? [] : [id]; paint(); },
   seat: k => { seats.on = k; paint(); },
   crew: id => {   // نفس الاسم ثاني مرة يشيله، والاسم الجديد ينحط في المكان المختار
@@ -937,7 +946,8 @@ const DO = {
   },
   appoint: () => emitOnce('captain:appoint', sel[0] ? {[sel[0]]: S.players.find(p => p.alive && p.id !== S.captainId)?.id} : S.players.filter(p => p.alive).length < 2 ? {} : {ltId: S.consultantLtPick || seats.lt, navId: seats.nav}),
   em: () => emitOnce('captain:emergency_navigator', {navId: sel[0]}),
-  gun: i => { i = Number(i); fist.has(i) ? fist.delete(i) : fist.add(i); paint(); const f = app.querySelector('.fist'); f?.classList.remove('go'); void f?.offsetWidth; f?.classList.add('go'); },
+  'again-ok': () => { again = false; calmTill = Date.now() + 450; setTimeout(calm, 460); paint(); },
+  gun: i => { i = Number(i); again = false; fist.has(i) ? fist.delete(i) : fist.add(i); paint(); const f = app.querySelector('.fist'); f?.classList.remove('go'); void f?.offsetWidth; f?.classList.add('go'); },
   commit: () => emitOnce('player:commit_guns', {count: fist.size, vote: S.voteNo}),
   reveal: () => emitOnce('captain:reveal_mutiny'), resolve: () => emitOnce('captain:resolve_mutiny'), drop: () => emitOnce('captain:resolve_tie', {dropId: sel[0]}),
 };
@@ -946,7 +956,7 @@ document.addEventListener('pointerdown', e => { pressed = e.target; }, true);
 app.addEventListener('click', e => {
   const b = e.target.closest('[data-act]');
   if(!b || b.disabled || b.getAttribute('aria-disabled') === 'true' || (b.dataset.act === 'dim' && e.target !== b)) return;
-  if(Date.now() < calmTill && b.closest('.act')) return;   // الأزرار باهتة لحظة: الشاشة توها تبدّلت
+  if(Date.now() < shutTill || (Date.now() < calmTill && b.closest('.act'))) return;   // الأزرار باهتة لحظة: الشاشة توها تبدّلت
   // لمستين ورا بعض على زر داخل النافذة: الثانية تجي على الخلفية، وما تنحسب «قفّل»
   if(b.dataset.act === 'dim') return UI.sheet !== 'first' && pressed === b && Date.now() - sheetAt > 600 && close();
   DO[b.dataset.act]?.(b.dataset.id);

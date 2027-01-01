@@ -181,6 +181,8 @@ svg .s{fill:currentColor;stroke:none}
 .list .off>.st{opacity:1}.nm{overflow-wrap:anywhere}.slot b{overflow-wrap:anywhere;text-align:center;max-width:100%}.trio b{overflow-wrap:anywhere}.held{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}.cov .fr .held svg{width:92px;height:60px;color:var(--bone)}
 .stage>.sum{margin-top:34px}.pub .stage>.sum{margin-top:26px}.trio+.lead{margin-top:20px}.pub .stage>p{overflow-wrap:anywhere}.pub .note{font-size:clamp(52px,16vw,70px)}.pub:focus{outline:0}
 @media(max-height:700px){.mapbox{width:min(100%,calc(100vh - 344px));margin-inline:auto}}
+/* رد على ضغطة وفوقه نافذة معلنة: يبان فوقها */
+#app:has(>.pub) .toast{z-index:7;top:12px;background:var(--ink);color:var(--bone)}#app:has(>.toast)>.pub .stage{padding-top:94px}#app:has(>.pub):has(>.bar) .toast{top:60px}#app:has(>.bar)>.pub .stage{padding-top:74px}#app:has(>.bar):has(>.toast)>.pub .stage{padding-top:142px}.stage:focus{outline:0}.tabs{transition:opacity .25s}.shut>.tabs{opacity:.45}
 /* شاشة توها تبدّلت: أزرارها تبهت لحظة وما تستقبل ضغط */
 .act .b,.act .link{transition:opacity .25s}.settle>.act .b,.settle>.act .link,.settle>.pub .act .b{opacity:.45}
 .stage h1{overflow-wrap:anywhere}.wait p{overflow-wrap:anywhere}
