@@ -176,6 +176,13 @@ svg .s{fill:currentColor;stroke:none}
 .mapbox canvas{display:block;width:100%;height:auto;border:3px solid var(--bone);border-radius:6px}
 .bar{position:relative;z-index:8}#app:has(>.dim) .toast{z-index:8}.toast button:first-child{overflow-wrap:anywhere}
 #app:has(>.toast)>.stage:not(.wait){padding-top:92px}.sheet:focus{outline:0}.sheet .link{width:100%}#modalRoot:empty{display:none}
+.need{margin-top:auto;padding-top:18px;color:var(--soft);font-size:16px}.need+.stats{margin-top:0;padding-top:8px}
+.pick-ic{width:64px;margin-bottom:12px}.spot{min-height:150px}.spot svg{display:block;width:60px;margin:0 auto 8px}
+.list .off>.st{opacity:1}.nm{overflow-wrap:anywhere}.slot b{overflow-wrap:anywhere;text-align:center;max-width:100%}.trio b{overflow-wrap:anywhere}.held{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}.cov .fr .held svg{width:92px;height:60px;color:var(--bone)}
+.stage>.sum{margin-top:34px}.pub .stage>.sum{margin-top:26px}.trio+.lead{margin-top:20px}.pub .stage>p{overflow-wrap:anywhere}.pub .note{font-size:clamp(52px,16vw,70px)}.pub:focus{outline:0}
+@media(max-height:700px){.mapbox{width:min(100%,calc(100vh - 344px));margin-inline:auto}}
+/* شاشة توها تبدّلت: أزرارها تبهت لحظة وما تستقبل ضغط */
+.act .b,.act .link{transition:opacity .25s}.settle>.act .b,.settle>.act .link,.settle>.pub .act .b{opacity:.45}
 .stage h1{overflow-wrap:anywhere}.wait p{overflow-wrap:anywhere}
 
 /* ===== مؤقت: لوحات الجزء ب وج داخل الهيكل الجديد. ينشال مع بناء كل جزء ===== */
