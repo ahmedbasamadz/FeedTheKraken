@@ -175,7 +175,7 @@ svg .s{fill:currentColor;stroke:none}
 .pic{position:relative}.pic img{position:absolute;top:0;left:50%;transform:translateX(-50%);height:156%;max-width:none}
 .mapbox canvas{display:block;width:100%;height:auto;border:3px solid var(--bone);border-radius:6px}
 .bar{position:relative;z-index:8}#app:has(>.dim) .toast{z-index:8}.toast button:first-child{overflow-wrap:anywhere}
-#app:has(>.toast)>.stage:not(.wait){padding-top:92px}.sheet:focus{outline:0}.sheet .link{width:100%}#modalRoot:empty{display:none}
+#app:has(>.toast)>.stage:not(.wait){padding-top:92px}.sheet:focus{outline:0}.sheet .link{width:100%}
 .need{margin-top:auto;padding-top:18px;color:var(--soft);font-size:16px}.need+.stats{margin-top:0;padding-top:8px}
 .pick-ic{width:64px;margin-bottom:12px}.spot{min-height:150px}.spot svg{display:block;width:60px;margin:0 auto 8px}
 .list .off>.st{opacity:1}.nm{overflow-wrap:anywhere}.slot b{overflow-wrap:anywhere;text-align:center;max-width:100%}.trio b{overflow-wrap:anywhere}.held{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}.cov .fr .held svg{width:92px;height:60px;color:var(--bone)}
@@ -183,19 +183,12 @@ svg .s{fill:currentColor;stroke:none}
 @media(max-height:700px){.mapbox{width:min(100%,calc(100vh - 344px));margin-inline:auto}}
 /* رد على ضغطة وفوقه نافذة معلنة: يبان فوقها */
 #app:has(>.pub) .toast{z-index:7;top:12px;background:var(--ink);color:var(--bone)}#app:has(>.toast)>.pub .stage{padding-top:94px}#app:has(>.pub):has(>.bar) .toast{top:60px}#app:has(>.bar)>.pub .stage{padding-top:74px}#app:has(>.bar):has(>.toast)>.pub .stage{padding-top:142px}.stage:focus{outline:0}.stage,.tabs{transition:opacity .25s}.shut>.tabs,.shut>.stage{opacity:.45}#app:has(>.dim) .toast{z-index:8}
+.shut>.top,.shut>.toast{opacity:.45}
+.shut-x{position:absolute;top:calc(8px + env(safe-area-inset-top,0px));inset-inline-end:12px;width:48px;height:48px;border:0;background:none;color:var(--ink);font-size:30px;z-index:1}.cov.short.tight{height:134px;margin-top:12px}.tight .bk svg{width:62px!important}.tight .fr{padding:10px 12px}.cov.tight .fr h2{font-size:28px}.cov.tight .fr p{font-size:15px;line-height:1.45}.cov.tight+.names{margin-top:14px}
+.sky{flex:none;height:clamp(190px,calc(74vh - 325px),300px)}#app.deep{background:var(--deep)}.out h1{font-size:clamp(50px,15vw,64px)}.cov.short .fr{overflow:auto;justify-content:safe center}.cov.short .fr p{font-size:16px}
+.slotpic{position:relative}.slotpic img{position:absolute;top:0;left:50%;transform:translateX(-50%);height:150%;max-width:none}.pub .card-name{text-align:center;font-size:46px}.mid{text-align:center}.list .team{font-weight:500}.nav .fr h2{overflow-wrap:anywhere}/* ثلاث أوراق مع المهرّب */.hand:has(.nav:nth-child(3)){gap:10px}.hand:has(.nav:nth-child(3)) .fr{padding:8px 3px!important;gap:3px}.hand:has(.nav:nth-child(3)) .fr>svg{height:26%!important}.hand:has(.nav:nth-child(3)) .fr h2{font-size:clamp(17px,5.6vw,23px);line-height:1.15}.hand:has(.nav:nth-child(3)) .fr span{flex-direction:column;gap:1px;font-size:14px;line-height:1.15}.hand:has(.nav:nth-child(3)) .fr span svg{width:20px;height:20px}
 /* شاشة توها تبدّلت: أزرارها تبهت لحظة وما تستقبل ضغط */
 .act button{transition:opacity .25s}.settle>.act button,.settle>.pub .act button{opacity:.45}
 .stage h1{overflow-wrap:anywhere}.wait p{overflow-wrap:anywhere}
 
-/* ===== مؤقت: لوحات الجزء ب وج داخل الهيكل الجديد. ينشال مع بناء كل جزء ===== */
-svg.ico,svg.ico-gun{width:20px;height:20px;stroke-width:1.6;display:inline-block;vertical-align:-4px;flex:none}
-.old{display:grid;gap:12px;margin-top:16px}.act.old{display:grid;margin-top:0;grid-template-columns:1fr;max-height:62vh;overflow:auto}.old p{margin:0}
-.old select{width:100%;height:56px;border:0;border-radius:6px;background:var(--ink);color:var(--bone);box-shadow:inset 0 0 0 3px var(--rule);padding:0 14px;font-weight:600;font-size:18px}
-.old button:not(.b){min-height:56px;border:0;border-radius:6px;background:var(--ink);color:var(--bone);box-shadow:inset 0 0 0 3px var(--rule);font-weight:600;font-size:17px;padding:6px 12px}
-.old button.primary:not(.b){background:var(--bone);color:var(--ink);box-shadow:none}.old button.danger:not(.b){box-shadow:inset 0 0 0 3px var(--bone)}.old button:disabled:not(.b){background:var(--ink);color:var(--soft);box-shadow:inset 0 0 0 3px var(--rule)}
-.old .act-row,.old .navhand,.old .pickrow{display:flex;flex-wrap:wrap;gap:10px}.old .act-row>*,.old .navhand>*,.old .pickrow>*{flex:1 1 130px}
-.old .pendnote{display:flex;gap:10px;padding:12px 14px;border-radius:6px;box-shadow:inset 0 0 0 3px var(--rule)}.old .muted,.old .tag{color:var(--soft)}.old .act-title{font-weight:600;color:var(--bone)}.old .field-label{font-weight:600}
-.old .navcard{display:grid!important;justify-items:center;gap:4px;padding:14px 8px!important}.old .navcard small{font-weight:400}.old .nc-blue{color:var(--sailor)!important}.old .nc-red{color:var(--pirate)!important}.old .nc-yellow{color:var(--cult)!important}
-.old .gunpool{display:flex;align-items:center;gap:12px}.old .gunpool__slots{display:flex;flex-wrap:wrap;gap:8px;flex:1}.old .gunpool__slot{width:56px;padding:0!important}.old .gunpool__slot.is-on{background:var(--bone)!important;color:var(--ink)!important}
-.sheet.old{margin:0;gap:12px;padding-bottom:0}.sheet.old svg{width:20px;height:20px}.sheet.old .modal__actions{position:sticky;bottom:0;background:var(--bone);padding:8px 0 calc(20px + env(safe-area-inset-bottom,0px))}.sheet.old .row:has(>:only-child){grid-template-columns:1fr}.sheet.old .row>:nth-child(3){grid-column:1/-1}.sheet.old .old-body{display:grid;gap:10px}.sheet.old .mrow{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:3px solid var(--ink)}.sheet.old .mrow small{display:block;font-weight:400}.sheet.old .muted,.sheet.old .act-title{color:var(--ink)}.sheet.old .tally-big{font:400 76px/1 var(--display)}.sheet.old .tally-big small{display:block;font:500 17px/1.5 var(--body)}.sheet.old .char-activated-img{width:150px;border-radius:10px;margin:auto}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

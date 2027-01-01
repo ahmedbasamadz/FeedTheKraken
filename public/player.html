@@ -46,13 +46,10 @@
       </main>
     </div>
   </div>
-  <!-- نوافذ الجزء ب وج لين ينبني شكلها -->
-  <div id="modalRoot"></div>
 </div>
 <!-- خريطة اللعب الأصلية: عنصر واحد يعيش طول الصفحة وينحط في قسم الخريطة -->
 <div id="mapHome" hidden><svg id="mapSvg" viewBox="-340 -640 680 700" aria-label="خريطة الرحلة"></svg></div>
 
-<script src="/icons.js"></script>
 <script src="/socket.io/socket.io.js"></script>
 <script src="/ftk-map.js"></script>
 <script src="/conn.js"></script>
@@ -98,8 +95,21 @@ const I = {
   cut:sv('<path d="M10 50h22M68 50h22M36 34l28 32M64 34L36 66"/>'),
   key:sv('<circle cx="30" cy="50" r="18"/><path d="M48 50h42v18M72 50v14"/>'),
   door:sv('<path d="M56 14H18v72h38M42 50h48M72 30l20 20-20 20"/>'),
+  tele:sv('<path d="M10 60l48-28 10 17-48 28zM60 30l16-10 14 24-16 10zM42 62L30 92M50 58l16 34"/>'),
+  whip:sv('<path d="M14 90l20-28M34 62q-12-34 18-42q32-4 32 26q0 22-20 22q-16 0-16-14q0-11 10-11"/>'),
+  tongue:sv('<path d="M10 36q40-24 80 0q-6 16-20 18v16q0 18-20 18t-20-18V54q-14-2-20-18zM50 56v14M18 92L84 20"/>'),
+  cabin:sv('<path d="M24 92V34q0-22 26-22t26 22v58zM10 92h80"/><circle cx="50" cy="42" r="10"/><path d="M62 68v4"/>'),
+  mer:sv('<path d="M50 8q26 22 12 46q-8 12-12 20q-4-8-12-20Q24 30 50 8zM50 74q-26-6-34 16q22 2 34-8q12 10 34 8q-8-22-34-16zM42 36h16M44 50h12"/>'),
+  drunk:sv('<path d="M42 8h16v20q16 8 16 26v34q0 4-4 4H30q-4 0-4-4V54q0-18 16-26zM26 62h48"/>'),
+  arm2:sv('<g transform="translate(4 20) scale(.77)"><path class="s" d="M4 15H72Q93 15 103 29Q115 46 117 64Q109 73 97 67Q94 50 82 42Q76 38 66 38H32Q25 38 22 30H4Q2 30 2 28V17Q2 15 4 15z"/></g>'),
+  disarm:sv('<g transform="translate(4 20) scale(.77)"><path class="s" d="M4 15H72Q93 15 103 29Q115 46 117 64Q109 73 97 67Q94 50 82 42Q76 38 66 38H32Q25 38 22 30H4Q2 30 2 28V17Q2 15 4 15z"/></g><path d="M14 88L88 14" style="stroke:#130b24;stroke-width:18"/><path d="M14 88L88 14"/>'),
+  E:sv('<path d="M14 86L82 18M36 16h48v48"/>'),
+  W:sv('<path d="M86 86L18 18M64 16H16v48"/>'),
+  N:sv('<path d="M50 92V12M18 42l32-32 32 32"/>'),
 };
 const FIST = sv(`<g transform="rotate(90 98 150)" style="fill:#f4e7ca;stroke:#1d1233;stroke-width:7"><path style="fill:#3f2d63" d="M52 206h96v520H52z"/><path d="M44 170h112v40H44z"/><path d="M30 100h142v40q0 34-34 34H64q-34 0-34-34z"/><rect x="28" y="62" width="38" height="72" rx="18"/><rect x="64" y="54" width="38" height="80" rx="18"/><rect x="100" y="54" width="38" height="80" rx="18"/><rect x="136" y="64" width="38" height="70" rx="18"/><rect x="20" y="118" width="104" height="40" rx="20"/></g>`,'10 66 184 168');
+const BONES = sv(`<g style="stroke:#f4e7ca;stroke-width:7"><path d="M92 132q60-24 128-6"/><path d="M112 126q-10-38 12-52M134 120q-8-38 12-50M156 117q-6-36 12-46M178 116q-4-32 12-40M200 120q-2-26 12-32"/><path d="M220 126q16-2 24 12t30 12M222 130q6 22 30 24h34M96 134q-20 14-10 26M150 122q20 26-6 42"/></g><g transform="translate(18 76) rotate(-16 40 40) scale(.84)"><path style="fill:#f4e7ca;stroke:none" d="M50 8C22 8 10 26 10 46c0 14 8 20 14 26v18h52V72c6-6 14-12 14-26C90 26 78 8 50 8z"/><path style="fill:#130b24;stroke:none" d="M22 48a12 12 0 1 0 24 0a12 12 0 1 0-24 0M54 48a12 12 0 1 0 24 0a12 12 0 1 0-24 0M50 60l-6 12h12z"/><path style="stroke:#130b24;stroke-width:5" d="M38 78v12M50 78v12M62 78v12"/></g><path style="stroke:#3f2d63;stroke-width:5" d="M0 176q40-12 80 0t80 0 80 0 80 0 40-4M24 30q8-9 16 0t16 0M250 46q8-9 16 0t16 0M300 96q8-9 16 0t16 0"/>`,'0 0 350 190');
+const FLOAT = sv(`<g transform="translate(110 6) rotate(-9 60 60) scale(1.25)"><path style="fill:#f4e7ca;stroke:none" d="M4 68Q12 22 50 18Q88 22 96 68Q50 44 4 68z"/><path style="stroke:#f4e7ca" d="M22 76q28-14 56 0"/><circle cx="50" cy="36" r="7" style="fill:#1d1233;stroke:none"/></g><path style="stroke:#f4e7ca;stroke-width:6" d="M4 128q21-18 43 0t43 0 43 0 43 0 43 0 43 0 43 0 43 0"/><path style="stroke:#3f2d63;stroke-width:6" d="M4 154q21-18 43 0t43 0 43 0 43 0 43 0 43 0 43 0 43 0M4 180q21-18 43 0t43 0 43 0 43 0 43 0 43 0 43 0 43 0"/>`,'0 0 350 196');
 const MINI = sv('<path class="s" d="M16 46V30q0-9 9-9t9 9v-6q0-9 9-9t9 9v0q0-9 9-9t9 9v6q0-9 9-9t9 9v30q0 26-26 26H42Q16 86 16 60z"/>');
 
 /* ============================================================
@@ -393,7 +403,6 @@ function act(ev, p, done = ack){
     if(r.ok && !late && states === n) rejoin();
   });
 }
-const emitA = (ev, p) => emitOnce(ev, p);
 // لمسةٌ واحدة = رسالةٌ واحدة: الزرّ ينتظر ردّ الخادم، والرفض يُبقي الاختيار كما هو ليُعدَّل أو يُعاد [A3][F2]
 const inFlight = new Set();
 function emitOnce(ev, p, done = ack){
@@ -417,24 +426,30 @@ socket.on('secret', (info, meta) => {
   const key = `ftk_rounds_${mySeat}`, rounds = (() => { try { return JSON.parse(store.get(key)) || {}; } catch(e){ return {}; } })();
   const round = (meta && rounds[meta.n]) || meta?.round || S?.round;
   if(meta && !meta.replay && round){ rounds[meta.n] = round; store.set(key, JSON.stringify(rounds)); }
-  SECRETS.unshift({n: meta?.n ?? -1, round, text: fmtSecret(info)});
+  SECRETS.unshift({n: meta?.n ?? -1, round, text: fmtSecret(info), info});
   SECRETS.sort((a, b) => b.n - a.n);
-  if(meta && meta.n >= Math.max(secretsSeen(), secretsNoted())) noticeSecret();
+  // أسرار المراسم: تنبيهها لحال صاحبها يفضحه. بعد المراسم يطلع نفس الكلام للكل
+  if(meta && meta.n >= Math.max(secretsSeen(), secretsNoted()) && !['converted', 'cult_cabin_search'].includes(info.type)) noticeSecret();
   if(S) paint();
 });
 socket.on('prompt', () => { if(S) paint(); });
 // تنبيه محايد: ما يقول وش السر ولا نوعه. يبقى لين ينفتح أو ينقفل، وما يتكرر بعدها
 const secretsKey = () => `ftk_seen_${mySeat}`, notedKey = () => `ftk_noted_${mySeat}`;
 const secretsSeen = () => Number(store.get(secretsKey())) || 0, secretsNoted = () => Number(store.get(notedKey())) || 0;
+const ritKey = () => `ftk_rit_${mySeat}`;   // خلصت مراسم وما شاف أسراره بعدها: نفس التنبيه والنقطة للكل
 const unread = () => secretsHave.length > 0 && Math.max(...secretsHave) >= secretsSeen();
 function markSecretsSeen(){
-  if(!unread()) return;
-  store.set(secretsKey(), Math.max(...secretsHave) + 1);
+  if(!unread() && !store.get(ritKey())) return;
+  store.del(ritKey()); store.set(secretsKey(), Math.max(-1, ...secretsHave) + 1);
   UI.keep = null; setTimeout(paint);
 }
-function noticeSecret(){
-  UI.keep = {text: 'وصلك سر جديد. افتحه لحالك.', go: () => { UI.tab = 'me'; UI.seg = 2; }};   // 73
+function noticeSecret(text = 'وصلك سر جديد. افتحه لحالك.'){
+  UI.keep = {text, go: () => { UI.tab = 'me'; UI.seg = 2; }};   // 73
 }
+const ritNotice = () => noticeSecret('خلصت المراسم. شف «سرّك» لحالك.');
+// الورقة اللي شافها بالمراقب أو التلسكوب: ما هي في الحالة، بس في السر اللي وصله
+const topCard = () => SECRETS.find(x => x.info.topCard)?.info.topCard;
+const cabinTeam = () => SECRETS.find(x => x.info.type === 'cult_cabin_search')?.info.team;
 const CARD_SIDE = {yellow: 'شمال', blue: 'شرق', red: 'غرب'};
 const CARD_EV = {drunk: 'سُكر', mermaid: 'حورية', telescope: 'تلسكوب', armed: 'تسليح', disarmed: 'نزع سلاح', cult_uprising: 'نهوض الطائفة'};
 const cardAr = c => `${CARD_SIDE[c.color]} و${CARD_EV[c.action]}`;
@@ -455,7 +470,8 @@ function fmtSecret(i){
 let prevCaptainId = null, prevPhase = null, seenState = false, prevPlayers = new Map();
 let firstPaint = true, teamVote = null, revealVote = null;   // رقم آخر تمرد طلعت نافذة فريقه، ونافذة كشفه
 let shownMutiny = null;   // رقم آخر نتيجة تمرّد عُرضت في هذه الصفحة
-let lastActivatedCharTime = 0, lastPlayedCardTime = 0;
+let lastActivatedCharTime = 0, lastPlayedCardTime = 0, winShown = false, handWas = null, lookWas = false;
+const alive = () => S.players.find(p => p.id === ME.yourId)?.alive !== false;
 function detectTransitions(){
   const ch = S.lastActivatedCharacter;   // آخر بطاقة تبقى في الحالة لين تنلعب غيرها، فما ينحسب إلا اللي توّه انلعب في هالتمرد
   if(seenState && S.phase === 'post_reveal' && ch?.characterId === 'peacemaker' && ch.timestamp !== lastActivatedCharTime) store.set(peaceKey(), S.voteNo);
@@ -465,12 +481,13 @@ function detectTransitions(){
     if(S.captainId === ME.yourId && (prevCaptainId !== ME.yourId || prevPhase === 'pirate_gathering') && !['lobby', 'pirate_gathering'].includes(S.phase)) pub('captain', () => note('hat', 'صرت القبطان', 'السفينة بيدك. اختر فريقك زين.', 'land'), isCap);   // 45
     if(S.phase === 'loyalty_commit' && S.voteNo !== teamVote) pub('team', teamPub, () => S.phase === 'loyalty_commit');   // 29
     if(S.phase === 'post_reveal' && (prevPhase !== 'post_reveal' || S.voteNo !== revealVote)) pub('reveal', revealPub, () => S.phase === 'post_reveal' && !!S.mutinyRevealed);   // 38
+    if(prevPhase === 'cult_ritual' && S.phase !== 'cult_ritual' && !S.winner && alive()){ store.set(ritKey(), 'new'); ritNotice(); }
     // الإعلان من الحالة نفسها، مو من نص السيرفر اللي فيه كلمة إنجليزية وإيموجي
     for(const p of S.players){
       const was = prevPlayers.get(p.id); if(!was) continue;
-      if(p.floggingResult && !was.floggingResult) announce(`${p.name} ${NOT_AR[p.floggingResult]}`);
-      if(p.tongueCut && !was.tongueCut) announce(`انقطع لسان ${p.name}`);
-      if(p.eliminated === 'kraken' && !was.eliminated) announce(`الكراكن أكل ${p.name}`);
+      if(p.floggingResult && !was.floggingResult){ const h = `${p.name} ${NOT_AR[p.floggingResult]}`; pub('flog', () => note('whip', h, 'هذا اللي طلع من الجلد. الباقي عليكم.')); }   // 63
+      if(p.tongueCut && !was.tongueCut) pub('tongue', () => note('tongue', `انقطع لسان ${p.name}`, 'ما يتكلم لين نهاية اللعبة.'));
+      if(!p.alive && was.alive && p.id !== ME.yourId) pub('out', () => p.eliminated === 'kraken' ? note('octo', `الكراكن أكل ${p.name}`, 'طلع من اللعبة لين النهاية، وفريقه سر.') : p.eliminated === 'overboard' ? note('comp', `${p.name} قفز من السفينة`, 'القبطان يختار ملّاح بداله.') : note('door', `${p.name} طلع من اللعبة`, 'واللعبة تكمّل.'));
     }
   }
   shownMutiny = S.lastMutiny?.no ?? null; if(S.phase === 'loyalty_commit') teamVote = S.voteNo; if(S.phase === 'post_reveal') revealVote = S.voteNo;
@@ -479,21 +496,24 @@ function detectTransitions(){
 function render(){
   if(!S || !ME) return;
   detectTransitions();
-  if(S.winner){ line.length = 0; PUBS.length = 0; }   // النهاية آخر ما يُعرض: ما يطلع بعدها إعلان قديم
-  if(keptFor !== decision()){ kept = {}; sel = []; seats = {}; fist.clear(); again = false; keptFor = decision(); }   // قرار جديد: ما يرجع له اختيار قديم
+  if(S.winner && !winShown){ line.length = 0; PUBS.length = 0; }   // النهاية آخر ما يُعرض: ما يطلع بعدها إعلان قديم
+  if(keptFor !== decision()){ sel = []; seats = {}; fist.clear(); again = false; taps = []; looked = ritDone = false; keptFor = decision(); }   // قرار جديد: ما يرجع له اختيار قديم
   if(ME.character){ const i = new Image(); i.src = `/cards/${ME.character.id}.png`; }   // تتحمّل بدري، وما تنحط في الصفحة إلا وقت الكشف
-  // انتهى سؤالُك (استخدمتَ أو تخطّيت): اختيارُه لا يبقى للسؤال التالي
-  if(askedNo && askedNo !== ME.yourQuestion) picks = {};
-  askedNo = ME.yourQuestion;
-  if(UI.sheet === 'use' && !ME.yourCardNow?.usable) UI.sheet = null;
+  if(!!S.pausedForCharacters !== paused){ paused = !paused; looked = false; askAt = Date.now(); }
+  const hand = JSON.stringify(ME.navCards || null); if(hand !== handWas){ handWas = hand; cardPick = null; }   // أوراق ثانية: يختار من جديد
+  if(firstPaint && store.get(ritKey()) === 'new') ritNotice();
+  if(ME.yourLookoutPending && !lookWas && UI.tab === 'me') UI.tab = 'now';   // فعّل المراقب من «سرّك»: قراره في «الحين»
+  lookWas = ME.yourLookoutPending;
+  if((UI.sheet === 'use' && !ME.yourCardNow?.usable) || (UI.sheet === 'jump' && S.phase !== 'nav_navigator') || (UI.sheet === 'feed' && S.pendingAction !== 'feed_the_kraken')) UI.sheet = null;
   paint();
   // [N415] النهاية آخر ما يُعرض: لا نافذة ورقة أو تصويت فوق النتيجة أو بعدها
   if(S.winner){
-    firstPaint = false;
+    const fresh0 = firstPaint; firstPaint = false;
     lastPlayedCardTime = S.lastPlayedCard?.timestamp; lastActivatedCharTime = S.lastActivatedCharacter?.timestamp;
-    return renderWin();
+    if(!winShown){ winShown = true; if(!fresh0) pub('win', winPub, () => !!S.winner); paint(); }   // 78 إلى 80. ولو رجع بعد النهاية: 81 والزر عنده
+    return;
   }
-  renderWin();
+  winShown = false;
   // ورقةُ ملاحةٍ لُعبت: تنبيه صغير لين يجي فيلم السفينة في الجزء هـ
   if(S.lastPlayedCard && S.lastPlayedCard.timestamp !== lastPlayedCardTime){
     const fresh = (S.now - S.lastPlayedCard.timestamp) < 8000;
@@ -504,7 +524,7 @@ function render(){
   if(S.lastActivatedCharacter && S.lastActivatedCharacter.timestamp !== lastActivatedCharTime){
     const fresh = (S.now - S.lastActivatedCharacter.timestamp) < 8000;
     lastActivatedCharTime = S.lastActivatedCharacter.timestamp;
-    if(fresh) showCharOverlay();
+    if(fresh){ const c = S.lastActivatedCharacter; pub('card', () => cardPub(c)); paint(); }   // 57
   }
   firstPaint = false;
 }
@@ -591,6 +611,35 @@ const SECRET = {
     return team(f, '', 'ودّوا السفينة للماء الأزرق.');
   },
   char(){ return {html: charHtml(WHEN[CARD[ME.character?.id]?.[1]] || '')}; },   // 21
+  // أوراق الملاحة، وورقة المراقب والتلسكوب
+  card(i){
+    const c = i === 'top' ? topCard() : ME.navCards?.[i]; if(!c) return {html: '<h2>شفها في «سرّك»</h2>'};
+    return {c: WAY[c.color].c, html: `${I[WAY[c.color].ic]}<h2>${WAY[c.color].t}</h2><span>${I[EV_IC[c.action]]}${CARD_EV[c.action]}</span>`};
+  },
+  // 53 إلى 55: نفس الشاشة للكل، واللي يفرق هو الكلام هنا
+  ask(){
+    looked = true; askAt = Date.now();
+    if(ME.yourConsultantRepick) return {html: '<h2>المستشار</h2><p>اختيارك القديم ما عاد ينفع. استخدمها واختر ملازم ثاني، أو عدّها والقبطان يختار.</p>'};
+    if(ME.yourQuestion) return {html: `<h2>${H(ME.character.nameAr)}</h2><p>${CARD[ME.character.id][0]}</p>`};
+    return {html: '<h2>مو بطاقتك</h2><p>اضغط «عدّها»، واللعبة تكمّل لحالها.</p>'};
+  },
+  // 68 إلى 72: نفس الشيء
+  ritual(){
+    looked = true;
+    const say = (h, ...p) => ({html: `<h2>${h}</h2>${p.filter(Boolean).map(x => `<p>${x}</p>`).join('')}`}), any = 'اختر أي اسم واضغط خلصت.';
+    if(ME.faction !== 'cult_leader') return say('مو أنت', `${any} ما يصير شيء، بس عشان محد ينتبه.`);
+    if(S.pendingAction === 'guns_stash'){
+      const n = stash(), by = {}; taps.forEach(id => by[id] = (by[id] || 0) + 1);
+      if(!n) return say('المخزون فاضي', `أنت الزعيم، بس ما فيه مسدسات توزّعها. ${any}`);
+      return say(`وزّع ${gunsW(n)}`, 'أنت الزعيم. كل ضغطة على اسم تعطيه مسدس.', taps.length ? `عطيت ${ar(taps.length)} من ${ar(n)}: ${esc(Object.entries(by).map(([id, k]) => `${pName(id)} ${ar(k)}`).join('، '))}` : '');
+    }
+    if(S.pendingAction === 'conversion'){
+      const ok = ME.convertTargets || [], no = S.players.filter(p => p.alive && p.id !== ME.yourId && !ok.includes(p.id)).map(p => p.name);
+      if(ME.yourSkipAllowed || !ok.length) return say('ما فيه أحد', 'أنت الزعيم، بس ما فيه لاعب ينفع تضمّه. اختر أي اسم واضغط خلصت.');
+      return say('اختر تابع', 'أنت الزعيم. اللي تختاره يدخل طائفتك. اللي انفتشت غرفته ما ينفع.', no.length ? `ما ينفع: ${esc(no.join('، '))}.` : '');
+    }
+    return say('فريق الجولة', `${esc((cabinTeam() || []).map(t => `${t.name} ${F[t.faction]?.name || ''}`).join(' · '))}. ${any}`);
+  },
   // 35: كم حط في قبضته
   vote(){
     const n = ME.vote?.mine ?? 0, rest = ME.guns - n, all = 'كلها لك لين تنحسم النتيجة.';
@@ -647,10 +696,100 @@ function mapView(){   // 75. الخريطة نفسها ما تتغير: نفس �
 }
 function nowView(){
   if(S.phase === 'pirate_gathering') return gatherView();
-  const old = oldPanel();
-  const alive = S.players.find(p => p.id === ME.yourId)?.alive !== false;
-  const own = S.pausedForCharacters || ME.yourArchivistPending || ME.yourTelescopePending || ME.yourLookoutPending;   // لين الجزء ج
-  return alive && !own && {appoint_team: appointView, loyalty_commit: mutinyView, post_reveal: revealView, mutiny_tie: tieView}[S.phase]?.() || old;
+  if(S.phase === 'game_over') return {key: 'over', ...wait('octo', 'انتهت الرحلة', `${WIN[S.winner]?.h || ''}.`), act: btn('شف النتائج', 'win')};   // 81
+  if(!alive()) return outView();
+  if(ME.yourLookoutPending) return topView('look', 'الورقة الجاية', 'شفها لحالك، وقرّر وين تروح.', 'character:activate');   // 56
+  if(S.pausedForCharacters) return askView();
+  if(ME.yourArchivistPending) return archView();
+  if(ME.yourTelescopePending) return topView('scope', 'التلسكوب معك', 'شف الورقة الجاية لحالك، وقرّر.', 'player:telescope_decide');   // 66
+  return ({appoint_team: appointView, loyalty_commit: mutinyView, post_reveal: revealView, mutiny_tie: tieView, nav_captain: keepView, nav_lieutenant: keepView, nav_navigator: playView,
+    map_action: mapEventView, card_action: cardEventView, cult_ritual: ritualView}[S.phase] || (() => null))() || {key: 'hold', ...wait('hat', pName(S.captainId), 'لحظة ونكمّل.')};
+}
+
+/* ---------- الملاحة: 46 إلى 51 ---------- */
+const WAY = {blue: {ic: 'E', t: 'على الشرق', c: 'var(--sailor)'}, red: {ic: 'W', t: 'على الغرب', c: 'var(--pirate)'}, yellow: {ic: 'N', t: 'على الشمال', c: 'var(--cult)'}};
+const EV_IC = {telescope: 'tele', drunk: 'drunk', mermaid: 'mer', armed: 'arm2', disarmed: 'disarm', cult_uprising: 'octo'};
+let cardPick = null;   // رقم الورقة المختارة في يده
+const navCard = (i, pick) => pick ? `<button class="nav" type="button" data-act="card" data-id="${i}" ${cardPick === null ? '' : `aria-pressed="${cardPick === i}"`} aria-label="الورقة ${ar(i + 1)}، مغطاة">${cov('card:' + i)}</button>` : `<div class="nav">${cov('card:' + i)}</div>`;
+const hand = pick => `<div class="hand">${(ME.navCards || []).map((c, i) => navCard(i, pick)).join('')}</div>`;
+const NO_TALK = 'ولا كلمة ولا إشارة لين تنكشف الورقة.';
+function keepView(){
+  const cap = S.phase === 'nav_captain', who = cap ? S.captainId : S.lieutenantId;
+  if(who !== ME.yourId) return {key: 'nav-wait' + S.phase, ...wait(cap ? 'hat' : 'lieu', pName(who), 'يختار ورقة.', NO_TALK)};   // 50
+  return {key: S.phase, turn: true, stage: `<h1>خلّ وحدة</h1><p>${(ME.navCards || []).length > 2 ? 'الباقي ينرمي' : 'الثانية تنرمي'}، ومحد يدري وش رميت. ولا كلمة!</p>${hand(true)}`,   // 46 و47
+    act: PEEK + btn(cardPick === null ? 'اضغط على ورقة' : 'خلّ هذي', 'keep', '', cardPick === null ? 'disabled' : sending(cap ? 'captain:choose_card' : 'lt:choose_card'))};
+}
+function playView(){
+  if(S.navigatorId !== ME.yourId) return {key: 'nav-wait3', ...wait('comp', pName(S.navigatorId), 'يختار ورقة.', NO_TALK)};
+  return {key: S.phase, turn: true, stage: `<h1>حرّك السفينة</h1><p>وحدة من القبطان ووحدة من الملازم. اللي تختارها تمشي عليها السفينة.</p>${hand(true)}`,   // 48
+    act: PEEK + btn(cardPick === null ? 'اضغط على ورقة' : 'العب هذي', 'play', '', cardPick === null ? 'disabled' : sending('navigator:choose_card')) + '<button class="link" type="button" data-act="jump">أرفض وأقفز من السفينة</button>'};
+}
+function archView(){   // 51
+  const by = ME.archivistOfferedBy, own = by === pName(ME.yourId), two = (ME.navCards || []).length === 2;
+  return {key: 'arch', turn: true, stage: `<h1>${own ? 'تبدّل أوراقك؟' : `${H(by)} يعرض عليك`}</h1><p>${own ? 'بطاقتك' : 'بطاقة'} الأرشيفي: ${two ? 'ترمي ورقتينك وتسحب غيرهم' : 'ترمي أوراقك وتسحب ورقتين غيرهم'}. تبي؟</p>${hand(false)}`,
+    act: PEEK + btn('بدّلهم', 'arch-yes', 'h', sending('archivist:respond')) + btn('خلّهم', 'arch-no', 'q h', sending('archivist:respond'))};
+}
+const topView = (key, h, text, ev) => ({key, turn: true, stage: `<h1>${h}</h1><p>${text}</p><div class="hand">${navCard('top')}</div>`, act: PEEK + btn('خلّها فوق', key + '-keep', 'h', sending(ev)) + btn('ارمها في القاع', key + '-drop', 'h', sending(ev))});
+
+/* ---------- بطاقة تنتظر: 53 إلى 55. نفس الشاشة للكل، واللي مو بطاقته أزراره ما ترسل شيء ---------- */
+let looked = false, askAt = 0, paused = false;   // كشف بطاقته في هالسؤال، ومتى آخر مرة
+// سؤال ثاني ممكن يجي ورا الأول بدون ما يبان: بعد 12 ثانية الكل يتذكّر بنفس الكلام، فصاحب البطاقة الجديدة يدري ومحد ينتبه له
+function askView(){
+  const left = askAt + 12000 - Date.now(); if(left > 0){ clearTimeout(askView.t); askView.t = setTimeout(() => S && paint(), left + 50); }
+  return {key: 'ask', stage: `<h1>فيه بطاقة تنتظر</h1><p>${left > 0 ? 'يمكن تكون بطاقتك. شف لحالك.' : 'لسا تنتظر. يمكن جاء دور بطاقتك، شف مرة ثانية.'}</p>${cov('ask')}`, act: PEEK + btn('استخدمها', 'ask-use', 'h') + btn('عدّها', 'ask-skip', 'q h')};
+}
+const LOOK = 'شف بطاقتك لحالك أول.';
+
+/* ---------- أحداث الخريطة والورقة: 58 إلى 67 ---------- */
+const MAP_EV = {
+  cabin_search: ['cabin', 'فتّش غرفة مين؟', 'تعرف فريقه، أنت بس.', 'فتّش غرفته', 'يختار غرفة مين تنفتش.'],
+  flogging: ['whip', 'مين ينجلد؟', 'الكل بيعرف فريق واحد هو مو منه.', 'اجلده', 'يختار مين ينجلد.'],
+  off_with_tongue: ['tongue', 'لسان مين ينقطع؟', 'ما يتكلم لين نهاية اللعبة.', 'اقطعه', 'يختار لسان مين ينقطع.'],
+  feed_the_kraken: ['octo', 'مين ياكله الكراكن؟', '', 'ارمه للكراكن', 'يختار مين ياكله الكراكن.'],
+};
+const aboard = () => S.players.filter(p => p.alive && p.id !== S.captainId);
+function mapEventView(){
+  const [icon, h, text, go, wat] = MAP_EV[S.pendingAction] || []; if(!icon) return null;
+  if(!isCap()) return {key: 'map-wait', ...wait(icon, pName(S.captainId), wat)};   // 62
+  if(S.pendingAction === 'feed_the_kraken'){   // 61
+    const on = sel.filter(id => aboard().some(p => p.id === id));
+    return {key: 'feed', turn: true, sea: 'feed', stage: `<div class="sky"></div><h1>${h}</h1>${names(aboard(), on, {}, 'pick')}`, act: btn(on.length ? go : 'اختر لاعب', 'feed', '', on.length ? '' : 'disabled')};
+  }
+  return pickView('map-ev', icon, h, text, aboard(), {go, act: 'map-go', ev: 'captain:map_action'});   // 58 إلى 60
+}
+function cardEventView(){
+  const mer = S.pendingAction === 'mermaid', tele = S.pendingAction === 'telescope';
+  if(tele && S.pendingStage === 'decide') return {key: 'tele-wait', ...wait('tele', 'التلسكوب', 'عند واحد منكم، ويقرر الحين.')};   // 67
+  if(!mer && !tele) return null;
+  if(!isCap()) return {key: 'card-wait', ...wait(mer ? 'mer' : 'tele', pName(S.captainId), mer ? 'يختار مين يشوف القاع.' : 'يختار مين ياخذ التلسكوب.')};
+  return mer ? pickView('mer', 'mer', 'مين يشوف القاع؟', 'يشوف آخر ٣ أوراق انرمت، هو بس.', aboard(), {go: 'هذا', act: 'mer-go', ev: 'captain:mermaid'})   // 64
+    : pickView('tele', 'tele', 'مين ياخذ التلسكوب؟', 'يشوف الورقة الجاية ويقرر وين تروح، هو بس.', aboard(), {go: 'هذا', act: 'tele-go', ev: 'captain:telescope_pick'});   // 65
+}
+
+/* ---------- المراسم: 68 إلى 72. نفس الشاشة ونفس الحركة للكل: آخر اسم انضغط يضوي، وعدد المسدسات وراء الغطا ---------- */
+let taps = [], ritDone = false;
+const stash = () => Math.min(3, S.generalSupply || 0);
+function ritualView(){
+  if(ritDone) return {key: 'rit-wait', ...wait('octo', 'المراسم', 'شيء يصير في الظلام.')};   // 72.5
+  const list = [...S.players.filter(p => p.alive && p.id !== ME.yourId), ...S.players.filter(p => p.id === ME.yourId).map(p => ({...p, name: `${p.name} (أنت)`}))], last = taps.at(-1);
+  return {key: 'ritual', stage: `<h1>المراسم</h1><p>شف بطاقتك، بعدها اختر اسم واضغط خلصت. الكل يسوي نفس الشيء.</p>${cov('ritual', `short${list.length > 6 ? ' tight' : ''}`)}${names(list, last ? [last] : [], {}, 'tap')}`, act: PEEK + btn(last ? 'خلصت' : 'اختر اسم', 'rit-go', '', last ? '' : 'disabled')};
+}
+function ritualGo(){
+  if(!looked) return toast(LOOK);
+  const go = (ev, p) => emitOnce(ev, p, r => { if(!r?.ok || r.lost){ ritDone = false; if(!r?.ok) toast(LOOK); } });   // الرفض بكلام محايد
+  if(ME.faction === 'cult_leader'){
+    const act = S.pendingAction;
+    if(act === 'guns_stash'){ if(taps.length !== stash() && stash()) return toast(LOOK); const by = {}; if(stash()) taps.forEach(id => by[id] = (by[id] || 0) + 1); go('cult:distribute_guns', {allocations: by}); }
+    else if(act === 'conversion' && !ME.yourSkipAllowed){ if(!ME.convertTargets?.includes(taps.at(-1))) return toast(LOOK); go('cult:convert', {targetId: taps.at(-1)}); }
+    else go(act === 'conversion' ? 'cult:skip' : 'cult:ack', {});
+  }
+  ritDone = true; paint();
+}
+
+/* ---------- طلع من اللعبة: 76 و77 ---------- */
+function outView(){
+  const how = S.players.find(p => p.id === ME.yourId)?.eliminated, ate = how === 'kraken';
+  return {key: 'out', cls: 'out', deep: ate, stage: `<div class="bones">${ate ? BONES : FLOAT}</div><h1>${ate ? 'أكلك الكراكن' : how === 'overboard' ? 'قفزت من السفينة' : 'طلعت من اللعبة'}</h1><p>اسكت لين النهاية، وفريقك سر. لسا تقدر تفوز معهم.</p>`};
 }
 
 /* ---------- تعيين الفريق: 24 إلى 28 ---------- */
@@ -665,6 +804,11 @@ function pickView(key, icon, h, text, list, o){
 }
 // انرسل والرد ما جاء: الزر باين إنه مقفول
 const sending = ev => inFlight.has(ev) ? 'aria-disabled="true"' : '';
+// من يجوز تعيينه الآن: علامات الاستراحة تُتجاهل إذا لم يبق لاعبان متاحان — نفس قاعدة الخادم
+function canAppoint(p){
+  const crew = S.players.filter(q => q.alive && q.id !== S.captainId);
+  return p.id !== S.captainId && (!p.offDuty || crew.filter(q => !q.offDuty).length < 2);
+}
 function appointView(){
   const others = S.players.filter(p => p.id !== S.captainId), out = p => !p.alive && 'برّا اللعبة', offs = f => Object.fromEntries(others.map(p => [p.id, f(p)]).filter(x => x[1]));
   const emergency = S.pendingType === 'emergency_navigator';
@@ -730,6 +874,32 @@ const PUBS = [];   // {k, html(), live()}: اللي راح وقتها تنشال
 function pub(k, html, live){ PUBS.push({k, html, live}); }
 const note = (icon, h, text, c = '') => ({label: h, html: `<div class="big ${c}">${I[icon]}</div><h1 class="note">${H(h)}</h1><p>${esc(text)}</p>`});
 const teamPub = () => ({label: 'فريق الجولة', html: `<h1>فريق الجولة</h1><ul class="trio">${[['hat', 'القبطان', S.captainId], ['lieu', 'الملازم', S.lieutenantId], ['comp', 'الملّاح', S.navigatorId]].map(([i, t, id]) => `<li>${I[i]}<span>${t}</span><b>${id ? H(pName(id)) : 'بالحظ'}</b></li>`).join('')}</ul><p class="lead">ما عجبوك؟ جهّز مسدساتك.</p>`});
+// وش صار لما انكشفت البطاقة. x أسماء اللي انختاروا، من إعلان السيرفر نفسه
+const DID = {
+  kleptomaniac: x => `سرق مسدس من ${x[0]}.`, gunslinger: () => 'أخذ مسدسين من المخزون.', gunsmith: () => 'دفع مسدس. وبعد كل تمرد ينجح وهو فيه، يرجع له مسدس.',
+  troublemaker: x => `كل مسدس في قبضة ${x[0]} ينحسب مسدسين.`, peacemaker: x => `مسدسات ${x[0]} ترجع له، وما تنحسب.`, rabble_rouser: () => 'هالتمرد صار يحتاج نص العدد بس.',
+  master_strategist: () => 'مسدساته ترجع له بعد التمرد، إلا لو صار القبطان.', instigator: x => `كل مسدسات ${x[0]} الباقية دخلت في التمرد.`, minstrel: x => `${and(x)} برّا هالتمرد. صوتهم صفر.`,
+  agitator: x => `${and(x)} لازم كل واحد يحط مسدس على الأقل.`, equalizer: () => 'التمرد الجاي ينجح بمسدس واحد، وكل لاعب حدّه مسدس.', smuggler: x => `${x[0]} يسحب ٣ أوراق بدل ٢.`, archivist: x => `${x[0]} يقدر يبدّل أوراقه.`,
+  consultant: x => `الملازم الجاي: ${x[0]}.`, bosun: () => 'الملازم والملّاح تبادلوا الأماكن.', herbalist: x => `الاستراحة راحت من ${x[0]} إلى ${x[1]}.`, lookout: () => 'شاف الورقة الجاية، وقرّر وين تروح.',
+  mentor: x => `رجعت بطاقة ${x[0]}، ويقدر يستخدمها مرة ثانية.`, spiritualist: x => `${and(x.slice(0, 2))} كل واحد عطى مسدس لـ ${x[2]}.`, debt_collector: x => `${x[0]} عطى كل واحد ثاني في الفريق مسدس.`, chief_cook: () => 'القبطان يتغيّر، والفريق يتعيّن من جديد.',
+};
+function namesIn(text){   // أسماء اللاعبين في إعلان السيرفر بترتيبها. الأطول أول، عشان «سعود» ما تنقرا داخل «أبو سعود»
+  const out = [], all = S.players.map(p => p.name).sort((a, b) => b.length - a.length), edge = c => !c || /[\s():،]/.test(c);
+  for(let i = text.indexOf(':') + 1; i < text.length; i++){ const n = all.find(n => text.startsWith(n, i) && edge(text[i - 1]) && edge(text[i + n.length])); if(n){ out.push(n); i += n.length - 1; } }
+  return out;
+}
+function cardPub(c){
+  const x = namesIn(c.targetText || ''), did = DID[c.characterId]?.(x) || '';
+  return {label: `انكشفت بطاقة ${c.playerName}`, html: `<h1>انكشفت بطاقة ${H(c.playerName)}</h1><div class="slotpic"><img src="/cards/${esc(c.characterId)}.png" alt=""></div><h1 class="card-name">${H(c.characterNameAr)}</h1><p class="lead mid">${did.includes('undefined') ? '' : esc(did)}</p>`};
+}
+const WIN = {SAILOR_VICTORY: {f: 'sailor', ic: 'sailor', c: 'var(--sailor)', h: 'فازوا البحّارة', p: 'وصلت السفينة للماء الأزرق.'}, PIRATE_VICTORY: {f: 'pirate', ic: 'pirate', c: 'var(--pirate)', h: 'فازوا القراصنة', p: 'وصلت السفينة لخليج القرمز.'}, CULT_VICTORY: {f: 'cult', ic: 'octo', c: 'var(--cult)', h: 'فازت الطائفة', p: 'وصلت السفينة للكراكن.'}};
+function winPub(){
+  const w = WIN[S.winner], of = p => p.faction === 'cult_leader' || p.faction === 'cultist' ? 'cult' : p.faction, r = S.winReason || '';
+  // السبب من السيرفر: وصول السفينة هو الأصل، وغيره يتقال مثل ما هو
+  const why = /أتباع الطائفة/.test(r) ? 'الكراكن أكل زعيمها.' : r === 'قرار الراوي' ? 'الراوي أنهى اللعبة.' : /^وصل/.test(r) || !r ? w.p : r;
+  return {label: w.h, c: 'win', p: w.c, html: `<button class="shut-x" type="button" data-act="pub-ok" aria-label="قفّل">×</button><div class="big">${I[w.ic]}</div><h1>${H(w.h)}</h1><p class="lead">${esc(why)}</p><ul class="list">${[...S.players].sort((a, b) => (of(b) === w.f) - (of(a) === w.f)).map(p => `<li>${I[F[p.faction]?.ic] || ''}<span class="n">${esc(p.name)}</span><span class="r team">${p.faction === 'cultist' ? 'الطائفة' : F[p.faction]?.name || ''}</span></li>`).join('')}</ul>`,
+    act: btn('لعبة جديدة', 'again', 'h') + btn('الرئيسية', 'leave', 'o h')};
+}
 const putRow = (id, n, small = '', put = n) => `<li><span class="n">${esc(pName(id))}${small ? `<small>${small}</small>` : ''}</span>${!put ? '<span class="r">مع القبطان</span>' : n ? guns(n) : `<span class="r" aria-label="صفر">${I.gun}٠</span>`}</li>`;
 const revealPub = () => ({label: 'انكشفت القبضات', html: `<h1>انكشفت القبضات</h1>${sum(shownGuns(), S.mutinyThreshold)}<ul class="list">${Object.entries(S.mutinyRevealed).sort((a, b) => b[1] - a[1]).map(([id, n]) => putRow(id, n, S.doubledIds?.includes(id) ? `تنحسب ${ar(n * 2)}` : '')).join('')}</ul><p class="lead">${peace() ? DOUBT : 'لسا ما انحسمت. البطاقات ممكن تغيّر المجموع.'}</p>`});
 // 43 و44. ما وضعه كل لاعب، وما حُسب له، وما صُرف منه فعلاً: ثلاثة أرقام قد تختلف. كلها من السيرفر
@@ -744,7 +914,7 @@ function resultPub(m){
   return {label: fell ? 'طاح القبطان!' : 'القبطان ثابت', html: `<div class="big ${fell ? 'fall' : ''}">${I.hat}</div><h1>${fell ? 'طاح القبطان!' : 'القبطان ثابت'}</h1><p>${esc(text)} ${own}</p>${sum(m.total, m.threshold)}<ul class="list">${rows}</ul>`};
 }
 // دور سري: النقطة للكل، فما تقول مين عليه الدور
-const hidden = () => !!S.pausedForCharacters || S.phase === 'cult_ritual' || S.pendingStage === 'decide';
+const hidden = () => alive() && S.phase !== 'game_over' && (!!S.pausedForCharacters || (S.phase === 'cult_ritual' && !ritDone) || S.pendingStage === 'decide');
 const view = () => S.phase === 'lobby' ? lobbyView() : {now: nowView, crew: crewView, map: mapView, me: meView}[UI.tab]();
 
 /* ---------- النوافذ السكرية ---------- */
@@ -755,6 +925,8 @@ const SHEET = {
   exit: () => ['', `<h1>بتطلع من اللعبة؟</h1><p>${S.hasNarrator ? 'ترجع برمز رجوعك، أو برمز من الراوي.' : 'ما ترجع إلا برمز رجوعك. احفظه قبل تطلع.'}</p>${secretBox()}<div class="row">${btn('اطلع', 'leave')}${btn('لا، أكمّل', 'close', 'o')}</div>`, 'بتطلع من اللعبة؟'],
   code: () => codeSheet('رمز رجوعك'), first: () => codeSheet('احفظ رمز رجوعك'),
   use: useSheet,
+  jump: () => ['', `<h1>بتقفز؟</h1><p>تطلع من اللعبة لين النهاية وتسكت. لسا تقدر تفوز مع فريقك.</p>${btn('إيه، بقفز', 'jump-go')}${btn('لا، أرجع', 'close', 'o')}`, 'بتقفز؟'],   // 49
+  feed: () => ['', `<h1>متأكد؟</h1><p>اللي ترميه يطلع من اللعبة لين النهاية. ولو كان زعيم الطائفة، فازوا.</p>${btn('ارمه', 'map-go', '', sending('captain:map_action'))}${btn('لا، أرجع', 'close', 'o')}`, 'متأكد؟'],   // 61.5
 };
 function codeSheet(h){   // 7 و87
   return ['', `<h1>${H(h)}</h1><p>لو غيّرت جوالك أو طفى عليك، هذا الرمز يرجّعك لمكانك. اللي معه الرمز يدخل بدالك، فلا تعطيه أحد. يشتغل مرة وحدة.</p><p>${S?.hasNarrator ? 'ولو ضاع، خذ رمز من الراوي.' : '<b>الغرفة بدون راوي: لو ضاع الرمز، ما فيه طريقة ثانية ترجع.</b>'}</p>${store.broken() ? '<p><b>متصفحك ما يحفظ شيء: لو حدّثت الصفحة، ما ترجع إلا بهالرمز.</b></p>' : ''}${secretBox()}<button class="link" type="button" data-act="code-new" ${inFlight.has('player:new_recovery_code') ? 'aria-disabled="true"' : ''}>طلّع رمز جديد، والقديم يوقف</button>${btn('تمام', 'close')}`, h];
@@ -801,10 +973,8 @@ function useGo(){
 /* ---------- الرسم: كل قطعة تتبدّل لحالها، واللي ما تغيّر ما يتلمس ---------- */
 const app = $('app'), painted = {};
 const ORDER = ['bar', 'top', 'stage', 'act', 'tabs', 'pub', 'toast', 'dim'];
-// اختيار من قائمة وما انرسل: يبقى لو اللاعب راح لقسم ثاني ورجع. ينتهي مع القرار نفسه
-let kept = {}, keptFor = '';
+let keptFor = '';   // القرار اللي الاختيارات الحالية له
 const decision = () => [S.phase, S.round, S.pendingType, S.pendingAction, S.pendingStage, S.captainId, S.voteNo, S.phase === 'appoint_team' && S.players.filter(p => p.alive).length].join('|');
-document.addEventListener('change', e => { if(S && e.target.matches?.('select[id]:not([data-pick])')){ if(keptFor !== decision()){ kept = {}; keptFor = decision(); } kept[e.target.id] = e.target.value; } });
 function slot(name, html){
   const old = app.querySelector(`:scope > [data-slot="${name}"]`);
   if(painted[name] === html) return old;
@@ -812,7 +982,6 @@ function slot(name, html){
   if(!html){ old?.remove(); return null; }
   const box = document.createElement('template'); box.innerHTML = html.trim();
   const el = box.content.firstElementChild; el.dataset.slot = name;
-  const vals = old ? [...old.querySelectorAll('select:not([data-pick])')].map(s => [s.id, s.value]) : [];
   let at2 = el;
   if(old && old.dataset.key === el.dataset.key){ sync(old, el); at2 = old; }   // نفس الشاشة: يتعدّل اللي تغيّر بس، فالحركة والتركيز والنزول يبقون
   else if(old) old.replaceWith(el);
@@ -820,9 +989,6 @@ function slot(name, html){
     const next = ORDER.slice(ORDER.indexOf(name) + 1).map(n => app.querySelector(`:scope > [data-slot="${n}"]`)).find(Boolean);
     app.insertBefore(el, next || null);
   }
-  if(S && keptFor === decision()) vals.push(...Object.entries(kept));
-  for(const [id, v] of vals){ const s = id && at2.querySelector('#' + CSS.escape(id)); if(s && [...s.options].some(o => o.value === v)) s.value = v; }
-  applyPicks(at2);
   return at2;
 }
 function sync(a, b){   // a في الصفحة، b الجديد
@@ -849,19 +1015,19 @@ function paint(){
   paintBar();
   slot('top', `<div class="top">${I.octo}<b dir="ltr">${esc(S.code)}</b><span>${v.bare ? '' : 'الجولة ' + ar(S.round || 1)}</span>${v.bare ? '' : `<div class="gun" aria-label="مسدساتك ${ME.guns}">${I.gun}${ar(ME.guns)}</div>`}<button class="dots" type="button" data-act="menu" aria-label="القائمة">${I.dots}</button></div>`);
   slot('stage', `<main class="stage ${v.cls || ''}" data-key="${v.key}" tabindex="-1">${v.stage}</main>`);
-  slot('act', v.act ? `<div class="act ${v.actCls || ''}" data-key="${v.key}">${v.act}</div>` : '');
+  slot('act', v.act ? `<div class="act" data-key="${v.key}">${v.act}</div>` : '');
   slot('tabs', v.bare ? '' : `<nav class="tabs" aria-label="أقسام اللعبة">${TABS.map(([k, t, i]) => {
-    const dot = k !== UI.tab && (k === 'now' ? now.turn || hidden() : k === 'me' && unread());
+    const dot = k !== UI.tab && (k === 'now' ? now.turn || hidden() : k === 'me' && S.phase !== 'cult_ritual' && (unread() || !!store.get(ritKey())));
     return `<button type="button" data-act="tab" data-id="${k}" class="${dot ? 'new' : ''}" ${UI.tab === k ? 'aria-current="page"' : ''}>${I[i]}${t}${dot ? '<span class="sr">، فيه جديد</span>' : ''}</button>`;
   }).join('')}</nav>`);
   const d = p?.html();
-  slot('pub', d ? `<div class="pub ${d.c || ''}" role="dialog" aria-modal="true" aria-label="${esc(d.label)}" tabindex="-1" data-key="${p.k}" style="--hole:#f4e7ca"><main class="stage">${d.html}</main><div class="act">${d.act || btn('تمام', 'pub-ok')}</div></div>` : '');
+  slot('pub', d ? `<div class="pub ${d.c || ''}" role="dialog" aria-modal="true" aria-label="${esc(d.label)}" tabindex="-1" data-key="${p.k}" style="${d.p ? `--p:${d.p};--hole:${d.p}` : '--hole:#f4e7ca'}"><main class="stage">${d.html}</main><div class="act">${d.act || btn('تمام', 'pub-ok')}</div></div>` : '');
   const t = p && (!UI.toast || UI.toast.news) ? null : UI.toast || UI.keep;   // الإعلانات تنتظر لين تنقفل النافذة
   slot('toast', t ? `<div class="toast" role="status"><button type="button" data-act="toast">${esc(t.text)}</button><button class="x" type="button" data-act="toast-x" aria-label="قفّل">×</button></div>` : '');
   paintSheet();
   if(p !== pubWas){ const was = pubWas; pubWas = p; if(p) app.querySelector(':scope > .pub').focus({preventScroll: true}); if(was && !p) pump(); }
   if(had && !p && !UI.sheet && !app.contains(document.activeElement)) app.querySelector(':scope > .stage')?.focus({preventScroll: true});
-  calm(); mapIn(); paintPeek(); mode(v.sea);
+  app.classList.toggle('deep', !!v.deep); calm(); mapIn(); paintPeek(); mode(v.sea);
 }
 function calm(){ app.classList.toggle('settle', Date.now() < calmTill); app.classList.toggle('shut', Date.now() < shutTill); }
 function paintBar(){ slot('bar', UI.bar ? `<div class="bar" role="status">${UI.bar}</div>` : ''); }
@@ -876,10 +1042,9 @@ function paintSheet(){
 }
 // وقت النافذة: اللي تحتها ما ينلمس ولا ينقرا
 function lock(){
-  const on = !!UI.sheet || !!$('modalRoot').firstChild, covered = on || !!PUBS[0];
+  const on = !!UI.sheet, covered = on || !!PUBS[0];
   for(const n of ['top', 'stage', 'act', 'tabs']) app.querySelector(`:scope > [data-slot="${n}"]`)?.toggleAttribute('inert', covered);
   app.querySelector(':scope > .pub')?.toggleAttribute('inert', on);
-  app.querySelector(':scope > [data-slot="dim"]')?.toggleAttribute('inert', !!$('modalRoot').firstChild);
 }
 function open(name){ lastFocusEl ||= document.activeElement; cover(); UI.sheet = name; UI.code = UI.copied = false; paint(); }
 function close(){ UI.sheet = null; UI.code = UI.copied = false; paint(); }
@@ -937,6 +1102,18 @@ const DO = {
   'code-show': () => { UI.code = !UI.code; paint(); }, 'code-copy': copyCode, 'code-new': newCode,
   toast: () => { const k = !UI.toast && UI.keep; dropToast(); if(k?.go){ cover(); k.go(); } paint(); }, 'toast-x': () => { dropToast(); paint(); },
   last: () => toast(lastMove()),
+  card: i => { cardPick = cardPick === Number(i) ? null : Number(i); paint(); },
+  keep: () => emitOnce(S.phase === 'nav_captain' ? 'captain:choose_card' : 'lt:choose_card', {keepIndex: cardPick}), play: () => emitOnce('navigator:choose_card', {keepIndex: cardPick}),
+  jump: () => open('jump'), 'jump-go': () => { close(); emitOnce('navigator:deny_command'); },
+  'arch-yes': () => emitOnce('archivist:respond', {accept: true}), 'arch-no': () => emitOnce('archivist:respond', {accept: false}),
+  'look-keep': () => emitOnce('character:activate', {decide: 'keep'}, cardAck), 'look-drop': () => emitOnce('character:activate', {decide: 'discard'}, cardAck),
+  'scope-keep': () => emitOnce('player:telescope_decide', {discard: false}), 'scope-drop': () => emitOnce('player:telescope_decide', {discard: true}),
+  'ask-use': () => { if(!looked || !(ME.yourQuestion || ME.yourConsultantRepick)) return toast(LOOK); useStart(); },
+  'ask-skip': () => { if(ME.yourQuestion && !inFlight.has('character:skip_decision')) emitOnce('character:skip_decision', {q: ME.yourQuestion}); askAt = Date.now(); toast('تمام، ننتظر الباقين.'); },
+  'map-go': () => { const t = sel[0]; if(UI.sheet) close(); emitOnce('captain:map_action', {targetId: t}); }, feed: () => open('feed'),
+  'mer-go': () => emitOnce('captain:mermaid', {targetId: sel[0]}), 'tele-go': () => emitOnce('captain:telescope_pick', {targetId: sel[0]}),
+  tap: id => { if(taps.length >= 3) taps = []; taps.push(id); paint(); }, 'rit-go': ritualGo,
+  win: () => { pub('win', winPub, () => !!S.winner); paint(); }, again: () => leaveGame('/player.html'),
   'pub-ok': () => { PUBS.shift(); shutTill = Date.now() + 450; setTimeout(calm, 460); paint(); },
   pick: id => { sel = sel[0] === id ? [] : [id]; paint(); },
   seat: k => { seats.on = k; paint(); },
@@ -963,7 +1140,7 @@ app.addEventListener('click', e => {
   if(b.dataset.act === 'dim') return UI.sheet !== 'first' && pressed === b && Date.now() - sheetAt > 600 && close();
   DO[b.dataset.act]?.(b.dataset.id);
 });
-document.addEventListener('keydown', e => { if(e.key === 'Escape' && UI.sheet && !$('modalRoot').firstChild) close(); });
+document.addEventListener('keydown', e => { if(e.key === 'Escape' && UI.sheet) close(); });
 const SIDE = {blue: 'شرق', red: 'غرب', yellow: 'شمال'};
 const lastMove = () => `راحت ${SIDE[S.lastPlayedCard.color]}.${PLACE() ? ` وصلتوا: ${PLACE()}.` : ''}`;
 const PLACE = () => ({cabin_search: 'تفتيش غرفة', flogging: 'الجلد', off_with_tongue: 'قطع اللسان', feed_the_kraken: 'إطعام الكراكن'})[S.hexes?.[S.shipHex]?.action] || '';
@@ -983,10 +1160,10 @@ function nextToast(){ clearTimeout(toastOff); UI.toast = null; paint(); pump(); 
 // ضغط وضغطته الأولى لسا في الطريق: نقول له، ويروح الكلام أول ما يجي الرد
 const HOLD = 'لحظة، اختيارك الأول لسا ينرسل.';
 function unhold(){ if(UI.toast?.text === HOLD) nextToast(); }
-function dropToast(){ if(UI.toast) nextToast(); else if(UI.keep){ UI.keep = null; store.set(notedKey(), Math.max(-1, ...secretsHave) + 1); } }
+function dropToast(){ if(UI.toast) nextToast(); else if(UI.keep){ UI.keep = null; if(store.get(ritKey())) store.set(ritKey(), 'dot'); store.set(notedKey(), Math.max(-1, ...secretsHave) + 1); } }
 
 /* ---------- الكراكن: نفس كود الرئيسية. كل ما قربتوا منه طلعت الأذرع أكثر ---------- */
-const C = {ink:'#1d1233',arm:'#f2b21b',arm2:'#b97c0e',suck:'#fff0c2',grid:'#2b1d49',wave:'#4b3673'};
+const C = {ink:'#1d1233',arm:'#f2b21b',arm2:'#b97c0e',suck:'#fff0c2',eye:'#fff6e0',dark:'#130b24',spot:'#cf8f10',grid:'#2b1d49',wave:'#4b3673'};
 const cv = $('sea'), x = cv.getContext('2d'); let W = 0, Ht = 0, sea = '', raf = 0, U = 300;
 function size(){ const r = $('phone').getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2); W = r.width; Ht = r.height; cv.width = W * d; cv.height = Ht * d; x.setTransform(d, 0, 0, d, 0, 0); }
 function arm(sx,sy,a,segs,w0,t,ph,fill,side){
@@ -994,6 +1171,14 @@ function arm(sx,sy,a,segs,w0,t,ph,fill,side){
   for(const[len,turn]of segs){const n=Math.max(8,Math.round(len/(U*.018)));for(let i=0;i<n;i++){const k=(gone+len*i/n)/tot;pts.push([px,py,a,w0*Math.pow(1-k,.8)+1.2]);a+=turn/n+Math.sin(t*.7+ph-k*5)*.011*k;px+=Math.cos(a)*len/n;py+=Math.sin(a)*len/n}gone+=len}
   x.beginPath();pts.forEach(([p,q,g,w],i)=>{const X=p-Math.sin(g)*w,Y=q+Math.cos(g)*w;i?x.lineTo(X,Y):x.moveTo(X,Y)});for(let i=pts.length;i--;){const[p,q,g,w]=pts[i];x.lineTo(p+Math.sin(g)*w,q-Math.cos(g)*w)}x.closePath();x.fillStyle=fill;x.fill();
   if(side){x.fillStyle=C.suck;let run=0;for(let i=5;i<pts.length-3;i++){const[p,q,g,w]=pts[i];run+=Math.hypot(p-pts[i-1][0],q-pts[i-1][1]);if(run>w*1.05+2.5&&w>2.2){run=0;const o=w*.5*side;x.beginPath();x.ellipse(p-Math.sin(g)*o,q+Math.cos(g)*o,w*.34,w*.27,g,0,7);x.fill()}}}}
+function head(t){const u=U=Math.min(W*.86,Ht*(Ht<730?.37:.42)),sp=W*.9/u,k=Ht<730?.78:1,cx=W/2,hy=62+u*.38,b=Math.sin(t*.8)*u*.006,Q=Math.PI;
+  for(const[a,c,h,s,w,p]of[[-.12,.10,Q*.86,[[.34,-.5],[.3,.9],[.34,3.6]],.036,1],[.12,.10,Q*.14,[[.34,.5],[.3,-.9],[.34,-3.6]],.036,4]])arm(cx+a*u,hy+c*u+b,h,s.map(q=>[q[0]*u,q[1]]),w*u,t,p,C.arm2,0);
+  for(const[a,c,h,s,w,p,o]of[[-.13,.02,Q*1.04,[[.3*sp,-.55],[.5*sp,-1.5],[.5,.9],[.42,5.6]],.058,0,1],[.13,.02,-Q*.04,[[.3*sp,.55],[.5*sp,1.5],[.5,-.9],[.42,-5.6]],.058,2,-1],[-.10,.13,Q*.80,[[.2*k,.55],[.3*k,-1.25],[.34*k,-4.6]],.046,3,-1],[.10,.13,Q*.20,[[.2*k,-.55],[.3*k,1.25],[.34*k,4.6]],.046,5,1]])arm(cx+a*u,hy+c*u+b,h,s.map(q=>[q[0]*u,q[1]]),w*u,t,p,C.arm,o);
+  x.fillStyle=C.arm;x.beginPath();x.moveTo(cx-.15*u,hy+.17*u+b);x.bezierCurveTo(cx-.25*u,hy-.02*u,cx-.21*u,hy-.36*u,cx,hy-.38*u);x.bezierCurveTo(cx+.21*u,hy-.36*u,cx+.25*u,hy-.02*u,cx+.15*u,hy+.17*u+b);x.quadraticCurveTo(cx,hy+.25*u+b,cx-.15*u,hy+.17*u+b);x.fill();
+  x.fillStyle=C.spot;for(const[a,c,r]of[[-.07,-.17,.022],[.03,-.22,.03],[.095,-.13,.016]]){x.beginPath();x.ellipse(cx+a*u,hy+c*u,r*u,r*u*.8,0,0,7);x.fill()}
+  const look=app.querySelector('.names [aria-pressed=true]'),pr=$('phone').getBoundingClientRect(),lr=look?.getBoundingClientRect(),tx=lr?lr.left-pr.left+lr.width/2:cx,ty=lr?lr.top-pr.top:Ht,wink=!REDUCED&&t%6.2<.13?.1:1;
+  for(const s of[-1,1]){const ex=cx+s*.088*u,ey=hy+.055*u+b;x.save();x.translate(ex,ey);x.rotate(s*-.16);x.scale(1,wink);x.fillStyle=C.dark;x.beginPath();x.ellipse(0,0,.062*u,.05*u,0,0,7);x.fill();x.fillStyle=C.eye;x.beginPath();x.ellipse(0,0,.05*u,.039*u,0,0,7);x.fill();
+    const a=Math.atan2(ty-ey,tx-ex)+s*.16;x.fillStyle=C.dark;x.beginPath();x.ellipse(Math.cos(a)*.024*u,Math.sin(a)*.008*u,.011*u,.032*u,0,0,7);x.fill();x.restore();x.strokeStyle=C.dark;x.lineWidth=.022*u;x.lineCap='round';x.beginPath();x.moveTo(ex-s*.055*u,ey-.018*u);x.lineTo(ex+s*.06*u,ey-.062*u);x.stroke()}}
 function arms(t){
   const g = .55 + (shipRow() || 1) / 7 * 1.1, base = Ht - 58; U = Math.min(W * .9, Ht * .44) * g; const u = U, Q = Math.PI / 2;
   arm(W*.60,base+20,-Q-.1,[[.34,.3],[.3,-1.1],[.34,-4.4]].map(s=>[s[0]*u,s[1]]),.05*u,t,4,C.arm2,0);
@@ -1005,410 +1190,16 @@ function draw(t){
   x.clearRect(0, 0, W, Ht); if(!sea) return;
   x.strokeStyle=C.grid;x.lineWidth=1.2;x.beginPath();const ox=W/2,oy=Ht*.62;for(let i=0;i<32;i++){const a=i/32*Math.PI*2;x.moveTo(ox+Math.cos(a)*40,oy+Math.sin(a)*40);x.lineTo(ox+Math.cos(a)*1400,oy+Math.sin(a)*1400)}for(let r=1;r<8;r++){x.moveTo(ox+r*80,oy);x.arc(ox,oy,r*80,0,7)}x.stroke();
   x.strokeStyle=C.wave;x.lineWidth=1.8;x.lineCap='round';x.beginPath();for(let i=0;i<13;i++){const a=(i*.61803%1)*W,b=((i*.7548+.2)%1)*Ht+Math.sin(t*.9+i)*2.5;x.moveTo(a,b);x.quadraticCurveTo(a+7,b-8,a+14,b);x.quadraticCurveTo(a+21,b-8,a+28,b)}x.stroke();
-  arms(t);
+  sea === 'feed' ? head(t) : arms(t);
 }
 function loop(n){ draw(n / 1000); raf = sea && !REDUCED && !document.hidden ? requestAnimationFrame(loop) : 0; }
 function mode(m){ const was = sea; sea = m || ''; if(sea === was && (raf || !sea)) return; cancelAnimationFrame(raf); raf = 0; loop(performance.now()); }
 document.addEventListener('visibilitychange', () => { if(!document.hidden && sea && !raf) loop(performance.now()); });
 new ResizeObserver(() => { size(); draw(performance.now() / 1000); }).observe($('phone'));
 
-/* ============================================================
-   مؤقت: قرارات الجزء ب وج (التعيين، التمرد، الملاحة، البطاقات، الأحداث، المراسم، النهاية).
-   نفس المنطق والأزرار القديمة داخل الهيكل الجديد، لين ينبني شكلها من التصميم
-   ============================================================ */
-const ic = (name, cls) => '<svg class="' + (cls || 'ico') + '" aria-hidden="true"><use href="#i-' + name + '"/></svg>';
 // أسماء الشخصيات كما هي في السيرفر
 const CARD_AR = {captain: 'القبطان', kleptomaniac: 'مهووس السرقة', troublemaker: 'مفتعل المشاكل', gunsmith: 'صانع الأسلحة', peacemaker: 'صانع السلام', gunslinger: 'المسلّح', minstrel: 'المنشد', bosun: 'رئيس البحّارة', herbalist: 'العشّاب', lookout: 'المراقب', master_strategist: 'الاستراتيجي', smuggler: 'المهرّب', agitator: 'المحرّض', consultant: 'المستشار', chief_cook: 'كبير الطهاة', rabble_rouser: 'مثير الشغب', archivist: 'الأرشيفي', mentor: 'الموجّه', spiritualist: 'الروحاني', debt_collector: 'محصّل الديون', equalizer: 'المُعادِل', instigator: 'المحرّك الخفي'};
 const cardName = id => CARD_AR[id] || id;
-const val = id => document.getElementById(id)?.value;
-const PHASE_AR = {lobby:'بهو الانتظار', pirate_gathering:'التجمّع السرّي', appoint_team:'تعيين الفريق',
-  loyalty_commit:'سؤال الولاء', post_reveal:'ما بعد كشف المسدسات', mutiny_tie:'حسم تعادل التمرّد',
-  nav_captain:'الملاحة: القبطان يختار', nav_lieutenant:'الملاحة: الملازم يختار',
-  nav_navigator:'الملاحة: الملّاح يحسم', map_action:'حدث الخريطة', card_action:'حدث الورقة',
-  cult_ritual:'مراسم الطائفة', game_over:'انتهت الرحلة'};
-
-const ACTION_AR  = {drunk:'سُكر', mermaid:'حوريّة', telescope:'تلسكوب', armed:'تسليح',
-  disarmed:'نزع سلاح', cult_uprising:'نهوض الطائفة'};
-const ACTION_ICO = {drunk:'smoke', mermaid:'wave', telescope:'telescope', armed:'plus',
-  disarmed:'minus', cult_uprising:'kraken'};
-
-const COLOR_AR = {yellow:'شمالًا', blue:'شرقًا', red:'غربًا'};
-
-const MAPACT_AR  = {cabin_search:'فحص الكابينة', flogging:'الجلد',
-  off_with_tongue:'قطع اللسان', feed_the_kraken:'إطعام الكراكن'};
-const MAPACT_ICO = {cabin_search:'eye', flogging:'wave', off_with_tongue:'blade', feed_the_kraken:'kraken'};
-
-const VIC_AR  = {PIRATE_VICTORY:'انتصار القراصنة', SAILOR_VICTORY:'انتصار البحّارة', CULT_VICTORY:'انتصار الطائفة'};
-const VIC_TONE = {PIRATE_VICTORY:'pirate', SAILOR_VICTORY:'sailor', CULT_VICTORY:'cult'};
-const FACTION_AR = {sailor:'بحّار', pirate:'قرصان', cult_leader:'زعيم الطائفة', cultist:'من الطائفة'};
-const FACTION_ICO = {sailor:'anchor', pirate:'skull', cult_leader:'kraken', cultist:'kraken'};
-// من يجوز تعيينه الآن: علامات الاستراحة تُتجاهل إذا لم يبق لاعبان متاحان — نفس قاعدة الخادم
-function canAppoint(p){
-  const crew = S.players.filter(q => q.alive && q.id !== S.captainId);
-  return p.id !== S.captainId && (!p.offDuty || crew.filter(q => !q.offDuty).length < 2);
-}
-function pSel(id, filter){
-  const opts = S.players.filter(p => p.alive && (!filter || filter(p)))
-    .map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
-  return `<select id="${id}">${opts}</select>`;
-}
-
-function phaseAsk(){
-  let txt;
-  switch(S.phase){
-    case 'nav_captain': txt = 'القبطان يختار ورقته'; break;
-    case 'nav_lieutenant': txt = 'الملازم يختار ورقته'; break;
-    case 'nav_navigator': txt = 'الملّاح يحسم مصير السفينة'; break;
-    case 'map_action': txt = MAPACT_AR[S.pendingAction] || 'حدثٌ على الخريطة'; break;
-    case 'card_action': txt = ACTION_AR[S.pendingAction] || 'حدثُ الورقة'; break;
-    case 'cult_ritual': txt = 'مراسم غامضة في الظلام'; break;
-    case 'game_over': txt = VIC_AR[S.winner] || 'انتهت الرحلة'; break;
-    default: txt = '';
-  }
-  return esc(txt);
-}
-
-// أهدافُ البطاقة: لا يُختار أحدٌ نيابةً عن اللاعب، واختيارُه يبقى ما دام ممكنًا أينما عُرضت الأدوات
-let picks = {}, askedNo = null;
-function tSel(id, filter, hint){
-  return pSel(id, filter).replace('<select ', `<select data-pick aria-label="${hint}" onchange="picks[this.id]=this.value" `)
-    .replace(/(<select[^>]*>)/, `$1<option value="">— ${hint} —</option>`);
-}
-function applyPicks(host){
-  host.querySelectorAll('select[data-pick]').forEach(s => {
-    s.value = picks[s.id] || '';
-    if(s.selectedIndex < 0){ s.value = ''; delete picks[s.id]; }   // لم يعد ممكنًا: يختار من جديد
-  });
-}
-function picksReady(){
-  const ready = [...document.querySelectorAll('select[data-pick]')].every(s => s.value);
-  if(!ready) ack({ok: false, error: 'حدّد اختيارك من القائمة أولًا'});
-  return ready;
-}
-function skipCard(){ emitA('character:skip_decision', {q: ME.yourQuestion}); }
-function charControls(){
-  const id = ME.character.id;
-  if(ME.yourLookoutQueued) return '<p class="muted">معاينتك تبدأ وحدها بعد قرار التلسكوب.</p>';
-  if(id === 'kleptomaniac' && S.voteOpen) return '<p class="muted">السرقة ممنوعة أثناء التصويت، إلى أن تُحسم النتيجة.</p>';
-  // الأسماء كما يقبلها السيرفر الآن [E12]. النفس مسموحة لبعض البطاقات فقط [قرارا 11 و12]
-  const {first = [], second = []} = ME.yourCardNow, one = p => first.includes(p.id), two = p => second.includes(p.id);
-  let h = '';
-  const LABEL = {instigator: 'اختر لاعبًا', kleptomaniac: 'اختر لاعبًا', troublemaker: 'اختر لاعبًا', peacemaker: 'اختر لاعبًا',
-    mentor: 'بطاقة مكشوفة', debt_collector: 'من فريق الملاحة', archivist: 'القبطان أو الملازم', smuggler: 'القبطان أو الملازم', consultant: 'الملازم القادم'};
-  if(LABEL[id]) h += tSel('chT', one, LABEL[id]);
-  if(id === 'minstrel' || id === 'agitator') h += tSel('chT', one, 'اللاعب الأول') + tSel('chT2', two, 'اللاعب الثاني');
-  if(id === 'spiritualist') h += tSel('chT', one, 'يعطي الأول') + tSel('chT2', two, 'يعطي الثاني') + tSel('chR', null, 'المستلم');
-  if(id === 'herbalist') h += tSel('chT', one, 'انقل الاستراحة من') + tSel('chT2', two, 'إلى');
-  return h && `<div class="pickrow">${h}</div>`;
-}
-function actBtn(){ return `<button class="primary" ${ME.yourCardNow.usable ? '' : 'disabled'} onclick="actChar()">${ic('bolt','ico-gun')} تفعيل البطاقة</button>`; }
-function actChar(){
-  if(!picksReady()) return;
-  const v = x => document.getElementById(x)?.value;
-  const payload = {targetId: v('chT'), targetIds: [v('chT'), v('chT2')], receiverId: v('chR') || ME.yourId,
-    ltId: v('chT'), fromId: v('chT'), toId: v('chT2')};
-  emitOnce('character:activate', payload, (r) => { cardAck(r); if(r?.ok && !r.lost) picks = {}; });
-}
-
-/* ---------- لوحة المرحلة: منطق المراحل كما هو حرفيًا ---------- */
-function oldPanel(){
-  const me = S.players.find(p => p.id === ME.yourId) || {};
-  const isCapV = ME.yourId === S.captainId, isLt = ME.yourId === S.lieutenantId, isNav = ME.yourId === S.navigatorId;
-  let h = '';                       // لوحة السياق
-  let dock = null;                  // {label, body, turn}
-
-  const done = () => {
-    // [C04] قرارُ المراقب (ينجو من التحديث عبر yourLookoutPending) يسبق أزرارَ المرحلة: لمسةٌ واحدة ثم تعود
-    if(ME.yourLookoutPending && S.phase !== 'game_over')
-      dock = {turn: true, label: `${ic('eye')}<span><b>المراقب:</b> الورقة العلوية في سجلّ أسرارك. قرّر مصيرها</span>`,
-        body: `<div class="act-row">
-          <button class="primary" onclick="lookoutDecide('keep')">أبقِها فوق المجموعة</button>
-          <button class="primary" onclick="lookoutDecide('discard')">ارمِها في الأعماق</button></div>`};
-    return {key: 'old-' + S.phase, turn: !!dock?.turn, actCls: 'old',
-      stage: `<h1>${H(PHASE_AR[S.phase] || '')}</h1><p>${phaseAsk()}</p><div class="old">${h}</div>`,
-      act: dock ? `<p>${dock.label}</p>${dock.body}` : ''};
-  };
-
-  if(S.pausedForCharacters){
-    h += `<div class="pendnote">${ic('hourglass')}<span>بانتظار قرار بطاقة</span></div>`;
-    if(ME && ME.yourConsultantRepick){
-      dock = {turn: true, label: `${ic('scroll')}<span>اختيارك السابق لم يعد ممكنًا — اختر ملازم ثاني</span>`,
-        body: `${tSel('cpSel', p => ME.yourCardNow.first?.includes(p.id), 'اختر الملازم')}<div class="act-row"><button class="primary" onclick="picksReady() && emitA('character:activate',{ltId:val('cpSel')})">تأكيد الاختيار</button>
-          <button onclick="skipCard()">اترك الاختيار للقبطان</button></div>`};
-    } else if(ME && ME.yourCharacterPausePending){
-      dock = {turn: true, label: `${ic('cards')}<span>حان وقت بطاقتك: <b>${esc(ME.character.nameAr)}</b></span>`,
-        body: `${charControls()}<div class="act-row">
-          ${actBtn()}
-          <button class="danger" onclick="skipCard()">${ic('close','ico-gun')} تخطٍّ</button>
-        </div>`};
-    } else {
-      dock = {label: `${ic('hourglass')}<span>بانتظار قرار بطاقة</span>`, body: ''};
-    }
-    return done();
-  }
-
-  // عرض الأرشيفي
-  if(ME && ME.yourArchivistPending && ME.archivistOfferedBy){
-    h += `<div class="pendnote">${ic('scroll')}<span>${ME.character?.id === 'archivist' ? 'بطاقتك (الأرشيفي) تتيح لك' : `<b>${esc(ME.archivistOfferedBy)}</b> (الأرشيفي) يعرض عليك`} استبدال أوراق الملاحة الخاصة بك.
-      هل تتخلّص من أوراقك الحالية وتسحب ورقتين جديدتين؟</span></div>`;
-    if(ME.navCards && ME.navCards.length){
-      h += `<p class="act-title">أوراقك الحالية:</p><div class="navhand">`;
-      ME.navCards.forEach(c => { h += navCardHtml(c, null); });
-      h += `</div>`;
-    }
-    dock = {turn: true, label: `${ic('scroll')}<span>عرضُ الأرشيفي</span>`,
-      body: `<div class="act-row">
-        <button class="primary" onclick="archivistResp(true)">${ic('check','ico-gun')} اسحب ورقتين جديدتين</button>
-        <button onclick="archivistResp(false)">${ic('close','ico-gun')} احتفظ بأوراقي</button>
-      </div>`};
-    return done();
-  }
-
-  // قرار التلسكوب
-  if(ME.yourTelescopePending){
-    h += `<div class="pendnote">${ic('telescope')}<span>رأيت الورقة العلوية (في سجلّ أسرارك). ماذا تفعل بها؟</span></div>`;
-    dock = {turn: true, label: `${ic('telescope')}<span>قرارُ التلسكوب</span>`,
-      body: `<div class="act-row">
-        <button class="primary" onclick="tsDecide(false)">أبقِها فوق المجموعة</button>
-        <button class="primary" onclick="tsDecide(true)">ارمِها في الأعماق</button>
-      </div>`};
-    return done();
-  }
-
-  if(me.alive === false && S.phase !== 'game_over'){
-    h += `<p class="muted">${me.eliminated === 'kraken' ? 'أكلك الكراكن. التزم الصمت' : 'قفزت من السفينة. التزم الصمت'} — لكنك تفوز مع فريقك إن فاز!</p>`;
-    dock = {label: `${ic('wave')}<span>خرجتَ من الرحلة — التزم الصمت</span>`, body: ''};
-    return done();
-  }
-
-  switch(S.phase){
-    case 'nav_captain': case 'nav_lieutenant': {
-      const myTurn = (S.phase === 'nav_captain' && isCapV) || (S.phase === 'nav_lieutenant' && isLt);
-      if(myTurn){
-        const ev = S.phase === 'nav_captain' ? 'captain:choose_card' : 'lt:choose_card';
-        h += `<p class="act-title">اختر الورقة التي <u>تبقيها</u> للدفتر (البقيّة تُرمى)</p>
-          <p class="tag">ممنوع الكلام أو الإشارات حتى تُكشف الورقة الأخيرة.</p>`;
-        const cards = (ME.navCards || []).map((c, i) => navCardHtml(c, `emitA('${ev}',{keepIndex:${i}})`)).join('');
-        dock = {turn: true, label: `${ic('cards')}<span>اختر ورقتك بصمت</span>`, body: `<div class="navhand">${cards}</div>`};
-      } else {
-        const who = S.phase === 'nav_captain' ? 'القبطان' : 'الملازم';
-        const nm = pName(S.phase === 'nav_captain' ? S.captainId : S.lieutenantId);
-        h += `<p class="muted">${who} ${esc(nm)} يختار بصمت…</p>`;
-        dock = {label: `${ic('hourglass')}<span>${who} <b>${esc(nm)}</b> يختار بصمت…</span>`, body: ''};
-      }
-      break;
-    }
-    case 'nav_navigator':
-      if(isNav){
-        h += `<p class="act-title">دفتر القبطان بين يديك — اختر الورقة التي تريد <u>لعبها</u></p>`;
-        const cards = (ME.navCards || []).map((c, i) => navCardHtml(c, `emitA('navigator:choose_card',{keepIndex:${i}})`)).join('');
-        dock = {turn: true, label: `${ic('compass')}<span>احسم مصير السفينة</span>`,
-          body: `<div class="navhand">${cards}</div>
-            <button class="danger" onclick="deny()">${ic('wave','ico-gun')} أرفض الأوامر وأقفز من السفينة!</button>`};
-      } else {
-        h += `<p class="muted">الملّاح ${esc(pName(S.navigatorId))} يحسم مصير السفينة…</p>`;
-        dock = {label: `${ic('hourglass')}<span>الملّاح <b>${esc(pName(S.navigatorId))}</b> يحسم…</span>`, body: ''};
-      }
-      break;
-    case 'map_action':
-      if(isCapV){
-        h += `<div class="pendnote">${ic(MAPACT_ICO[S.pendingAction] || 'map')}<span>وصلت السفينة لمساحة <b>${esc(MAPACT_AR[S.pendingAction] || '')}</b>!</span></div>
-          <label class="field-label" for="maT">اختر الهدف:</label>${pSel('maT', p => p.id !== ME.yourId)}`;
-        dock = {turn: true, label: `${ic('map')}<span>${esc(MAPACT_AR[S.pendingAction] || 'حدث الخريطة')}</span>`,
-          body: `<button class="primary" onclick="emitA('captain:map_action',{targetId:val('maT')})">تنفيذ</button>`};
-      } else {
-        h += `<p class="muted">${esc(MAPACT_AR[S.pendingAction] || '')} — القبطان يقرّر…</p>`;
-        dock = {label: `${ic('hourglass')}<span>القبطان يقرّر: ${esc(MAPACT_AR[S.pendingAction] || '')}</span>`, body: ''};
-      }
-      break;
-    case 'card_action':
-      if(S.pendingAction === 'mermaid' && isCapV){
-        h += `<p class="act-title">من يرى آخر 3 أوراق في الأعماق؟</p>${pSel('mmT', p => p.id !== S.captainId)}`;
-        dock = {turn: true, label: `${ic('wave')}<span>اختر من يرى الأعماق</span>`,
-          body: `<button class="primary" onclick="emitA('captain:mermaid',{targetId:val('mmT')})">اختيار</button>`};
-      } else if(S.pendingAction === 'telescope' && S.pendingStage === 'decide'){
-        h += '<p class="muted">من اختاره القبطان ينظر إلى الورقة العلوية ويقرّر…</p>';
-        dock = {label: `${ic('hourglass')}<span>ننتظر قرار صاحب التلسكوب…</span>`, body: ''};
-      } else if(S.pendingAction === 'telescope' && isCapV){
-        h += `<p class="act-title">من ينظر إلى الورقة العلوية؟</p>${pSel('tsT', p => p.id !== S.captainId)}`;
-        dock = {turn: true, label: `${ic('telescope')}<span>اختر من ينظر</span>`,
-          body: `<button class="primary" onclick="emitA('captain:telescope_pick',{targetId:val('tsT')})">اختيار</button>`};
-      } else {
-        h += `<p class="muted">${esc(ACTION_AR[S.pendingAction] || '')} جارٍ…</p>`;
-        dock = {label: `${ic('hourglass')}<span>${esc(ACTION_AR[S.pendingAction] || 'حدثُ الورقة')} جارٍ…</span>`, body: ''};
-      }
-      break;
-    case 'cult_ritual':
-      if(ME.faction === 'cult_leader'){
-        if(S.pendingAction === 'conversion'){
-          // [قرار 18] التخطّي يظهر فقط حين لا يبقى أحد قابل للتحويل
-          if(ME.yourSkipAllowed){
-            h += `<div class="pendnote">${ic('kraken')}<span>لا يوجد لاعب قابل للتحويل.</span></div>`;
-            dock = {turn: true, label: `${ic('kraken')}<span>مراسم التحويل</span>`,
-              body: `<button class="primary" onclick="emitA('cult:skip')">تخطٍّ</button>`};
-          } else {
-            h += `<div class="pendnote">${ic('kraken')}<span>حوّل لاعبًا لطائفتك (المفحوصون غير قابلين).</span></div>${pSel('cvT', p => ME.convertTargets?.includes(p.id))}`;
-            dock = {turn: true, label: `${ic('kraken')}<span>مراسم التحويل</span>`,
-              body: `<button class="primary" onclick="emitA('cult:convert',{targetId:val('cvT')})">تحويل</button>`};
-          }
-        } else if(S.pendingAction === 'guns_stash'){
-          // [قرار 4] يوزَّع المتوفر فقط إن نقص الاحتياطي عن 3
-          const stash = Math.min(3, S.generalSupply);
-          h += `<div class="pendnote">${ic('kraken')}<span>${stash ? `وزّع المسدسات المتوفرة سرًّا: ${stash} (يجوز لنفسك).` : 'الاحتياطي فارغ — لا مسدسات للتوزيع.'}</span></div>`;
-          for(let i = 1; i <= stash; i++) h += `<label class="field-label" for="gs${i}">مسدس ${i}:</label>${pSel('gs' + i)}`;
-          dock = {turn: true, label: `${ic('flintlock')}<span>وزّع المسدسات سرًّا</span>`,
-            body: `<button class="primary" onclick="gunsStash()">توزيع</button>`};
-        } else if(S.pendingAction === 'cult_cabin_search'){
-          // [§2.3] فحص كابينة الطائفة: القائد يرى فرق الفريق في سجلّ الأسرار، ثم يؤكّد ليُكمل الجولة.
-          h += `<div class="pendnote">${ic('eye')}<span>رأيت فرق فريق الملاحة (في سجلّ أسرارك). أكّد عند انتهائك من الاطلاع.</span></div>`;
-          dock = {turn: true, label: `${ic('eye')}<span>أكّد الاطلاع</span>`,
-            body: `<button class="primary" onclick="emitA('cult:ack')">${ic('check','ico-gun')} تأكيد الاطلاع</button>`};
-        } else {
-          h += `<p class="muted">انظر سجلّ أسرارك.</p>`;
-          dock = {label: `${ic('scroll')}<span>انظر سجلّ أسرارك</span>`, body: ''};
-        }
-      } else {
-        h += `<p class="muted">مراسمُ غامضة تجري في الظلام…</p>`;
-        dock = {label: `${ic('kraken')}<span>مراسمُ غامضة تجري في الظلام…</span>`, body: ''};
-      }
-      break;
-    case 'game_over':
-      h += `<p class="muted">انتهت الرحلة!</p>`;
-      dock = {label: `${ic('crown')}<span>${esc(VIC_AR[S.winner] || 'انتهت الرحلة')}</span>`,
-        body: `<button class="primary" id="btnResult" onclick="showWin()">عرض النتائج</button>`};
-      break;
-  }
-  return done();
-}
-
-function navCardHtml(c, onclick){
-  // زرٌّ حقيقي لا span: يُفعَّل بلوحة المفاتيح ويُعلن نفسه لقارئ الشاشة
-  const attrs = onclick ? ` onclick="${onclick}"` : ' disabled aria-disabled="true"';
-  return `<button type="button" class="navcard nc-${esc(c.color)}"${attrs}>
-    ${ic(ACTION_ICO[c.action] || 'cards')}
-    <span>${esc(COLOR_AR[c.color] || c.color)}</span>
-    <small>${esc(ACTION_AR[c.action] || c.action)}</small></button>`;
-}
-
-/* ============================================================
-   الأفعال — بلا تغيير في العقد
-   ============================================================ */
-function deny(){
-  confirmModal({
-    title: 'أترفض الأوامر؟',
-    text: 'سترمى من اللعبة نهائيًّا وتصمت حتى النهاية. متأكد؟',
-    tone: 'danger', okText: 'أقفز من السفينة',
-    onOk: () => emitA('navigator:deny_command'),
-  });
-}
-function tsDecide(discard){ emitOnce('player:telescope_decide', {discard}); }
-function archivistResp(accept){
-  emitOnce('archivist:respond', {accept});
-  paint();
-}
-function lookoutDecide(d){ emitOnce('character:activate', {decide: d}, (r) => { ack(r); if(r?.notice) toast(say(r.notice).text); }); }
-function gunsStash(){
-  const alloc = {};
-  [val('gs1'), val('gs2'), val('gs3')].forEach(id => { if(id) alloc[id] = (alloc[id] || 0) + 1; });
-  emitA('cult:distribute_guns', {allocations: alloc});
-}
-
-/* ============================================================
-   النافذة الموحّدة — واحدةٌ تحلّ محلّ خمس
-   ============================================================ */
-let modalKind = null;
-let lastFocus = null;
-
-function showModal({kind, title, titleIco, body, tone, actions, dismissible = true}){
-  clearModal();
-  modalKind = kind || 'generic';
-  lastFocus = document.activeElement; const shownAt = Date.now();   // نافذة طلعت وهو يضغط شيء ثاني: ما تتقفل قبل يشوفها
-  const root = $('modalRoot');
-  const scrim = document.createElement('div');
-  scrim.className = 'dim';
-  scrim.innerHTML = `<div class="sheet old" role="dialog" aria-modal="true" aria-label="${esc(title || '')}">
-      ${title ? `<h1>${H(title)}</h1>` : ''}<div class="old-body">${body || ''}</div><div class="modal__actions row"></div></div>`;
-  const acts = scrim.querySelector('.modal__actions');
-  (actions || [{text: 'موافق', primary: true}]).forEach(a => {
-    const b = document.createElement('button');
-    b.className = 'b' + (a.primary || a.danger ? '' : ' o');
-    b.innerHTML = a.text;
-    b.addEventListener('click', () => { const fn = a.onClick; closeModal(); if(fn) fn(); });
-    acts.appendChild(b);
-  });
-  if(dismissible){
-    scrim.addEventListener('click', (e) => { if(e.target === scrim && Date.now() - shownAt > 600) closeModal(); });
-  }
-  root.appendChild(scrim);
-  cover(); lock();
-  scrim.querySelector('.modal__actions button')?.focus({preventScroll: true});
-  document.addEventListener('keydown', onModalKey);
-}
-function onModalKey(e){ if(e.key === 'Escape') closeModal(); }
-function closeModal(){
-  clearModal();
-}
-function clearModal(){
-  const root = $('modalRoot');
-  if(!root.firstChild) return;
-  root.replaceChildren();
-  modalKind = null;
-  document.removeEventListener('keydown', onModalKey);
-  lock();
-  lastFocus?.focus?.({preventScroll: true});
-}
-function confirmModal({title, text, tone, okText, onOk}){
-  showModal({kind: 'confirm', title, tone, titleIco: 'alert',
-    body: `<p class="muted">${esc(text)}</p>`,
-    actions: [
-      {text: esc(okText || 'تأكيد'), danger: tone === 'danger', primary: tone !== 'danger', onClick: onOk},
-      {text: 'إلغاء'},
-    ]});
-}
-
-/* ---------- تفعيل بطاقة شخصية ---------- */
-function showCharOverlay(){
-  const ch = S.lastActivatedCharacter;
-  showModal({kind: 'char', title: 'تفعيل قدرة شخصية', titleIco: 'bolt', tone: 'info',
-    body: `<div class="act-title">${esc(ch.playerName)}</div>
-      <p class="muted">فعّل بطاقة: <b>${esc(ch.characterNameAr)}</b></p>
-      <img src="/cards/${esc(ch.characterId)}.png" class="char-activated-img" alt="${esc(ch.characterNameAr)}" onerror="this.style.display='none'">
-      ${ch.targetText ? `<p class="act-title">${esc(ch.targetText)}</p>` : ''}`});
-}
-
-/* ---------- ورقةُ ملاحةٍ لُعبت ---------- */
-function showNavCardOverlay(){
-  const card = S.lastPlayedCard;
-  showModal({kind: 'navcard', title: 'لُعبت ورقة ملاحة', titleIco: 'compass',
-    tone: card.color === 'blue' ? 'sailor' : (card.color === 'red' ? 'pirate' : 'cult'),
-    body: `<p class="muted">الملّاح <b>${esc(card.navigatorName)}</b> سيّر السفينة</p>
-      <div class="navcard-showcase nc-${esc(card.color)}">
-        ${ic('ship')}<span>${esc(COLOR_AR[card.color] || card.color)}</span>
-      </div>
-      <p class="act-title">${ic(ACTION_ICO[card.action] || 'cards','ico-gun')} ${esc(ACTION_AR[card.action] || card.action)}</p>`});
-}
-
-/* ---------- النصر ---------- */
-let winShown = false;
-function renderWin(){
-  if(!S.winner){ winShown = false; return; }
-  if(winShown) return;
-  winShown = true;
-  showWin();
-}
-function showWin(){
-  const rows = S.players.map(p =>
-    `<div class="mrow"><span>${esc(p.name)}</span>
-      <span class="chip f-${esc(p.faction)}">${ic(FACTION_ICO[p.faction] || 'scroll','chip__glyph')}${esc(FACTION_AR[p.faction] || '؟')}</span></div>`).join('');
-  showModal({kind: 'win', tone: VIC_TONE[S.winner], titleIco: 'crown', dismissible: true,
-    title: VIC_AR[S.winner] || S.winner,
-    body: `<p class="muted">${esc(S.winReason || '')}</p><div class="mrows">${rows}</div>`,
-    actions: [
-      {text: ic('map','ico-gun') + ' الصفحة الرئيسية', primary: true, onClick: leaveGame},
-      {text: ic('anchor','ico-gun') + ' لعبة جديدة', onClick: leaveGame},
-      {text: 'قفّل'},
-    ]});
-}
 
 /* ============================================================
    رمز الرجوع والخروج [ف31]
@@ -1431,9 +1222,9 @@ function newCode(){
     if(r?.ok){ keepCode(r); UI.code = !!UI.sheet && !document.hidden && document.hasFocus(); paint(); }   // طلع من التطبيق قبل الرد: يبقى مغطى
   });
 }
-function leaveGame(){
+function leaveGame(to = '/'){
   // الخروج ينهي المقعد في كل صفحات هذا المتصفح. إن لم يصل الرد (بلا اتصال) نخرج من هنا على الأقل
-  const key = seat?.key, go = () => { seat = null; forgetSeat(key); tabStore('clear'); window.location.href = '/'; };
+  const key = seat?.key, go = () => { seat = null; forgetSeat(key); tabStore('clear'); window.location.href = to; };
   socket.off('seat_closed');
   setTimeout(go, 1500);
   socket.emit('player:logout', {}, go);
