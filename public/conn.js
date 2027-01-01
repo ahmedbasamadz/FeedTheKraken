@@ -1,7 +1,8 @@
 /* حالة الاتصال والأوامر المنقطعة [N405][F3][E13][ف36] — مشتركة بين صفحات اللاعب والراوي وشاشة العرض.
    - confirmed: السيرفر أكد مكان هذه الصفحة (مقعد أو لوحة أو شاشة) على الاتصال الحالي. قبلها لا يُرسل أمر، ولا يُحفظ ليُرسل لاحقًا
    - كل أمر له رقم. إن ضاع رده تسأل الصفحة عنه عند الرجوع، ولا تكرره وحدها */
-window.FTKConn = function (socket, {ask, say, has}) {
+// show و words اختياريان: صفحة ترسم الشريط بنفسها وتقول الكلام بأسلوبها. بدونهما يبقى كل شيء كما هو
+window.FTKConn = function (socket, {ask, say, has, show, words = {}}) {
   let confirmed = false, inside = false, boot = null, slow = null, blank = null;
   const sent = new Map(); // رقم الأمر -> ما يُستدعى حين تُعرف نتيجته
   const note = document.createElement('div');
@@ -12,8 +13,9 @@ window.FTKConn = function (socket, {ask, say, has}) {
   let early = true; setTimeout(() => { early = false; draw(); }, 1500); // أول اتصال عند فتح الصفحة ليس انقطاعًا
 
   function draw() {
-    const text = inside ? (!confirmed ? 'انقطع الاتصال. نحاول الرجوع الآن…' : slow ? 'ننتظر رد السيرفر على اختيارك…' : '')
-      : (!socket.connected && !early ? 'انقطع الاتصال. نحاول الرجوع الآن…' : '');
+    const kind = inside ? (!confirmed ? 'lost' : slow ? 'slow' : '') : (!socket.connected && !early ? 'lost' : '');
+    if (show) return show(kind);
+    const text = {lost: 'انقطع الاتصال. نحاول الرجوع الآن…', slow: 'ننتظر رد السيرفر على اختيارك…'}[kind] || '';
     if (note.textContent !== text) note.textContent = text;
     note.hidden = !text;
     document.documentElement.style.setProperty('--conn-note', text ? note.offsetHeight + 'px' : '0px'); // التنبيهات تنزل تحت الشريط
@@ -34,8 +36,8 @@ window.FTKConn = function (socket, {ask, say, has}) {
       for (const [aid, done] of back ? [...sent] : []) {
         sent.delete(aid);
         const known = r.settled?.[aid];
-        if (!known) say('لم يصل اختيارك بسبب الانقطاع. أعده إن كان ما زال مناسبًا.');
-        else if (known.ok) say('وصل اختيارك قبل الانقطاع.');
+        if (!known) say(words.missed || 'لم يصل اختيارك بسبب الانقطاع. أعده إن كان ما زال مناسبًا.');
+        else if (known.ok) say(words.arrived || 'وصل اختيارك قبل الانقطاع.');
         done(known || {ok: false, lost: true}, true);
       }
       draw();
@@ -44,7 +46,7 @@ window.FTKConn = function (socket, {ask, say, has}) {
       blank = setTimeout(() => { if (confirmed && !has()) ask(); }, 2000);
     },
     act(ev, p, done) {
-      if (!confirmed) { say('لم يُرسل: لا يوجد اتصال الآن. أعد اختيارك بعد الرجوع.'); return false; }
+      if (!confirmed) { say(words.unsent || 'لم يُرسل: لا يوجد اتصال الآن. أعد اختيارك بعد الرجوع.'); return false; }
       const aid = [...crypto.getRandomValues(new Uint8Array(9))].map(b => b.toString(36).padStart(2, '0')).join('');
       sent.set(aid, done);
       const wait = setTimeout(() => { if (sent.has(aid) && confirmed) { slow = wait; draw(); } }, 4000);
