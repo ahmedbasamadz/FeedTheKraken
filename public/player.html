@@ -195,17 +195,20 @@ function forgetSeat(key, below = codeNo + 1){
 function forgetKey(key){ if(key && store.get('ftk_key') === key) ['ftk_pid', 'ftk_code', 'ftk_key'].forEach(store.del); }
 function join(){
   const code = $('code').value.trim().toUpperCase(), name = $('name').value;
+  lastAsk = 'player:join';
   if(code.length < 4) return gateError('الكود ناقص. خذه من الراوي.', 'code');
   if(!name.trim()) return gateError('اكتب اسمك عشان يعرفونك.', 'name');
   request('player:join', {code, name}, `${code} ${name.trim()}`, name);
 }
 function createRoom(){
   const name = $('name').value.trim();
+  lastAsk = 'player:create_room';
   if(!name) return gateError('اكتب اسمك عشان يعرفونك.', 'name');
   request('player:create_room', {name}, name, name);
 }
 // الغلط يطلع جنب الخانات اللي انكتبت: الدخول فوق، والرجوع برمز تحت
 function gateError(text, field){
+  if(!$('gate')) return;   // دخل مقعده خلاص
   const back = claim?.ev === 'player:recover' || lastAsk === 'player:recover', box = $(back ? 'recErr' : 'gateErr'), told = say(text);
   for(const id of ['gateErr', 'recErr']){ $(id).textContent = ''; $(id).hidden = true; }
   for(const id of ['code', 'name', 'recCode', 'recKey']) $(id).removeAttribute('aria-invalid');
@@ -247,7 +250,7 @@ function sendClaim(){
     claim = null;
     store.del('ftk_try');
     if(mine.name) store.set('ftk_name', mine.name.trim());
-    $('recKey').value = '';
+    if($('recKey')) $('recKey').value = '';
     openSeat(r);
     inSeat(r);
     open('first');   // 7
@@ -448,15 +451,15 @@ let shownMutiny = null;   // رقم آخر نتيجة تمرّد عُرضت في
 let lastActivatedCharTime = 0, lastPlayedCardTime = 0;
 function detectTransitions(){
   if(seenState){
-    if(ME && S.captainId === ME.yourId && prevCaptainId !== ME.yourId) toast('صرت القبطان');
+    if(ME && S.captainId === ME.yourId && prevCaptainId !== ME.yourId) announce('صرت القبطان');
     if(prevPhase !== 'post_reveal' && S.phase === 'post_reveal') mutinyModalSeen = false;
     if(prevPhase !== 'loyalty_commit' && S.phase === 'loyalty_commit') teamModalSeen = false;
     // الإعلان من الحالة نفسها، مو من نص السيرفر اللي فيه كلمة إنجليزية وإيموجي
     for(const p of S.players){
       const was = prevPlayers.get(p.id); if(!was) continue;
-      if(p.floggingResult && !was.floggingResult) toast(`${p.name} ${NOT_AR[p.floggingResult]}`);
-      if(p.tongueCut && !was.tongueCut) toast(`انقطع لسان ${p.name}`);
-      if(p.eliminated === 'kraken' && !was.eliminated) toast(`الكراكن أكل ${p.name}`);
+      if(p.floggingResult && !was.floggingResult) announce(`${p.name} ${NOT_AR[p.floggingResult]}`);
+      if(p.tongueCut && !was.tongueCut) announce(`انقطع لسان ${p.name}`);
+      if(p.eliminated === 'kraken' && !was.eliminated) announce(`الكراكن أكل ${p.name}`);
     }
   }
   prevPhase = S.phase; prevCaptainId = S.captainId; prevPlayers = new Map(S.players.map(p => [p.id, p])); seenState = true;
@@ -486,13 +489,14 @@ function render(){
     shownMutiny = S.lastMutiny?.no ?? null;
     if(shownMutiny !== null && !firstPaint) showMutinyResult(S.lastMutiny);
   }
+  if(firstPaint && S.phase === 'loyalty_commit') teamModalSeen = true;   // رجع بعد تحديث: الفريق في «الطاقم»، وما تتكرر النافذة
   if(S.phase === 'loyalty_commit' && S.captainId && S.lieutenantId && S.navigatorId && !teamModalSeen && !reading()) showTeamOverlay();
   if(S.phase !== 'loyalty_commit' && modalKind === 'team') closeModal();
   // ورقةُ ملاحةٍ لُعبت: تنبيه صغير لين يجي فيلم السفينة في الجزء هـ
   if(S.lastPlayedCard && S.lastPlayedCard.timestamp !== lastPlayedCardTime){
     const fresh = (S.now - S.lastPlayedCard.timestamp) < 8000;
     lastPlayedCardTime = S.lastPlayedCard.timestamp;
-    if(fresh) DO.last();
+    if(fresh) announce(lastMove());
   }
   // بطاقةُ شخصيةٍ فُعّلت
   if(S.lastActivatedCharacter && S.lastActivatedCharacter.timestamp !== lastActivatedCharTime && !reading()){
@@ -618,7 +622,7 @@ function crewView(){   // 23 و84. الفريق ما ينكتب هنا إلا ب
   const first = office.map(o => S.players.find(p => p.id === o[0])).filter(Boolean), rest = S.players.filter(p => !first.includes(p)).sort((a, b) => a.seat - b.seat);
   const rows = [...first, ...rest].map(p => {
     const o = office.find(x => x[0] === p.id), cut = p.connected === false && p.alive;
-    const t = [o?.[2], p.id === ME.yourId && 'أنت', !p.alive && 'برّا اللعبة', cut && 'مقطوع', p.offDuty && 'في الاستراحة', p.characterRevealed && `مكشوفة: ${cardName(p.characterRevealed)}`,
+    const t = [o?.[2], p.id === ME.yourId && 'أنت', !p.alive && ({kraken: 'أكله الكراكن', overboard: 'قفز من السفينة'}[p.eliminated] || 'برّا اللعبة'), cut && 'مقطوع', p.offDuty && 'في الاستراحة', p.characterRevealed && `مكشوفة: ${cardName(p.characterRevealed)}`,
       p.tongueCut && 'لسانه مقطوع', p.floggingResult && `${NOT_AR[p.floggingResult]}، بعد الجلد`, S.phase === 'game_over' && p.faction && F[p.faction]?.name].filter(Boolean).join(' · ');
     return `<li class="${cut || !p.alive ? 'off' : ''}">${cut ? I.cut : o ? I[o[1]] : '<span class="e"></span>'}<span class="n">${esc(p.name)}${t ? `<small>${esc(t)}</small>` : ''}</span>${guns(gunsOf(p))}</li>`;
   }).join('');
@@ -673,7 +677,7 @@ function useStart(){
 }
 // الرفض والتنبيه بكلام محايد: سبب السيرفر ممكن يقول وش البطاقة والتنبيه مكشوف
 function cardAck(r){
-  if(r && !r.ok) return toast('ما ضبطت الحين، وبطاقتك لسا معك.');
+  if(r && !r.ok) return toast('ما ضبطت الحين، وبطاقتك لسا معك.');   // واختياره يبقى
   if(!r?.notice) return;
   // التنبيهات الثلاثة اللي يرسلها السيرفر بعد القبول
   toast(ME.yourLookoutQueued || r.notice.startsWith('معاينتك') ? 'بطاقتك تشتغل بعد شوي لحالها.' : r.notice.startsWith('تغيّرت') ? 'تغيّرت الورقة الجاية. فعّلها من جديد.' : r.notice);
@@ -685,12 +689,16 @@ function useGo(){
   close();
   if(inFlight.has('character:activate')) return;
   inFlight.add('character:activate');
-  if(!act('character:activate', payload, (r) => { inFlight.delete('character:activate'); cardAck(r); paint(); })) inFlight.delete('character:activate');
+  if(!act('character:activate', payload, (r) => { inFlight.delete('character:activate'); cardAck(r); if(!r?.ok && !r?.lost && UI.tab === 'me' && ME.yourCardNow?.usable && !UI.sheet) UI.sheet = 'use'; paint(); })) inFlight.delete('character:activate');
 }
 
 /* ---------- الرسم: كل قطعة تتبدّل لحالها، واللي ما تغيّر ما يتلمس ---------- */
 const app = $('app'), painted = {};
 const ORDER = ['bar', 'top', 'stage', 'act', 'tabs', 'toast', 'dim'];
+// اختيار من قائمة وما انرسل: يبقى لو اللاعب راح لقسم ثاني ورجع. ينتهي مع القرار نفسه
+let kept = {}, keptFor = '';
+const decision = () => [S.phase, S.round, S.pendingType, S.pendingAction, S.pendingStage, S.captainId, S.voteNo, S.consultantLtPick].join('|');
+document.addEventListener('change', e => { if(S && e.target.matches?.('select[id]:not([data-pick])')){ if(keptFor !== decision()){ kept = {}; keptFor = decision(); } kept[e.target.id] = e.target.value; } });
 function slot(name, html, at){
   const old = app.querySelector(`:scope > [data-slot="${name}"]`);
   if(painted[name] === html) return old;
@@ -706,6 +714,7 @@ function slot(name, html, at){
     const next = ORDER.slice(ORDER.indexOf(name) + 1).map(n => app.querySelector(`:scope > [data-slot="${n}"]`)).find(Boolean);
     app.insertBefore(el, next || null);
   }
+  if(S && keptFor === decision()) vals.push(...Object.entries(kept));
   for(const [id, v] of vals){ const s = id && el.querySelector('#' + CSS.escape(id)); if(s && [...s.options].some(o => o.value === v)) s.value = v; }
   applyPicks(el);
   if(y) el.scrollTop = y;
@@ -804,14 +813,14 @@ const DO = {
   ready: () => { if(Date.now() - readyAt < 900) return; readyAt = Date.now(); emitOnce('player:toggle_ready'); },
   peek: () => { if(touched){ touched = false; return; } peeking ? cover() : latch(); },   // قارئ الشاشة يضغط بدون لمس
   menu: () => open('menu'), close, 'open-code': () => open('code'), 'open-exit': () => open('exit'), leave: () => leaveGame(),
-  tab: id => { cover(); UI.tab = id; if(UI.toast) UI.toast = null; paint(); },
+  tab: id => { cover(); UI.tab = id; if(UI.toast && !UI.toast.news) nextToast(); paint(); },
   seg: id => { cover(); UI.seg = Number(id); paint(); },
   sound: () => { store.set('ftk_sound', sound() ? '0' : '1'); paint(); },
   use: useStart, 'use-go': useGo, 'use-next': () => { UI.step++; paint(); },
   name: id => { const n = aim()[UI.step].n, was = UI.picks[UI.step] || []; UI.picks[UI.step] = was.includes(id) ? was.filter(x => x !== id) : [...was, id].slice(-n); paint(); },
   'code-show': () => { UI.code = !UI.code; paint(); }, 'code-copy': copyCode, 'code-new': newCode,
-  toast: () => { const k = !UI.toast && UI.keep; dropToast(); if(k?.go) k.go(); paint(); }, 'toast-x': () => { dropToast(); paint(); },
-  last: () => { const c = S.lastPlayedCard, p = PLACE(); toast(`راحت ${SIDE[c.color]}.${p ? ` وصلتوا: ${p}.` : ''}`); },
+  toast: () => { const k = !UI.toast && UI.keep; dropToast(); if(k?.go){ cover(); k.go(); } paint(); }, 'toast-x': () => { dropToast(); paint(); },
+  last: () => toast(lastMove()),
 };
 let pressed = null;
 document.addEventListener('pointerdown', e => { pressed = e.target; }, true);
@@ -824,16 +833,21 @@ app.addEventListener('click', e => {
 });
 document.addEventListener('keydown', e => { if(e.key === 'Escape' && UI.sheet && !$('modalRoot').firstChild) close(); });
 const SIDE = {blue: 'شرق', red: 'غرب', yellow: 'شمال'};
+const lastMove = () => `راحت ${SIDE[S.lastPlayedCard.color]}.${PLACE() ? ` وصلتوا: ${PLACE()}.` : ''}`;
 const PLACE = () => ({cabin_search: 'تفتيش غرفة', flogging: 'الجلد', off_with_tongue: 'قطع اللسان', feed_the_kraken: 'إطعام الكراكن'})[S.hexes?.[S.shipHex]?.action] || '';
 
 /* ---------- التنبيه: واحد في كل مرة. تنبيه السر يبقى لين ينفتح أو ينقفل ---------- */
-let toastOff = 0;
-function toast(text){
-  if(!text) return;
-  clearTimeout(toastOff); UI.toast = {text}; paint();
-  toastOff = setTimeout(() => { UI.toast = null; paint(); }, 6000);
+let toastOff = 0, toastAt = 0;
+const line = [];   // إعلانات جت ورا بعض: كل واحد ياخذ وقته. والرد على ضغطة اللاعب يطلع على طول
+function toast(text){ if(text) showToast({text}); }
+function announce(text){ UI.toast ? line.push(text) : showToast({text, news: true}); }
+function showToast(t){
+  if(UI.toast?.news && Date.now() - toastAt < 2500) line.unshift(UI.toast.text);
+  clearTimeout(toastOff); toastAt = Date.now(); UI.toast = t; paint();
+  toastOff = setTimeout(nextToast, line.length ? 3000 : 6000);
 }
-function dropToast(){ clearTimeout(toastOff); if(UI.toast) UI.toast = null; else if(UI.keep){ UI.keep = null; store.set(notedKey(), Math.max(-1, ...secretsHave) + 1); } }
+function nextToast(){ clearTimeout(toastOff); UI.toast = null; line.length ? showToast({text: line.shift(), news: true}) : paint(); }
+function dropToast(){ if(UI.toast) nextToast(); else if(UI.keep){ UI.keep = null; store.set(notedKey(), Math.max(-1, ...secretsHave) + 1); } }
 
 /* ---------- الكراكن: نفس كود الرئيسية. كل ما قربتوا منه طلعت الأذرع أكثر ---------- */
 const C = {ink:'#1d1233',arm:'#f2b21b',arm2:'#b97c0e',suck:'#fff0c2',grid:'#2b1d49',wave:'#4b3673'};
@@ -1520,6 +1534,7 @@ function showWin(){
     actions: [
       {text: ic('map','ico-gun') + ' الصفحة الرئيسية', primary: true, onClick: leaveGame},
       {text: ic('anchor','ico-gun') + ' لعبة جديدة', onClick: leaveGame},
+      {text: 'قفّل'},
     ]});
 }
 
@@ -1541,7 +1556,7 @@ function newCode(){
   socket.once('disconnect', () => inFlight.delete('player:new_recovery_code'));
   socket.emit('player:new_recovery_code', {}, (r) => {
     inFlight.delete('player:new_recovery_code'); ack(r);
-    if(r?.ok){ keepCode(r); UI.code = true; paint(); }
+    if(r?.ok){ keepCode(r); UI.code = !!UI.sheet && !document.hidden && document.hasFocus(); paint(); }   // طلع من التطبيق قبل الرد: يبقى مغطى
   });
 }
 function leaveGame(){
