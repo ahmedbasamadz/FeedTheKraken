@@ -716,7 +716,7 @@ function slot(name, html, at){
   return el;
 }
 const TABS = [['now', 'الحين', 'comp'], ['crew', 'الطاقم', 'hat'], ['map', 'الخريطة', 'map'], ['me', 'سرّك', 'octo']];
-let sheetWas = null, lastFocusEl = null;
+let sheetWas = null, sheetAt = 0, stepWas = 0, lastFocusEl = null;
 function paint(){
   if(!inGame) return paintBar();
   if(!S || !ME) return;
@@ -737,10 +737,14 @@ function paint(){
 function paintBar(){ slot('bar', UI.bar ? `<div class="bar" role="status">${UI.bar}</div>` : ''); }
 function paintSheet(){
   const d = UI.sheet && SHEET[UI.sheet]();
+  const y = app.querySelector(':scope > .dim .sheet')?.scrollTop || 0;
   const el = slot('dim', d ? `<div class="dim" data-act="dim"><div class="sheet ${d[0]}" role="dialog" aria-modal="true" aria-label="${esc(d[2])}" tabindex="-1">${d[1]}</div></div>` : '');
   lock();
+  // نفس النافذة بعد اختيار: تبقى مكانها، وما تعيد حركة الطلوع ولا ترجع لأولها
+  if(el && UI.sheet === sheetWas){ el.firstElementChild.style.animation = 'none'; if(stepWas === UI.step) el.firstElementChild.scrollTop = y; }
+  stepWas = UI.step;
   if(UI.sheet !== sheetWas){
-    sheetWas = UI.sheet;
+    sheetWas = UI.sheet; sheetAt = Date.now();
     if(el) el.firstElementChild.focus({preventScroll: true}); else { lastFocusEl?.isConnected && lastFocusEl.focus({preventScroll: true}); lastFocusEl = null; }
   }
 }
@@ -815,7 +819,7 @@ app.addEventListener('click', e => {
   const b = e.target.closest('[data-act]');
   if(!b || b.disabled || (b.dataset.act === 'dim' && e.target !== b)) return;
   // لمستين ورا بعض على زر داخل النافذة: الثانية تجي على الخلفية، وما تنحسب «قفّل»
-  if(b.dataset.act === 'dim') return UI.sheet !== 'first' && pressed === b && close();
+  if(b.dataset.act === 'dim') return UI.sheet !== 'first' && pressed === b && Date.now() - sheetAt > 600 && close();
   DO[b.dataset.act]?.(b.dataset.id);
 });
 document.addEventListener('keydown', e => { if(e.key === 'Escape' && UI.sheet && !$('modalRoot').firstChild) close(); });
@@ -1366,7 +1370,7 @@ let lastFocus = null;
 function showModal({kind, title, titleIco, body, tone, actions, dismissible = true}){
   clearModal();
   modalKind = kind || 'generic';
-  lastFocus = document.activeElement;
+  lastFocus = document.activeElement; const shownAt = Date.now();   // نافذة طلعت وهو يضغط شيء ثاني: ما تتقفل قبل يشوفها
   const root = $('modalRoot');
   const scrim = document.createElement('div');
   scrim.className = 'dim';
@@ -1381,7 +1385,7 @@ function showModal({kind, title, titleIco, body, tone, actions, dismissible = tr
     acts.appendChild(b);
   });
   if(dismissible){
-    scrim.addEventListener('click', (e) => { if(e.target === scrim) closeModal(); });
+    scrim.addEventListener('click', (e) => { if(e.target === scrim && Date.now() - shownAt > 600) closeModal(); });
   }
   root.appendChild(scrim);
   cover(); lock();
