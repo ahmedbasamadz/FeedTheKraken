@@ -457,7 +457,8 @@ let firstPaint = true, teamVote = null, revealVote = null;   // رقم آخر ت
 let shownMutiny = null;   // رقم آخر نتيجة تمرّد عُرضت في هذه الصفحة
 let lastActivatedCharTime = 0, lastPlayedCardTime = 0;
 function detectTransitions(){
-  if(S.phase === 'post_reveal' && S.lastActivatedCharacter?.characterId === 'peacemaker') peaceVote = S.voteNo;
+  const ch = S.lastActivatedCharacter;   // آخر بطاقة تبقى في الحالة لين تنلعب غيرها، فما ينحسب إلا اللي توّه انلعب في هالتمرد
+  if(seenState && S.phase === 'post_reveal' && ch?.characterId === 'peacemaker' && ch.timestamp !== lastActivatedCharTime) store.set(peaceKey(), S.voteNo);
   if(seenState){
     // النتيجة أول، وبعدها «صرت القبطان»، وبعدها الفريق
     if((S.lastMutiny?.no ?? null) !== shownMutiny && S.lastMutiny){ const m = S.lastMutiny; pub('result', () => resultPub(m)); }   // 43 و44
@@ -705,12 +706,12 @@ function mutinyView(){
     act: again ? btn('تغيّر الحد. اختر من جديد', 'again-ok') : btn(n < min ? 'حط مسدس على الأقل' : n ? `قفّل القبضة على ${ar(n)}` : 'أنا مع القبطان', 'commit', '', n < min ? 'disabled' : delay(S.mutinyCommitDelayLeft) ? 'disabled' : sending('player:commit_guns'))};
 }
 const shownGuns = () => Object.entries(S.mutinyRevealed || {}).reduce((t, [id, n]) => t + n * (S.doubledIds?.includes(id) ? 2 : 1), 0);
-let peaceVote = null;   // رقم التمرد اللي انلعب فيه صانع السلام: المجموع الصحيح يطلع بعد الحسم بس
+const peaceKey = () => `ftk_peace_${mySeat}`, peace = () => S.voteNo !== null && store.get(peaceKey()) === String(S.voteNo);   // انلعب صانع السلام في هالتمرد: المجموع الصحيح يطلع بعد الحسم بس
 const DOUBT = 'صانع السلام انلعب، فالمجموع ممكن ينقص. الصحيح يطلع بعد الحسم.';
 function revealView(){
   if(!isCap()) return {key: 'after', ...wait('hat', pName(S.captainId), 'يحسم التمرد.', 'معك بطاقة لهالوقت؟ تلقاها في «سرّك».')};   // 39
   const left = delay(S.mutinyResolveDelayLeft);
-  return {key: 'settle', turn: !left, stage: `<h1>احسم التمرد</h1><p>${peaceVote === S.voteNo ? DOUBT : 'اصبر شوي. يمكن أحد عنده بطاقة تقلب النتيجة.'}</p>${sum(shownGuns(), S.mutinyThreshold)}`, act: btn(left ? `احسم بعد ${ar(left)}` : 'احسم', 'resolve', '', left ? 'disabled' : sending('captain:resolve_mutiny'))};   // 40
+  return {key: 'settle', turn: !left, stage: `<h1>احسم التمرد</h1><p>${peace() ? DOUBT : 'اصبر شوي. يمكن أحد عنده بطاقة تقلب النتيجة.'}</p>${sum(shownGuns(), S.mutinyThreshold)}`, act: btn(left ? `احسم بعد ${ar(left)}` : 'احسم', 'resolve', '', left ? 'disabled' : sending('captain:resolve_mutiny'))};   // 40
 }
 function tieView(){
   const list = (S.mutinyTieQueue || []).map(id => S.players.find(p => p.id === id)).filter(Boolean);
@@ -730,7 +731,7 @@ function pub(k, html, live){ PUBS.push({k, html, live}); }
 const note = (icon, h, text, c = '') => ({label: h, html: `<div class="big ${c}">${I[icon]}</div><h1 class="note">${H(h)}</h1><p>${esc(text)}</p>`});
 const teamPub = () => ({label: 'فريق الجولة', html: `<h1>فريق الجولة</h1><ul class="trio">${[['hat', 'القبطان', S.captainId], ['lieu', 'الملازم', S.lieutenantId], ['comp', 'الملّاح', S.navigatorId]].map(([i, t, id]) => `<li>${I[i]}<span>${t}</span><b>${id ? H(pName(id)) : 'بالحظ'}</b></li>`).join('')}</ul><p class="lead">ما عجبوك؟ جهّز مسدساتك.</p>`});
 const putRow = (id, n, small = '', put = n) => `<li><span class="n">${esc(pName(id))}${small ? `<small>${small}</small>` : ''}</span>${!put ? '<span class="r">مع القبطان</span>' : n ? guns(n) : `<span class="r" aria-label="صفر">${I.gun}٠</span>`}</li>`;
-const revealPub = () => ({label: 'انكشفت القبضات', html: `<h1>انكشفت القبضات</h1>${sum(shownGuns(), S.mutinyThreshold)}<ul class="list">${Object.entries(S.mutinyRevealed).sort((a, b) => b[1] - a[1]).map(([id, n]) => putRow(id, n, S.doubledIds?.includes(id) ? `تنحسب ${ar(n * 2)}` : '')).join('')}</ul><p class="lead">${peaceVote === S.voteNo ? DOUBT : 'لسا ما انحسمت. البطاقات ممكن تغيّر المجموع.'}</p>`});
+const revealPub = () => ({label: 'انكشفت القبضات', html: `<h1>انكشفت القبضات</h1>${sum(shownGuns(), S.mutinyThreshold)}<ul class="list">${Object.entries(S.mutinyRevealed).sort((a, b) => b[1] - a[1]).map(([id, n]) => putRow(id, n, S.doubledIds?.includes(id) ? `تنحسب ${ar(n * 2)}` : '')).join('')}</ul><p class="lead">${peace() ? DOUBT : 'لسا ما انحسمت. البطاقات ممكن تغيّر المجموع.'}</p>`});
 // 43 و44. ما وضعه كل لاعب، وما حُسب له، وما صُرف منه فعلاً: ثلاثة أرقام قد تختلف. كلها من السيرفر
 function resultPub(m){
   const name = pName(m.captainId), fell = m.success && m.captainId !== m.previousCaptainId, mine = m.rows.find(r => r.id === ME.yourId);
@@ -802,7 +803,7 @@ const app = $('app'), painted = {};
 const ORDER = ['bar', 'top', 'stage', 'act', 'tabs', 'pub', 'toast', 'dim'];
 // اختيار من قائمة وما انرسل: يبقى لو اللاعب راح لقسم ثاني ورجع. ينتهي مع القرار نفسه
 let kept = {}, keptFor = '';
-const decision = () => [S.phase, S.round, S.pendingType, S.pendingAction, S.pendingStage, S.captainId, S.voteNo, S.players.filter(p => p.alive).length].join('|');
+const decision = () => [S.phase, S.round, S.pendingType, S.pendingAction, S.pendingStage, S.captainId, S.voteNo, S.phase === 'appoint_team' && S.players.filter(p => p.alive).length].join('|');
 document.addEventListener('change', e => { if(S && e.target.matches?.('select[id]:not([data-pick])')){ if(keptFor !== decision()){ kept = {}; keptFor = decision(); } kept[e.target.id] = e.target.value; } });
 function slot(name, html){
   const old = app.querySelector(`:scope > [data-slot="${name}"]`);
@@ -952,11 +953,12 @@ const DO = {
   reveal: () => emitOnce('captain:reveal_mutiny'), resolve: () => emitOnce('captain:resolve_mutiny'), drop: () => emitOnce('captain:resolve_tie', {dropId: sel[0]}),
 };
 let pressed = null;
+// الأزرار باهتة لحظة: الشاشة توها تبدّلت أو نافذة توها تقفلت، فضغطة على اللي قبلها ما تنحسب على اللي تحتها
+app.addEventListener('click', e => { if(Date.now() < shutTill || (Date.now() < calmTill && e.target.closest('.act'))){ e.stopPropagation(); e.preventDefault(); touched = false; } }, true);
 document.addEventListener('pointerdown', e => { pressed = e.target; }, true);
 app.addEventListener('click', e => {
   const b = e.target.closest('[data-act]');
   if(!b || b.disabled || b.getAttribute('aria-disabled') === 'true' || (b.dataset.act === 'dim' && e.target !== b)) return;
-  if(Date.now() < shutTill || (Date.now() < calmTill && b.closest('.act'))) return;   // الأزرار باهتة لحظة: الشاشة توها تبدّلت
   // لمستين ورا بعض على زر داخل النافذة: الثانية تجي على الخلفية، وما تنحسب «قفّل»
   if(b.dataset.act === 'dim') return UI.sheet !== 'first' && pressed === b && Date.now() - sheetAt > 600 && close();
   DO[b.dataset.act]?.(b.dataset.id);
