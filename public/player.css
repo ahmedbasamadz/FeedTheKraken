@@ -170,7 +170,7 @@ svg .s{fill:currentColor;stroke:none}
 [hidden]{display:none!important}
 .gate-ic{width:48px;margin-bottom:10px}.gate #recBox{width:100%}.gate .stage{min-height:0}.gate .box a{color:inherit}
 .code-lead{margin:0 0 6px!important}.list .st{color:var(--soft)}/* المقطوع باهت زي التصميم، بس كلامه ينقري */.list .off{opacity:1}.list .off .n{color:var(--soft)}.list .off>:not(.n){opacity:.55}.stats small{font-size:.6em}.list .r{flex:none}.list .n{overflow-wrap:anywhere}
-/* مقفول لحظة بعد الضغط: باين على الزر، والتركيز ما ينتقل */.b[aria-disabled=true]{background:var(--ink);color:var(--soft);box-shadow:inset 0 0 0 3px var(--rule);cursor:default;transform:none}.link[aria-disabled=true]{opacity:.7}
+/* مقفول لحظة بعد الضغط: باين على الزر، والتركيز ما ينتقل */.b[aria-disabled=true]{background:var(--ink);color:var(--soft);box-shadow:inset 0 0 0 3px var(--rule);cursor:default;transform:none}.link[aria-disabled=true]{opacity:.7}.pub .b[aria-disabled=true]{background:transparent;color:var(--ink);opacity:.7;box-shadow:inset 0 0 0 3px var(--ink)}
 .shown{display:contents}/* صورة البطاقة الأصلية، ويبان منها الرسم بس. الكلام المطبوع تحتها مكتوب جنبها */
 .pic{position:relative}.pic img{position:absolute;top:0;left:50%;transform:translateX(-50%);height:156%;max-width:none}
 .mapbox canvas{display:block;width:100%;height:auto;border:3px solid var(--bone);border-radius:6px}

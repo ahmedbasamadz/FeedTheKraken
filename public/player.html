@@ -239,12 +239,16 @@ function recover(){
   request('player:recover', {code: $('recCode').value.trim(), recovery}, recovery.toUpperCase().replace(/[^0-9A-Z]/g, ''));
 }
 socket.on('connect', () => { if(claim) sendClaim(); }); // أُدخل بلا اتصال، أو انقطع قبل أن يصل الرد
+// الطلب في الطريق: أزرار الدخول تبهت ويبان إنها مقفولة لين يجي الرد
+function gateBusy(on){ $('gate')?.querySelectorAll('button').forEach(b => on ? b.setAttribute('aria-disabled', 'true') : b.removeAttribute('aria-disabled')); }
+socket.on('disconnect', () => gateBusy(false));
 function sendClaim(){
   const mine = claim;
+  gateBusy(true);
   socket.emit(mine.ev, mine.p, (r) => {
     if(!r.ok){
       if(claim !== mine) return;
-      claim = null;
+      claim = null; gateBusy(false);
       return gateError(r.error);
     }
     claim = null;
@@ -387,13 +391,13 @@ function act(ev, p, done = ack){
     if(r.ok && !late && states === n) rejoin();
   });
 }
-function emitA(ev, p){ act(ev, p); }
+const emitA = (ev, p) => emitOnce(ev, p);
 // لمسةٌ واحدة = رسالةٌ واحدة: الزرّ ينتظر ردّ الخادم، والرفض يُبقي الاختيار كما هو ليُعدَّل أو يُعاد [A3][F2]
 const inFlight = new Set();
-function emitOnce(ev, p){
+function emitOnce(ev, p, done = ack){
   if(inFlight.has(ev)) return toast(HOLD);
   inFlight.add(ev);
-  if(!act(ev, p, (r) => { inFlight.delete(ev); unhold(); ack(r); paint(); })) inFlight.delete(ev);
+  if(!act(ev, p, (r) => { inFlight.delete(ev); unhold(); done(r); paint(); })) inFlight.delete(ev);
   paint();
 }
 
@@ -693,9 +697,10 @@ function useGo(){
   const payload = id === 'herbalist' ? {fromId: a[0], toId: b[0]} : id === 'spiritualist' ? {targetIds: a, receiverId: b[0]}
     : {targetId: a[0], targetIds: a, ltId: a[0]};
   close();
-  if(inFlight.has('character:activate')) return;
-  inFlight.add('character:activate');
-  if(!act('character:activate', payload, (r) => { inFlight.delete('character:activate'); unhold(); cardAck(r); if(!r?.ok && !r?.lost && UI.tab === 'me' && ME.yourCardNow?.usable && !UI.sheet) return open('use'); paint(); })) inFlight.delete('character:activate');
+  emitOnce('character:activate', payload, (r) => {
+    cardAck(r);
+    if(!r?.ok && !r?.lost && UI.tab === 'me' && ME.yourCardNow?.usable && !UI.sheet) open('use');
+  });
 }
 
 /* ---------- الرسم: كل قطعة تتبدّل لحالها، واللي ما تغيّر ما يتلمس ---------- */
@@ -984,12 +989,7 @@ function actChar(){
   const v = x => document.getElementById(x)?.value;
   const payload = {targetId: v('chT'), targetIds: [v('chT'), v('chT2')], receiverId: v('chR') || ME.yourId,
     ltId: v('chT'), fromId: v('chT'), toId: v('chT2')};
-  act('character:activate', payload, (r) => {
-    cardAck(r);
-    if(r.lost) return;
-    if(r && r.ok) picks = {};
-    paint();
-  });
+  emitOnce('character:activate', payload, (r) => { cardAck(r); if(r?.ok && !r.lost) picks = {}; });
 }
 
 /* ---------- لوحة المرحلة: منطق المراحل كما هو حرفيًا ---------- */
@@ -1372,10 +1372,10 @@ function deny(){
 }
 function tsDecide(discard){ emitOnce('player:telescope_decide', {discard}); }
 function archivistResp(accept){
-  act('archivist:respond', {accept});
+  emitOnce('archivist:respond', {accept});
   paint();
 }
-function lookoutDecide(d){ act('character:activate', {decide: d}, (r) => { ack(r); if(r?.notice) toast(say(r.notice).text); }); }
+function lookoutDecide(d){ emitOnce('character:activate', {decide: d}, (r) => { ack(r); if(r?.notice) toast(say(r.notice).text); }); }
 function gunsStash(){
   const alloc = {};
   [val('gs1'), val('gs2'), val('gs3')].forEach(id => { if(id) alloc[id] = (alloc[id] || 0) + 1; });
