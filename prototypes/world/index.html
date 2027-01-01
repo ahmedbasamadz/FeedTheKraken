@@ -2,62 +2,109 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<title>عالم أطعم الكراكن: السفينة</title>
+<title>أطعم الكراكن: العالم</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
-:root{color-scheme:dark;--bone:#fbf1dc;--red:#d2322d;--navy:#04203a}
-*{box-sizing:border-box}
-html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--navy);color:var(--bone);font:500 17px/1.6 "IBM Plex Sans Arabic",system-ui,sans-serif}
-#view{position:fixed;inset:0;background:linear-gradient(#0a4c95 30%,#0b76c9 56%,#06566f 60%,#04203a)}
-canvas{display:block;width:100%;height:100%;opacity:0;transition:opacity .9s;touch-action:none;cursor:grab;outline-offset:-6px}
+@font-face{font-family:Rakkas;src:url(vendor/fonts/rakkas-arabic.woff2) format("woff2");font-display:block}
+@font-face{font-family:Plex;font-weight:600;src:url(vendor/fonts/plex-600-arabic.woff2) format("woff2");font-display:swap}
+/* لونين فقط للواجهة */
+:root{color-scheme:light;--plum:#1a1128;--bone:#f4e7ca;--ease:cubic-bezier(.16,1,.3,1)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--plum);color:var(--bone);font:600 17px/1.5 Plex,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+#view{position:fixed;inset:0;background:linear-gradient(#3f86cf,#6fb2e2 42%,#0f5fa6 46%,#0a3f86)}
+canvas{display:block;width:100%;height:100%;opacity:0;transition:opacity .9s;touch-action:none;cursor:grab}
 .ok canvas{opacity:1}
-canvas:focus-visible{outline:3px solid var(--bone)}
-#hint{position:fixed;inset-inline:0;bottom:max(26px,env(safe-area-inset-bottom));margin:auto;width:max-content;max-width:88vw;padding:8px 20px;background:var(--navy);color:var(--bone);border-radius:999px;pointer-events:none;transition:opacity .6s}
+#veil{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(120% 90% at 50% 20%,#d9f6f5,#7fd0de 60%,#2b7fae)}
+:focus-visible{outline:3px solid var(--bone);outline-offset:3px;box-shadow:0 0 0 3px var(--plum)}
+h1{position:fixed;top:max(18px,env(safe-area-inset-top));inset-inline:0;margin:0 auto;width:max-content;color:var(--plum);font:400 clamp(50px,17.5vw,92px)/1.25 Rakkas,serif;pointer-events:none;transition:opacity .7s,transform .9s var(--ease)}
+#eye{position:absolute;width:.25em;height:.25em;transform:translate(-50%,-50%);overflow:visible;opacity:0}
+#eye.on{opacity:1}
+.deep h1{opacity:0;transform:translateY(-34px)}
+#bar{position:fixed;inset-inline:0;bottom:max(22px,env(safe-area-inset-bottom));display:grid;justify-items:center;gap:12px;pointer-events:none}
+#hint{padding:5px 18px;border-radius:99px;background:var(--plum);color:var(--bone);font-size:15px;transition:opacity .6s}
 #hint.off{opacity:0}
-@media (prefers-reduced-motion:reduce){canvas,#hint{transition:none}}
+#go{pointer-events:auto;touch-action:manipulation;min-height:60px;min-width:236px;padding:0 34px;border:0;border-radius:99px;background:var(--plum);color:var(--bone);font:600 20px/1 Plex,system-ui,sans-serif;cursor:pointer;transition:background .5s,color .5s,transform .25s var(--ease)}
+#go:active{transform:scale(.96)}
+.deep #go{background:var(--bone);color:var(--plum)}
+@media (min-width:760px){h1{inset-inline:auto max(4vw,28px);margin:0;font-size:clamp(84px,9.4vw,150px)}#bar{bottom:30px}}
+@media (orientation:landscape) and (max-height:480px){h1{font-size:56px;inset-inline:auto 24px;margin:0}#bar{bottom:12px;gap:6px}#go{min-height:50px}}
+@media (prefers-reduced-motion:reduce){canvas,#hint,#go,h1{transition-duration:.01s}}
 </style>
 </head>
 <body>
-<div id="view"><canvas id="gl" tabindex="0" role="img" aria-label="سفينة شراعية براية حمراء على بحر الظهيرة وخلفها جزيرة. لفها بإصبعك أو بأسهم الكيبورد"></canvas></div>
-<div id="hint" role="status">السفينة جاية…</div>
+<div id="view"><canvas id="gl" tabindex="0" role="img" aria-label="سفينة شراعية براية حمراء على بحر الظهيرة وخلفها جزيرة. لفها بإصبعك وقرّب بإصبعين، أو بالأسهم وزائد وناقص"></canvas></div>
+<div id="veil"></div>
+<h1 id="h1" aria-label="أطعم الكراكن"><span aria-hidden="true">أطعم الكراک<span id="noon">ں</span></span><svg id="eye" viewBox="-10 -10 20 20" aria-hidden="true"><circle r="10" fill="#f4e7ca" stroke="#1a1128" stroke-width="2.6"/><ellipse id="pupil" rx="2.4" ry="6.6" fill="#1a1128"/></svg></h1>
+<div id="bar"><div id="hint" role="status">السفينة جاية…</div><button id="go" type="button" hidden>انزل تحت الماء</button></div>
 <script src="vendor/three.r128.min.js"></script>
 <script src="vendor/GLTFLoader.r128.js"></script>
 <script src="vendor/meshopt_decoder.js"></script>
 <script src="world.js"></script>
 <script>
 {
-const $=i=>document.getElementById(i),calm=matchMedia('(prefers-reduced-motion:reduce)').matches,cv=$('gl');
-const mix=(a,b,k)=>a+(b-a)*k,cl=(v,a,b)=>Math.min(Math.max(v,a),b),V=()=>new THREE.Vector3();
-/* ---------- الإصبع: يمين ويسار يلف حول السفينة، وفوق وتحت يرفع الكاميرا ---------- */
-let az=0,el=0,va=0,ve=0,drag=null,id=null;const EL=[-.05,1.05];
-cv.addEventListener('pointerdown',e=>{if(id!==null)return;id=e.pointerId;cv.setPointerCapture(id);drag=[e.clientX,e.clientY];va=ve=0;cv.style.cursor='grabbing'});
-cv.addEventListener('pointermove',e=>{if(e.pointerId!==id)return;const k=5.2/Math.min(innerWidth,900);va=(e.clientX-drag[0])*k;ve=(e.clientY-drag[1])*k*.55;az+=va;el=cl(el+ve,...EL);drag=[e.clientX,e.clientY];$('hint').classList.add('off')});
-for(const n of['pointerup','pointercancel'])cv.addEventListener(n,e=>{if(e.pointerId!==id)return;id=drag=null;cv.style.cursor='grab'});
-cv.addEventListener('keydown',e=>{const k={ArrowLeft:[-.12,0],ArrowRight:[.12,0],ArrowUp:[0,.08],ArrowDown:[0,-.08]}[e.key];if(k){e.preventDefault();az+=k[0];el=cl(el+k[1],...EL);$('hint').classList.add('off')}});
+const $=i=>document.getElementById(i),calm=matchMedia('(prefers-reduced-motion:reduce)').matches,cv=$('gl'),body=document.body;
+const mix=(a,b,k)=>a+(b-a)*k,cl=(v,a,b)=>Math.min(Math.max(v,a),b),sm=(a,b,v)=>{v=cl((v-a)/(b-a),0,1);return v*v*(3-2*v)},V=()=>new THREE.Vector3(),hint=()=>$('hint').classList.add('off');
+/* ---------- العين في العنوان ---------- */
+function eye(){const n=$('noon').getBoundingClientRect(),q=$('h1').getBoundingClientRect(),f=parseFloat(getComputedStyle($('h1')).fontSize),e=$('eye');e.style.left=n.left-q.left+n.width*.47+'px';e.style.top=n.top-q.top+n.height*.5-f*.1+'px';e.classList.add('on')}
+document.fonts.load('60px Rakkas','أطعم').then(()=>{eye();new ResizeObserver(eye).observe($('h1'))});
+const look=e=>{const r=$('eye').getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,a=Math.atan2(y,x),d=Math.min(1,Math.hypot(x,y)/200);$('pupil').setAttribute('transform',`translate(${Math.cos(a)*4.4*d} ${Math.sin(a)*2.2*d})`)};
+/* ---------- الأصابع: واحد يلف، واثنين يقرّبون ويبعّدون ---------- */
+const EL=[-.05,1.05],ZR=[.16,1.4];let az=0,el=0,va=0,ve=0,zt=1,z=1,ua=0,ue=0,P=0,vP=0,goal=0,pinch=0;const pt=new Map();
+const zoom=k=>{zt=cl(zt*k,...(goal?[.62,1.3]:ZR));hint()};
+const turn=(x,y)=>{if(goal||P>.25){ua=cl(ua+x*.45,-.75,.75);ue=cl(ue+y*.45,-.32,.34)}else{az+=x;el=cl(el+y,...EL)}};
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);pt.set(e.pointerId,[e.clientX,e.clientY]);va=ve=0;pinch=0;cv.style.cursor='grabbing'});
+cv.addEventListener('pointermove',e=>{look(e);const p=pt.get(e.pointerId);if(!p)return;const dx=e.clientX-p[0],dy=e.clientY-p[1];p[0]=e.clientX;p[1]=e.clientY;
+  if(pt.size===2){const[a,b]=[...pt.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch>0&&d>8)zoom(pinch/d);pinch=d;return}
+  if(pt.size>2)return;const k=4.4/Math.min(innerWidth,900);va=dx*k;ve=dy*k*.6;turn(va,ve);hint()});
+for(const n of['pointerup','pointercancel','lostpointercapture'])cv.addEventListener(n,e=>{if(pt.delete(e.pointerId)){pinch=0;va=pt.size?0:va;ve=pt.size?0:ve;if(!pt.size)cv.style.cursor='grab'}});
+addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(cl(e.deltaY*(e.deltaMode?18:1),-160,160)*(e.ctrlKey?.008:.0016)))},{passive:false});
+for(const n of['gesturestart','gesturechange'])addEventListener(n,e=>e.preventDefault(),{passive:false}); // سفاري
+cv.addEventListener('keydown',e=>{const k={ArrowLeft:[-.14,0],ArrowRight:[.14,0],ArrowUp:[0,.1],ArrowDown:[0,-.1]}[e.key];if(k){e.preventDefault();turn(...k);hint()}else if('+=-_'.includes(e.key))zoom('+='.includes(e.key)?.86:1.16)});
+/* ---------- الغوص ---------- */
+function dive(d){goal=d;body.classList.toggle('deep',!!d);$('go').textContent=d?'ارجع للسطح':'انزل تحت الماء';zt=1;hint();va=ve=0;if(calm){$('veil').style.transition='opacity .25s';$('veil').style.opacity=1;setTimeout(()=>{P=d;ua=ue=0;$('veil').style.opacity=0},260)}}
+$('go').onclick=()=>dive(goal?0:1);
 
-let R,cam,world,T=0,last=0,slow=0,frames=0,dpr=Math.min(devicePixelRatio||1,2);const A=V(),L=V();
-function shot(w,h){const a=w/h,wide=a>1.1,th=(wide?.62:.84)+az+(calm||az?0:Math.sin(T*.09)*.05),ph=.075+el,D=wide?64:cl(46/a,58,112)*(1+.14*Math.cos(th)**2);
-  L.set(wide?1.2:2,wide?11.6:11.5,0);A.set(Math.sin(th)*Math.cos(ph),Math.sin(ph),-Math.cos(th)*Math.cos(ph)).multiplyScalar(D).add(L);A.y=Math.max(A.y,2.6);
-  cam.position.copy(A);cam.aspect=a;cam.fov=36;cam.setViewOffset(w,h,0,h*(wide?-.02:-.01),w,h);cam.lookAt(L)}
-function frame(now){const raw=(now-(last||now))/1000,dt=Math.min(raw,.05);last=now;if(!calm)T+=dt;
-  if(!drag){az+=va;el=cl(el+ve,...EL);const f=Math.exp(-4*dt);va*=f;ve*=f}
+let R,cam,world,T=0,last=0,slow=0,frames=0,wet=null,splash=0,dpr=Math.min(devicePixelRatio||1,2);const A=V(),L=V(),B=V(),M=V();
+// أقرب مسافة مسموحة: خارج صندوق السفينة بأشرعتها، في أي اتجاه
+function keepOut(o,d){const x=d.x>0?(21.5-o.x)/d.x:(-17-o.x)/d.x,y=d.y>0?(34-o.y)/Math.max(d.y,1e-3):1e9,w=d.z>0?(7.5-o.z)/d.z:(-7.5-o.z)/d.z;return Math.min(Math.abs(x)||1e9,y,Math.abs(w)||1e9)+4}
+// محطات النزول حول السفينة: تقدّم، نصف قطر، ارتفاع، ثم وين نطالع
+const K=[[.16,27,3.4,6,0,0],[.30,23,-5,.5,0,0],[.50,24,-13.5,-1,0,1],[.72,22,-26,-23,-.6,4],[1,18.5,-36.4,-42.2,BONES.x,BONES.z]];
+function path(q){let i=0;while(i<K.length-2&&q>K[i+1][0])i++;const a=K[Math.max(0,i-1)],b=K[i],c=K[i+1],d=K[Math.min(K.length-1,i+2)],t=cl((q-b[0])/(c[0]-b[0]),0,1),h=j=>{const m=(c[j]-a[j])/(c[0]-a[0]||1)*(c[0]-b[0]),n=(d[j]-b[j])/(d[0]-b[0]||1)*(c[0]-b[0]),u=t*t,w=u*t;return(2*w-3*u+1)*b[j]+(w-2*u+t)*m+(3*u-2*w)*c[j]+(w-u)*n};return[1,2,3,4,5].map(h)}
+function shot(w,h){const a=w/h,wide=a>1.1,th=(wide?.62:.84)+az+(calm||az||P?0:Math.sin(T*.09)*.05),ph=.075+el;
+  const near=sm(.95,.3,z);L.set(mix(wide?1.2:2,1.5,near),mix(wide?11.8:12.4,7.5,near),0);M.set(Math.sin(th)*Math.cos(ph),Math.sin(ph),-Math.cos(th)*Math.cos(ph));
+  const far=wide?64:cl(46/a,58,112)*(1+.14*Math.cos(th)**2);A.copy(M).multiplyScalar(Math.max(far*z,keepOut(L,M))).add(L);A.y=Math.max(A.y,2.6);let fov=36,oy=wide?-.02:-.012;
+  if(P>0){const[r,y,ty,tx,tz]=path(Math.max(P,K[0][0])),side=wide?.42:.78,turnIn=sm(0,K[0][0]*1.15,P),base=th-Math.round((th-side)/6.2832)*6.2832,t2=mix(base,side,turnIn)+ua*sm(.2,.5,P),deep=sm(.72,1,P),rr=Math.max(r*(wide?1:mix(1.28,1.06,deep))*mix(1,z,sm(.2,.4,P)),12),cx=mix(0,BONES.x,deep),cz=mix(0,BONES.z,deep);
+    B.set(cx+Math.sin(t2)*rr*Math.cos(ue*.6),cl(y+ue*rr*.55,BED+3.2,40),cz-Math.cos(t2)*rr*Math.cos(ue*.6));
+    // قبل الماء: نلف حول السفينة بقوس، وما نقطع من داخلها
+    const s0=Math.hypot(A.x,A.z),yy=mix(A.y,B.y,turnIn),rad=mix(s0,Math.hypot(B.x-cx,B.z-cz),turnIn);A.set(cx+Math.sin(t2)*rad,yy,cz-Math.cos(t2)*rad);if(P>K[0][0]*1.15)A.copy(B);
+    M.set(tx,ty+ue*-3,tz);L.lerp(M,turnIn);fov=mix(36,wide?46:60,sm(.1,.34,P));oy=mix(oy,wide?0:.03,turnIn)}
+  cam.position.copy(A);cam.aspect=a;cam.fov=fov;cam.setViewOffset(w,h,0,h*oy,w,h);cam.lookAt(L);world.aimFlag(Math.atan2(A.x,-A.z))}
+function draw(w,h,dt){shot(w,h);const sea=world.waveY(cam.position.x,cam.position.z,T)*(P>0?1:.6),uw=cam.position.y<sea-.05;
+  if(uw!==wet){if(wet!==null&&!calm){splash=1;if(uw)world.U.burst.value=1}wet=uw;R.shadowMap.autoUpdate=!uw}
+  world.mood(uw,-cam.position.y);world.U.burst.value*=Math.exp(-.75*dt);world.under.userData.px.value=h/2/Math.tan(cam.fov*.00872665);
+  splash*=Math.exp(-3.6*dt);if(!calm)$('veil').style.opacity=(splash*.85).toFixed(3);world.step(T);R.render(world.scene,cam)}
+function frame(now){const raw=(now-(last||now))/1000,dt=Math.min(raw,.08);last=now;if(!calm)T+=dt;
+  if(!pt.size){const f=Math.exp(-4*dt);if(Math.abs(va)+Math.abs(ve)>1e-4)turn(va*dt*60,ve*dt*60);va*=f;ve*=f}
+  z=mix(z,zt,1-Math.exp(-9*dt));
+  if(!calm&&P!==goal){const d=goal-P,v=Math.min((goal?mix(.13,.062,sm(.2,.4,P)*sm(.78,.56,P)):.24),Math.abs(d)*1.5+.006)*Math.sign(d);vP=mix(vP,v,1-Math.exp(-3*dt));P=cl(P+vP*dt,0,1);if(Math.abs(goal-P)<.0015){P=goal;vP=0}}
+  if(!goal){ua=mix(ua,0,1-Math.exp(-2.4*dt));ue=mix(ue,0,1-Math.exp(-2.4*dt))}
   const w=cv.clientWidth,h=cv.clientHeight,W=Math.round(w*dpr),H=Math.round(h*dpr);if(cv.width!==W||cv.height!==H){R.setPixelRatio(1);R.setSize(W,H,false)}
-  shot(W,H);world.step(T,0);R.render(world.scene,cam);
+  draw(W,H,dt);
   if(raw>0&&raw<.5&&++frames>20){slow=mix(slow,raw,.06);if(slow>.026&&dpr>.8){dpr=Math.max(.8,dpr*.86);slow=.017;frames=0}} // الجهاز تعب؟ نخفف الدقة
   if(!document.hidden)requestAnimationFrame(frame);else last=0}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&world)requestAnimationFrame(frame)});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&world){last=0;requestAnimationFrame(frame)}});
 
-const img=new Promise((y,n)=>{const i=new Image;i.onload=()=>y(i);i.onerror=n;i.src=window.ASSET_NORMALS||'waternormals.jpg'});
-const ship=async()=>{const b=window.ASSET_SHIP?Uint8Array.from(atob(window.ASSET_SHIP),c=>c.charCodeAt(0)).buffer:await(await fetch('models/ship/ship.glb')).arrayBuffer();
+const X=window.ASSETS||{},src=f=>X[f]||f,img=f=>new Promise((y,n)=>{const i=new Image;i.onload=()=>y(i);i.onerror=()=>n(new Error(f));i.src=src(f)});
+const ship=async()=>{const u=src('models/ship/ship.glb'),b=u.startsWith('data:')?Uint8Array.from(atob(u.slice(u.indexOf(',')+1)),c=>c.charCodeAt(0)).buffer:await(await fetch(u)).arrayBuffer();
   const g=new THREE.GLTFLoader().setMeshoptDecoder(MeshoptDecoder);return new Promise((y,n)=>g.parse(b,'',r=>y(r.scene),n))};
-(async()=>{try{const[i,s]=await Promise.all([img,ship()]);
+(async()=>{try{const[i,c,w,s]=await Promise.all([img('waternormals.jpg'),img('textures/clouds.webp'),img('textures/water.webp'),ship()]);
   R=new THREE.WebGLRenderer({canvas:cv,antialias:true,powerPreference:'high-performance'});R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=.92;R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
-  const n=new THREE.Texture(i);n.wrapS=n.wrapT=THREE.RepeatWrapping;n.needsUpdate=true;
+  const tx=(i,rep,mip)=>{const t=new THREE.Texture(i);t.wrapS=THREE.RepeatWrapping;t.wrapT=rep?THREE.RepeatWrapping:THREE.ClampToEdgeWrapping;if(!mip){t.generateMipmaps=false;t.minFilter=THREE.LinearFilter}else t.anisotropy=4;t.needsUpdate=true;return t};
   if(matchMedia('(pointer:coarse)').matches)SHIP.shadow=1536;
-  world=makeWorld(THREE,n,s);world.env(R);world.mood(0);cam=new THREE.PerspectiveCamera(36,1,.3,1200);
-  window.__ship={world,R,look(a,e){az=a;el=e;va=ve=0;last=0},get state(){return{az,el,dpr,T}},draw(t){T=t;shot(cv.width,cv.height);world.step(t,0);R.render(world.scene,cam)}};
-  requestAnimationFrame(t=>{frame(t);$('view').classList.add('ok');$('hint').textContent='لف حول السفينة بإصبعك'});
-}catch(e){console.error(e);$('hint').textContent='جهازك ما قدر يعرض السفينة. جرّب متصفح ثاني'}})();
+  world=makeWorld(THREE,tx(i,1,1),s,{clouds:tx(c,0,0),water:tx(w,1,1)});world.env(R);cam=new THREE.PerspectiveCamera(36,1,.3,1200);
+  window.__w={world,R,dive,set(o){if('az'in o)az=o.az;if('el'in o)el=o.el;if('z'in o)z=zt=o.z;if('P'in o){P=goal=o.P;goal=o.P?1:0;body.classList.toggle('deep',!!o.P);$('go').textContent=o.P?'ارجع للسطح':'انزل تحت الماء'}va=ve=0;last=0;splash=0},get state(){return{az,el,z,zt,P,goal,ua,ue,dpr,T,cam:cam.position.toArray()}},draw(t){T=t;draw(cv.width,cv.height,.016);splash=0;$('veil').style.opacity=0;draw(cv.width,cv.height,.016)}};
+  requestAnimationFrame(t=>{frame(t);$('view').classList.add('ok');$('hint').textContent='لف بإصبع، وقرّب بإصبعين';$('go').hidden=false});
+}catch(e){console.error(e);$('hint').textContent='جهازك ما قدر يعرض العالم. جرّب متصفح ثاني'}})();
 }
 </script>
 </body>
