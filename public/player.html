@@ -391,9 +391,9 @@ function emitA(ev, p){ act(ev, p); }
 // لمسةٌ واحدة = رسالةٌ واحدة: الزرّ ينتظر ردّ الخادم، والرفض يُبقي الاختيار كما هو ليُعدَّل أو يُعاد [A3][F2]
 const inFlight = new Set();
 function emitOnce(ev, p){
-  if(inFlight.has(ev)) return;
+  if(inFlight.has(ev)) return toast(HOLD);
   inFlight.add(ev);
-  if(!act(ev, p, (r) => { inFlight.delete(ev); ack(r); paint(); })) inFlight.delete(ev);
+  if(!act(ev, p, (r) => { inFlight.delete(ev); unhold(); ack(r); paint(); })) inFlight.delete(ev);
   paint();
 }
 
@@ -467,6 +467,7 @@ function detectTransitions(){
 function render(){
   if(!S || !ME) return;
   detectTransitions();
+  if(keptFor !== decision()){ kept = {}; keptFor = decision(); }   // قرار جديد: ما يرجع له اختيار قديم
   if(ME.character){ const i = new Image(); i.src = `/cards/${ME.character.id}.png`; }   // تتحمّل بدري، وما تنحط في الصفحة إلا وقت الكشف
   // انتهى سؤالُك (استخدمتَ أو تخطّيت): اختيارُه لا يبقى للسؤال التالي
   if(askedNo && askedNo !== ME.yourQuestion) picks = {};
@@ -475,6 +476,7 @@ function render(){
   paint();
   // [N415] النهاية آخر ما يُعرض: لا نافذة ورقة أو تصويت فوق النتيجة أو بعدها
   if(S.winner){
+    line.length = 0;   // النهاية آخر ما يُعرض: ما يطلع بعدها إعلان قديم
     shownMutiny = S.lastMutiny?.no ?? null; firstPaint = false;
     lastPlayedCardTime = S.lastPlayedCard?.timestamp; lastActivatedCharTime = S.lastActivatedCharacter?.timestamp;
     return renderWin();
@@ -557,6 +559,9 @@ const btn = (t, act, c = '', x = '') => `<button class="b ${c}" type="button" da
 const PEEK = `<button class="b o" type="button" data-peek data-act="peek">${I.eye}<span>اضغط مطوّل وشف</span></button>`;
 // ظهر البطاقة بس. السر ما ينحط في الصفحة إلا وقت الكشف، ولا حتى لونه
 const cov = (key, c = '', fc = '') => `<div class="cov ${c}"><div class="bk">${I.octo}</div><div class="fr ${fc}" data-secret="${key}"></div></div>`;
+// نفس الزر يلغي الجاهزية، فلمستين ورا بعض تلغي اللي قبلها. بعد الضغطة الزر يبهت نص ثانية وشوي، واللاعب يشوفه مقفول
+let readyTill = 0;
+const readyLock = () => inFlight.has('player:toggle_ready') || Date.now() < readyTill ? 'aria-disabled="true"' : '';
 const names = (list, on = [], off = {}) => `<div class="names">${list.map(p => `<button class="nm" type="button" data-act="name" data-id="${esc(p.id)}" aria-pressed="${on.includes(p.id)}" ${off[p.id] ? 'disabled' : ''}>${esc(p.name)}${off[p.id] ? `<small>${off[p.id]}</small>` : ''}</button>`).join('')}</div>`;
 const sound = () => store.get('ftk_sound') === '1';
 const TOG = (t = 'شغّله لو ما فيه تلفزيون') => `<button class="tog" type="button" role="switch" aria-checked="${sound()}" data-act="sound">${I.snd}<span>الصوت من جوالي<small>${t}</small></span><i></i></button>`;
@@ -600,14 +605,14 @@ function lobbyView(){   // 8 إلى 12
   let a;
   if(S.hasNarrator) a = '<p>الراوي هو اللي يبدأ.</p>';
   else if(n < 5) a = btn(n === 4 ? 'ناقصكم واحد على الأقل' : `ناقصكم ${ar(5 - n)} على الأقل`, 'none', '', 'disabled');
-  else if(!mine) a = btn('أنا جاهز', 'ready');
-  else a = `<p>${lost.length ? `ننتظر ${esc(lost.map(p => p.name).join(' و'))} أو ينتهي الحجز.` : 'نبدأ أول ما يجهز الكل.'}</p>${btn('لا، مو جاهز', 'ready', 'q')}`;
+  else if(!mine) a = btn('أنا جاهز', 'ready', '', readyLock());
+  else a = `<p>${lost.length ? `ننتظر ${esc(lost.map(p => p.name).join(' و'))} أو ينتهي الحجز.` : 'نبدأ أول ما يجهز الكل.'}</p>${btn('لا، مو جاهز', 'ready', 'q', readyLock())}`;
   return {key: 'lobby', bare: true, stage: `<p class="lead code-lead">عط ربعك الكود</p><div class="code">${esc(S.code)}</div><ul class="list">${rows}</ul>`, act: TOG() + a};
 }
 function gatherView(){   // 13 إلى 15
   const mine = (S.readyPlayerIds || []).includes(ME.yourId), nar = S.hasNarrator;
   return {key: 'gather', stage: `<h1>شف بطاقتك</h1><p>اسكت، والكل يفتح بنفس الوقت. ${nar ? 'الراوي هو اللي يبدأ الرحلة.' : 'بعدها اضغط جاهز.'}</p>${cov('gather')}`,
-    act: PEEK + (nar ? '' : mine ? btn('لا، مو جاهز', 'ready', 'q') : btn('جاهز', 'ready')), turn: !nar && !mine};
+    act: PEEK + (nar ? '' : mine ? btn('لا، مو جاهز', 'ready', 'q', readyLock()) : btn('جاهز', 'ready', '', readyLock())), turn: !nar && !mine};
 }
 const SEG = () => `<div class="seg">${['فريقك', 'شخصيتك', 'أسرارك'].map((t, i) => `<button type="button" data-act="seg" data-id="${i}" ${UI.seg === i ? 'aria-current="true"' : ''}>${t}</button>`).join('')}</div>`;
 function meView(){   // 16 إلى 22، و74
@@ -653,7 +658,7 @@ const SHEET = {
   use: useSheet,
 };
 function codeSheet(h){   // 7 و87
-  return ['', `<h1>${H(h)}</h1><p>لو غيّرت جوالك أو طفى عليك، هذا الرمز يرجّعك لمكانك. اللي معه الرمز يدخل بدالك، فلا تعطيه أحد. يشتغل مرة وحدة.</p><p>${S?.hasNarrator ? 'ولو ضاع، خذ رمز من الراوي.' : '<b>الغرفة بدون راوي: لو ضاع الرمز، ما فيه طريقة ثانية ترجع.</b>'}</p>${store.broken() ? '<p><b>متصفحك ما يحفظ شيء: لو حدّثت الصفحة، ما ترجع إلا بهالرمز.</b></p>' : ''}${secretBox()}<button class="link" type="button" data-act="code-new">طلّع رمز جديد، والقديم يوقف</button>${btn('تمام', 'close')}`, h];
+  return ['', `<h1>${H(h)}</h1><p>لو غيّرت جوالك أو طفى عليك، هذا الرمز يرجّعك لمكانك. اللي معه الرمز يدخل بدالك، فلا تعطيه أحد. يشتغل مرة وحدة.</p><p>${S?.hasNarrator ? 'ولو ضاع، خذ رمز من الراوي.' : '<b>الغرفة بدون راوي: لو ضاع الرمز، ما فيه طريقة ثانية ترجع.</b>'}</p>${store.broken() ? '<p><b>متصفحك ما يحفظ شيء: لو حدّثت الصفحة، ما ترجع إلا بهالرمز.</b></p>' : ''}${secretBox()}<button class="link" type="button" data-act="code-new" ${inFlight.has('player:new_recovery_code') ? 'aria-disabled="true"' : ''}>طلّع رمز جديد، والقديم يوقف</button>${btn('تمام', 'close')}`, h];
 }
 /* ---------- 21.5: تفعيل الشخصية ---------- */
 function aim(){   // الأسماء اللي يقبلها السيرفر الحين، وكم واحد، لهالخطوة
@@ -672,6 +677,7 @@ function useSheet(){
 }
 function useStart(){
   if(ME.yourLookoutQueued) return toast('بطاقتك تشتغل بعد شوي لحالها.');
+  if(inFlight.has('character:activate')) return toast(HOLD);
   if(!ME.yourCardNow?.usable) return toast('مو وقتها الحين.');
   UI.picks = []; UI.step = 0; open('use');
 }
@@ -689,7 +695,7 @@ function useGo(){
   close();
   if(inFlight.has('character:activate')) return;
   inFlight.add('character:activate');
-  if(!act('character:activate', payload, (r) => { inFlight.delete('character:activate'); cardAck(r); if(!r?.ok && !r?.lost && UI.tab === 'me' && ME.yourCardNow?.usable && !UI.sheet) UI.sheet = 'use'; paint(); })) inFlight.delete('character:activate');
+  if(!act('character:activate', payload, (r) => { inFlight.delete('character:activate'); unhold(); cardAck(r); if(!r?.ok && !r?.lost && UI.tab === 'me' && ME.yourCardNow?.usable && !UI.sheet) return open('use'); paint(); })) inFlight.delete('character:activate');
 }
 
 /* ---------- الرسم: كل قطعة تتبدّل لحالها، واللي ما تغيّر ما يتلمس ---------- */
@@ -697,7 +703,7 @@ const app = $('app'), painted = {};
 const ORDER = ['bar', 'top', 'stage', 'act', 'tabs', 'toast', 'dim'];
 // اختيار من قائمة وما انرسل: يبقى لو اللاعب راح لقسم ثاني ورجع. ينتهي مع القرار نفسه
 let kept = {}, keptFor = '';
-const decision = () => [S.phase, S.round, S.pendingType, S.pendingAction, S.pendingStage, S.captainId, S.voteNo, S.consultantLtPick].join('|');
+const decision = () => [S.phase, S.round, S.pendingType, S.pendingAction, S.pendingStage, S.captainId, S.voteNo].join('|');
 document.addEventListener('change', e => { if(S && e.target.matches?.('select[id]:not([data-pick])')){ if(keptFor !== decision()){ kept = {}; keptFor = decision(); } kept[e.target.id] = e.target.value; } });
 function slot(name, html, at){
   const old = app.querySelector(`:scope > [data-slot="${name}"]`);
@@ -807,10 +813,8 @@ app.addEventListener('keydown', e => {
 });
 
 /* ---------- الضغط ---------- */
-let readyAt = 0;
 const DO = {
-  // نفس الزر يلغي الجاهزية: لمستين ورا بعض ما تنحسب إلا وحدة
-  ready: () => { if(Date.now() - readyAt < 900) return; readyAt = Date.now(); emitOnce('player:toggle_ready'); },
+  ready: () => { readyTill = Date.now() + 600; emitOnce('player:toggle_ready'); setTimeout(() => S && paint(), 620); },
   peek: () => { if(touched){ touched = false; return; } peeking ? cover() : latch(); },   // قارئ الشاشة يضغط بدون لمس
   menu: () => open('menu'), close, 'open-code': () => open('code'), 'open-exit': () => open('exit'), leave: () => leaveGame(),
   tab: id => { cover(); UI.tab = id; if(UI.toast && !UI.toast.news) nextToast(); paint(); },
@@ -826,7 +830,7 @@ let pressed = null;
 document.addEventListener('pointerdown', e => { pressed = e.target; }, true);
 app.addEventListener('click', e => {
   const b = e.target.closest('[data-act]');
-  if(!b || b.disabled || (b.dataset.act === 'dim' && e.target !== b)) return;
+  if(!b || b.disabled || b.getAttribute('aria-disabled') === 'true' || (b.dataset.act === 'dim' && e.target !== b)) return;
   // لمستين ورا بعض على زر داخل النافذة: الثانية تجي على الخلفية، وما تنحسب «قفّل»
   if(b.dataset.act === 'dim') return UI.sheet !== 'first' && pressed === b && Date.now() - sheetAt > 600 && close();
   DO[b.dataset.act]?.(b.dataset.id);
@@ -847,6 +851,9 @@ function showToast(t){
   toastOff = setTimeout(nextToast, line.length ? 3000 : 6000);
 }
 function nextToast(){ clearTimeout(toastOff); UI.toast = null; line.length ? showToast({text: line.shift(), news: true}) : paint(); }
+// ضغط وضغطته الأولى لسا في الطريق: نقول له، ويروح الكلام أول ما يجي الرد
+const HOLD = 'لحظة، اختيارك الأول لسا ينرسل.';
+function unhold(){ if(UI.toast?.text === HOLD) nextToast(); }
 function dropToast(){ if(UI.toast) nextToast(); else if(UI.keep){ UI.keep = null; store.set(notedKey(), Math.max(-1, ...secretsHave) + 1); } }
 
 /* ---------- الكراكن: نفس كود الرئيسية. كل ما قربتوا منه طلعت الأذرع أكثر ---------- */
@@ -1552,7 +1559,7 @@ function copyCode(){
 function newCode(){
   if(inFlight.has('player:new_recovery_code')) return;
   if(!conn.confirmed) return toast('ما فيه نت الحين. جرّب إذا رجع.');
-  inFlight.add('player:new_recovery_code');
+  inFlight.add('player:new_recovery_code'); paint();
   socket.once('disconnect', () => inFlight.delete('player:new_recovery_code'));
   socket.emit('player:new_recovery_code', {}, (r) => {
     inFlight.delete('player:new_recovery_code'); ack(r);
