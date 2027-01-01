@@ -477,8 +477,8 @@ let lastActivatedCharTime = 0, lastPlayedCardTime = 0, winShown = false, supplyW
 const alive = () => S.players.find(p => p.id === ME.yourId)?.alive !== false;
 function detectTransitions(){
   if(S.phase !== 'cult_ritual'){   // كم مراسم باقية: رقم معلن. نقص عن اللي شفناه يعني خلصت مراسم، حتى لو كان مقطوع أو حدّث الصفحة
-    const key = `ftk_rites_${mySeat}`, was = store.get(key);
-    if(was !== null && was !== undefined && S.cultRitualsLeft < Number(was) && !S.winner && alive()){ store.set(ritKey(), 'new'); ritNotice(); }
+    const key = `ftk_rites_${mySeat}`, was = store.get(key) ?? (['lobby', 'pirate_gathering'].includes(S.phase) ? null : '5');   // جوال جديد وسط اللعبة: المراسم 5 من البداية
+    if(was !== null && S.cultRitualsLeft < Number(was) && !S.winner && alive()){ store.set(ritKey(), 'new'); ritNotice(); }
     if(String(S.cultRitualsLeft) !== was) store.set(key, S.cultRitualsLeft);
   }
   const ch = S.lastActivatedCharacter;   // آخر بطاقة تبقى في الحالة لين تنلعب غيرها، فما ينحسب إلا اللي توّه انلعب في هالتمرد
@@ -747,7 +747,7 @@ function askView(){
 }
 const LOOK = 'شف بطاقتك لحالك أول.';
 const asked = () => ME.yourConsultantRepick ? 'repick' : ME.yourQuestion || 0;
-const sawIt = () => looked && askNo === asked() && Date.now() < askAt + 12000;
+const sawIt = () => looked && (!asked() || askNo === asked()) && Date.now() < askAt + 12000;
 
 /* ---------- أحداث الخريطة والورقة: 58 إلى 67 ---------- */
 const MAP_EV = {
