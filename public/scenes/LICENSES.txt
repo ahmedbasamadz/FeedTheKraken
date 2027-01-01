@@ -1,0 +1,18 @@
+رخص المشاهد (لازم يبقى هذا الملف مع المجلد)
+
+المجسمات
+- السفينة والمسدس والسيف والصندوق: Quaternius, Ship Pack / Pirate Pack. CC0 1.0. https://quaternius.com
+- القرصان: Quaternius, Ultimate Animated Character Pack. CC0 1.0. https://quaternius.com
+- الهيكل العظمي: KayKit Skeletons, Kay Lousberg. CC0 1.0. https://kaylousberg.com
+  الألوان معدّلة، والحركات مضغوطة للويب.
+
+الأصوات
+- المؤثرات (كل ملف ما يبدأ بـ m_): مخلوطة من تسجيلات CC0 من Kenney و OpenGameArt و Freesound، عن طريق حزمة game-sound-effects.
+- الموسيقى (كل ملف يبدأ بـ m_): تأليف خاص لهذي اللعبة، معزوف بعينات آلات FluidR3_GM عن طريق midi-js-soundfonts.
+  العينات برخصة Creative Commons Attribution 3.0: https://creativecommons.org/licenses/by/3.0/
+  النسبة المطلوبة: "Instrument samples: FluidR3_GM by Frank Wen, CC BY 3.0, via gleitz/midi-js-soundfonts"
+
+المكتبة
+- three.js r128. MIT. https://github.com/mrdoob/three.js
+
+الخريطة map-clean.webp من خريطة اللعبة نفسها، بدون السفينة المرسومة عليها.

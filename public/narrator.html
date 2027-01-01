@@ -13,6 +13,10 @@
 <link rel="stylesheet" href="/site.css">
 <link rel="stylesheet" href="/sea-stage.css">
 <link rel="stylesheet" href="/narrator.css">
+<!-- خطوط المشاهد بس. خطوط الصفحة ما تغيّرت -->
+<link href="https://fonts.googleapis.com/css2?family=Rakkas&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/scenes/scenes.css">
+<script src="/scenes/scenes.js" defer></script>
 </head>
 
 <body>
@@ -361,7 +365,11 @@ function enterApp(r){
   localStorage.setItem('ftk_narrator_boot', r.boot);
   conn.up(r);
   $('gate').style.display='none'; $('app').style.display='flex';
+  scenesUp();
 }
+// المشاهد: تتحمّل من بداية الغرفة. اللوحة تشتغل بدونها لو ما تحمّلت
+function scenesUp(){ if(mine && window.Scenes && !scenesUp.done){ scenesUp.done=true; Scenes.init({base:'/scenes/',map:'/map.jpg'}); } }
+addEventListener('DOMContentLoaded',scenesUp);
 // أمر من اللوحة: لا يُرسل بلا اتصال مؤكد، ولا يُكرَّر وحده
 function act(ev,p){ conn.act(ev,p||{},(r)=>{ if(!r.lost) ack(r); }); }
 // الغرفة انتهت: البوابة مع السبب، ولا سؤال عنها بعد ذلك

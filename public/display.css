@@ -707,3 +707,10 @@ body {
   .card, .sea-stage::after { backdrop-filter: none; }
   .card { background: var(--ink-800); }
 }
+
+/* ---------- المشاهد ---------- */
+/* زر الصوت: يطلع مع الشاشة بس، ويختفي بعد الضغط */
+#sndBtn { position: fixed; bottom: 1.2rem; inset-inline-end: 1.2rem; z-index: 60; }
+#gate:not([style*="none"]) ~ #sndBtn { display: none; }
+/* «تخطّى» لجوال اللاعب، مو للتلفزيون */
+.scn .skip { display: none; }

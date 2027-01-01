@@ -13,6 +13,10 @@
 <link rel="stylesheet" href="/site.css">
 <link rel="stylesheet" href="/sea-stage.css">
 <link rel="stylesheet" href="/display.css">
+<!-- خطوط المشاهد بس. خطوط الصفحة ما تغيّرت -->
+<link href="https://fonts.googleapis.com/css2?family=Rakkas&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/scenes/scenes.css">
+<script src="/scenes/scenes.js" defer></script>
 </head>
 
 <body>
@@ -142,6 +146,9 @@
   </div>
 </div>
 
+<!-- المتصفح ما يسمح بالصوت إلا بعد ضغطة. يختفي بعدها -->
+<button class="btn btn--primary" id="sndBtn" onclick="soundOn()">شغّل الصوت</button>
+
 <!-- مسرحُ الورقة الملعوبة -->
 <div class="card-stage" id="cardStage" aria-hidden="true"></div>
 
@@ -242,7 +249,11 @@ function openScreen(code,quiet){
   });
 }
 function joinDisplay(){ openScreen($('code').value); }
-function enterScreen(){ $('gate').style.display='none'; $('screen').style.display='flex'; }
+function enterScreen(){ $('gate').style.display='none'; $('screen').style.display='flex'; scenesUp(); }
+// المشاهد: تتحمّل من بداية الغرفة. الشاشة تشتغل بدونها لو ما تحمّلت
+function scenesUp(){ if(screenCode && window.Scenes && !scenesUp.done){ scenesUp.done=true; Scenes.init({base:'/scenes/',map:'/map.jpg',display:true}); } }
+addEventListener('DOMContentLoaded',scenesUp);
+function soundOn(){ window.Scenes?.sound(true); $('sndBtn').remove(); }
 $('code').addEventListener('keydown',e=>{ if(e.key==='Enter') joinDisplay(); });
 
 const conn=FTKConn(socket,{has:()=>!!S,ask:()=>{ if(screenCode) openScreen(screenCode); },say:()=>{}});

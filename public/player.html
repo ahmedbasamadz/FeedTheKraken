@@ -9,6 +9,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rakkas&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="/player.css">
+<link rel="stylesheet" href="/scenes/scenes.css">
+<script src="/scenes/scenes.js" defer></script>
 </head>
 <body>
 <div id="phone">
@@ -277,8 +279,11 @@ function openRecovery(code){
   if(code) $('recCode').value = code;
 }
 let inGame = false;
+// المشاهد: ملفاتها تتحمّل من بداية الغرفة عشان أول مشهد يبدأ على طول. الصفحة تشتغل بدونها لو ما تحمّلت
+function scenesUp(){ if(inGame && window.Scenes && !scenesUp.done){ scenesUp.done = true; Scenes.init({base: '/scenes/', map: '/map.jpg'}); } }
+addEventListener('DOMContentLoaded', scenesUp);
 function enter(){
-  inGame = true;
+  inGame = true; scenesUp();
   $('gate')?.remove();
   if(location.search) history.replaceState(null, '', '/player.html'); // الرابط أدى غرضه: التحديث يرجع إلى المقعد
 }
@@ -1106,7 +1111,7 @@ const DO = {
   menu: () => open('menu'), close, 'open-code': () => open('code'), 'open-exit': () => open('exit'), leave: () => leaveGame(),
   tab: id => { cover(); UI.tab = id; if(UI.toast && !UI.toast.news) nextToast(); paint(); },
   seg: id => { cover(); UI.seg = Number(id); paint(); },
-  sound: () => { store.set('ftk_sound', sound() ? '0' : '1'); paint(); },
+  sound: () => { store.set('ftk_sound', sound() ? '0' : '1'); window.Scenes?.sound(sound()); paint(); },
   use: useStart, 'use-go': useGo, 'use-next': () => { UI.step++; paint(); app.querySelector('.sheet').scrollTop = 0; },
   name: id => { const n = aim()[UI.step].n, was = UI.picks[UI.step] || []; UI.picks[UI.step] = was.includes(id) ? was.filter(x => x !== id) : [...was, id].slice(-n); paint(); },
   'code-show': () => { UI.code = !UI.code; paint(); }, 'code-copy': copyCode, 'code-new': newCode,
@@ -1144,6 +1149,8 @@ const DO = {
   commit: () => emitOnce('player:commit_guns', {count: fist.size, vote: S.voteNo}),
   reveal: () => emitOnce('captain:reveal_mutiny'), resolve: () => emitOnce('captain:resolve_mutiny'), drop: () => emitOnce('captain:resolve_tie', {dropId: sel[0]}),
 };
+// الصوت محفوظ مفتوح من قبل: المتصفح ما يسمح به إلا بعد أول ضغطة في الصفحة
+addEventListener('click', () => { if(sound() && window.Scenes && !Scenes.soundOn) Scenes.sound(true); });
 let pressed = null;
 // الأزرار باهتة لحظة: الشاشة توها تبدّلت أو نافذة توها تقفلت، فضغطة على اللي قبلها ما تنحسب على اللي تحتها
 app.addEventListener('click', e => { if(Date.now() < shutTill || (Date.now() < calmTill && e.target.closest('.act')) || (Date.now() < sheetAt + 450 && e.target.closest('.sheet'))){

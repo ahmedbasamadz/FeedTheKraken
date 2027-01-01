@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>تجربة المشاهد</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rakkas&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="scenes.css">
+<style>body{margin:0;background:#1d1233;color:#f4e7ca;font:400 17px/1.6 "IBM Plex Sans Arabic",sans-serif;padding:20px}h1{font:400 56px/1.1 Rakkas,serif;margin:0 0 16px}div.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;max-width:900px}button{font:inherit;font-weight:600;min-height:52px;border:0;border-radius:6px;background:#f4e7ca;color:#1d1233}#snd{background:none;color:inherit;box-shadow:inset 0 0 0 3px #f4e7ca;margin-bottom:16px;padding:0 18px}</style>
+</head>
+<body>
+<h1>المشاهد</h1><button id="snd">شغّل الصوت</button><div class="g"></div>
+<script src="scenes.js"></script>
+<script>
+const Q=new URLSearchParams(location.search);Scenes.init({base:'./',display:Q.has('display')});
+const V=[['سالم',2],['فهد',1],['ريم',1]],list=[{n:'سالم',f:'sailor'},{n:'ريم',f:'pirate'},{n:'فهد',f:'cult',lead:true},{n:'نورة',f:'sailor'},{n:'لمى',f:'cult',was:'sailor'},{n:'خالد',f:'sailor'},{n:'عبدالرحمن سليمان',f:'pirate'}];
+const titles=[{t:'وجه بريء',n:'ريم',why:'من القراصنة، و٤ مرات في طاقم الملاحة'},{t:'كرسي القبطان',n:'خالد',why:'٣ جولات قبطان'}],rounds=[{r:1,cap:'خالد',capIn:['sailor','pirate'],capPut:'sailor',lt:'ريم',ltIn:['sailor','pirate'],ltPut:'pirate',nav:'سالم',went:'sailor'}];
+const end=(win,x={})=>['ending',{win,list,titles,rounds,onAgain:()=>console.log('again'),onHome:()=>console.log('home'),...x}],sail=(dir,to)=>['sail',{from:[.497,.847],to,dir,who:'فهد',round:'٣',place:'تفتيش غرفة',card:'تلسكوب',depth:.3}];
+const D={'بداية الرحلة':['start',{count:7,captain:'خالد'}],'حركة: شرق':sail('sailor',[.613,.772]),'حركة: غرب':sail('pirate',[.381,.772]),'حركة: شمال':sail('cult',[.497,.711]),'كشف القبضات':['mutinyTable',{old:'خالد',now:null,need:3,votes:V}],'التمرد نجح':['mutinyResult',{old:'خالد',now:'سالم',need:3,votes:V}],'التمرد فشل':['mutinyResult',{old:'خالد',now:null,need:3,votes:[['فهد',1]]}],'بطاقة شخصية':['card',{who:'ريم',card:'المسلّح',on:['سالم']}],'المراسم':['ritual',{}],'تفتيش الغرفة':['cabin',{who:'ريم'}],'نتيجة التفتيش (القبطان)':['cabinResult',{who:'ريم',f:'pirate'}],'الجلد':['flog',{who:'ريم',not:'pirate'}],'قطع اللسان':['tongue',{who:'ريم'}],'الكراكن ياكل':['feed',{who:'خالد'}],'أكل الزعيم':['feed',{who:'فهد',leader:true}],'قفز':['jump',{who:'فهد'}],'آخر خطوة: البحّارة':['lastStep',{near:'sailor'}],'آخر خطوة: القراصنة':['lastStep',{near:'pirate'}],'آخر خطوة: الكراكن':['lastStep',{near:'cult'}],'فوز البحّارة':end('sailor'),'فوز القراصنة':end('pirate'),'فوز الطائفة':end('cult'),'الفضيحة بس':end('cult',{skipWin:true,why:'الكراكن أكل الزعيم'})};
+for(const[t,[n,d]]of Object.entries(D)){const b=document.createElement('button');b.textContent=t;b.dataset.n=t;b.onclick=()=>Scenes.play(n,d).then(r=>{b.dataset.r=r});document.querySelector('.g').append(b)}
+snd.onclick=()=>{Scenes.sound(!Scenes.soundOn);snd.textContent=Scenes.soundOn?'قفّل الصوت':'شغّل الصوت'};
+</script>
+</body>
+</html>
