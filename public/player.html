@@ -1581,7 +1581,7 @@ if($('gateIc')) $('gateIc').innerHTML = I.octo;
 $('joinForm')?.addEventListener('submit', (e) => { e.preventDefault(); join(); });
 $('recForm')?.addEventListener('submit', (e) => { e.preventDefault(); recover(); });
 $('btnHaveCode')?.addEventListener('click', () => openRecovery());
-$('btnOldRoom')?.addEventListener('click', rejoinSaved);
+$('btnOldRoom')?.addEventListener('click', () => { if(claim && socket.connected) return; claim = null; rejoinSaved(); });   // طلب دخول في الطريق: الزر باين مقفول
 $('btnCreate')?.addEventListener('click', createRoom);
 for(const id of ['code', 'name', 'recCode', 'recKey']) $(id)?.addEventListener('input', (e) => e.target.removeAttribute('aria-invalid'));
 size();
