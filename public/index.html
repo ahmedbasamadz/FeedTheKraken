@@ -1,935 +1,361 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-<meta charset="UTF-8">
+<meta charset="utf-8">
+<title>أطعم الكراكن</title>
+<meta name="description" content="سفينة وحدة، ثلاث وجهات، ومحد يقول الصدق. لعبة كذب وخداع من ٥ إلى ١١ لاعب، في جلسة وحدة.">
+<meta name="theme-color" content="#1d1233">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="سفينة واحدة، ثلاث وجهات، ولا أحد يقول الحقيقة. لعبة خداع اجتماعي لـ5–11 لاعبًا حول طاولة واحدة.">
-<meta name="theme-color" content="#0B1726">
-<title>أطعِم الكراكن — لعبة خداع اجتماعي</title>
-
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@600;700;800&family=Noto+Sans+Arabic:wght@400;500;600&family=Aref+Ruqaa:wght@400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/site.css">
-<link rel="stylesheet" href="/sea-stage.css">
-
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rakkas&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap">
 <style>
-/* ============================================================
-   الصفحة الرئيسية
-   ============================================================ */
-
-/* ---------- رابط التخطي ---------- */
-.skip {
-  position: absolute; inset-inline-start: 1rem; top: -100px;
-  z-index: var(--z-toast);
-  background: var(--mist); color: var(--ink-900);
-  padding: 0.6rem 1.2rem; border-radius: var(--r-btn); font-weight: 600;
-  transition: top 200ms var(--ease-out);
+/* الهوية كلها هنا. القاعدة: اللون = فصيل. أي شي ثاني يكون حبر أو عظم */
+:root{
+  color-scheme:dark;
+  --ink:#1d1233; --deep:#130b24; --arm:#f2b21b; --rule:#3f2d63;   /* حبر الكراكن */
+  --bone:#f4e7ca; --soft:#bdaecb;                                  /* عظم وورق */
+  --sailor:#6cbcf5; --pirate:#ff7561; --cult:#f2b21b;              /* الفصائل فقط */
+  --display:"Rakkas",serif;                                        /* بدّلها بخط ثمانية Serif Display */
+  --body:"IBM Plex Sans Arabic",system-ui,sans-serif;              /* بدّلها بخط ثمانية Sans */
+  --ease:cubic-bezier(.16,1,.3,1); --gut:clamp(20px,5vw,80px);
 }
-.skip:focus { top: 1rem; }
-
-/* ---------- الشريط العلوي ---------- */
-.topbar {
-  position: fixed; inset-inline: 0; top: 0;
-  z-index: var(--z-sticky);
-  display: flex; align-items: center; justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-3) max(1.25rem, 4vw);
-  transition: background-color 300ms var(--ease-out), border-color 300ms var(--ease-out);
-  border-bottom: 1px solid transparent;
-}
-.topbar[data-scrolled="true"] {
-  background: color-mix(in oklab, var(--ink-900) 88%, transparent);
-  backdrop-filter: blur(10px);
-  border-bottom-color: var(--ink-600);
-}
-.brand {
-  display: flex; align-items: center; gap: 0.6rem;
-  font-family: var(--font-display); font-size: 1.05rem; font-weight: 600;
-  color: var(--mist); text-decoration: none;
-}
-.brand svg { width: 26px; height: 26px; flex: none; }
-
-/* ---------- الهيرو ---------- */
-.hero {
-  position: relative;
-  min-height: 100svh;
-  display: grid;
-  align-items: end;
-  /* حشوةٌ علوية تحجز مكانَ الشريط الثابت: بدونها يتسلّق النصُّ الطويل
-     فوق الشعار. والهيرو يتمدّد تلقائيًا إن طال المحتوى (min-height لا height). */
-  padding: 7rem max(1.25rem, 4vw) clamp(3rem, 9vh, 6rem);
-  /* لا isolation ولا overflow:hidden — المشهد خرج من هنا إلى مستوى body */
-}
-
-/* المشهد نفسه في ‎/sea-stage.css‎ — عالمٌ واحد ثابت خلف المستند كله */
-/* كل المحتوى فوق العالم */
-main, .topbar, .foot { position: relative; z-index: 1; }
-
-.hero__content { position: relative; z-index: var(--z-content); width: min(100%, 60rem); }
-
-.hero h1 {
-  font-size: var(--fs-display);
-  line-height: 1.18;
-  margin-bottom: var(--space-3);
-}
-.hero h1 .ln { display: block; }
-.hero h1 .accent-s { color: var(--sailor); }
-.hero h1 .accent-p { color: var(--pirate); }
-.hero h1 .accent-c { color: var(--cult); }
-
-.hero__lede {
-  font-size: clamp(1.05rem, 1.55vw, 1.22rem);
-  line-height: 1.95;
-  color: var(--mist-dim);
-  max-width: 52ch;
-  margin-bottom: var(--space-5);
-}
-.hero__lede p + p { margin-top: 0.75em; }
-/* أسماء الفصائل ملوّنة داخل الجملة نفسها: اللون تأكيدٌ لكلمةٍ تُسمّي الفصيل
-   أصلًا، فلا يحمل اللونُ المعنى وحده (شرط عمى الألوان محفوظ). */
-.hero__lede b { font-weight: 600; }
-.f-sailor { color: var(--sailor); }
-.f-pirate { color: var(--pirate); }
-.f-cult   { color: var(--cult); }
-.hero__beat .ln { display: block; }
-.hero__ask { color: var(--mist); font-weight: 500; }
-
-.hero__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
-
-.hero__meta {
-  display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4);
-  margin-top: var(--space-5);
-  font-size: var(--fs-sm); color: var(--mist-mut);
-}
-.hero__meta > * { display: flex; align-items: center; gap: 0.4rem; }
-.live-dot {
-  width: 7px; height: 7px; border-radius: 50%; background: var(--sea-green);
-  box-shadow: 0 0 0 0 color-mix(in oklab, var(--sea-green) 60%, transparent);
-  animation: pulse 2.4s ease-out infinite;
-}
-@keyframes pulse {
-  0%   { box-shadow: 0 0 0 0 color-mix(in oklab, var(--sea-green) 55%, transparent); }
-  70%  { box-shadow: 0 0 0 8px transparent; }
-  100% { box-shadow: 0 0 0 0 transparent; }
-}
-
-/* الشريط العلوي ثابت — بدون هذا تختفي عناوين الأقسام تحته عند التنقل بالروابط */
-section[id] { scroll-margin-top: 5.5rem; }
-
-/* ---------- الرحلة (قصة التمرير) ---------- */
-.voyage { position: relative; padding-block: clamp(4rem, 10vh, var(--space-8)); }
-
-.voyage__head { margin-bottom: var(--space-6); }
-.voyage__head h2 { font-size: var(--fs-h1); margin-bottom: var(--space-3); }
-.voyage__head p { color: var(--mist-dim); max-width: 54ch; }
-.voyage__head .beats { margin-block: 0.7em; color: var(--mist); }
-
-.voyage__grid { display: grid; gap: var(--space-5); }
-
-/* المسرح الملتصق — sticky أصلي، لا تثبيت GSAP (أخف وأسلس) */
-.stage {
-  position: sticky;
-  top: max(12vh, 5rem);
-  /* width صريح ضروري: بدونه يشتقّ المتصفحُ العرضَ من max-height عبر
-     aspect-ratio فيتقلّص المسرحُ عرضًا ويترك نصفَ العمود فارغًا. */
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  max-height: 62vh;
-  background:
-    radial-gradient(80% 70% at 50% 30%, var(--ink-800) 0%, var(--ink-900) 78%);
-  border: 1px solid var(--ink-600);
-  border-radius: var(--r-card);
-  overflow: hidden;
-  display: grid;
-  place-items: center;
-}
-.scene {
-  grid-area: 1 / 1;
-  width: 100%; height: 100%;
-  display: grid; place-items: center;
-  opacity: 0; visibility: hidden;
-  transition: opacity 500ms var(--ease-out), visibility 500ms;
-}
-.scene.is-active { opacity: 1; visibility: visible; }
-
-.chapters { display: grid; gap: clamp(3rem, 22vh, 11rem); }
-.chapter { scroll-margin-top: 30vh; }
-.chapter__no {
-  display: inline-flex; align-items: center; gap: 0.55rem;
-  font-family: var(--font-display); font-size: var(--fs-sm);
-  color: var(--mist-mut); margin-bottom: var(--space-2);
-}
-.chapter__no b {
-  font-size: 1.6rem; font-weight: 700; line-height: 1;
-  color: var(--mist-mut);
-  transition: color 400ms var(--ease-out);
-}
-.chapter.is-active .chapter__no b { color: var(--mist); }
-.chapter h3 {
-  font-size: var(--fs-h2); margin-bottom: var(--space-2);
-  color: var(--mist-dim);
-  transition: color 400ms var(--ease-out);
-}
-.chapter.is-active h3 { color: var(--mist); }
-.chapter p { color: var(--mist-dim); max-width: 48ch; }
-
-/* الأسطر الشعرية القصيرة: كلُّ سطرٍ نبضة، فيبقى كتلةً واحدة بمسافة أقلّ
-   بين أسطرها منها بين الفقرات — كي يُقرأ إيقاعًا لا فقراتٍ مبعثرة. */
-.beats .ln { display: block; }
-.beats { line-height: 1.85; }
-
-.chapter__note {
-  margin-top: var(--space-4);
-  font-family: var(--font-log);
-  font-size: 1.12rem; line-height: 2;
-  color: var(--mist-mut);
-  padding-inline-start: var(--space-3);
-  border-inline-start: 1px solid var(--ink-600);
-}
-.chapter__close {
-  margin-top: var(--space-4);
-  color: var(--mist) !important;
-  font-weight: 500;
-}
-
-/* قائمة الأهوال */
-.perils {
-  list-style: none; padding: 0;
-  margin-top: var(--space-3);
-  display: grid; gap: 0.4rem;
-  max-width: 48ch;
-  color: var(--mist-dim);
-}
-.perils li { display: flex; align-items: baseline; gap: 0.7rem; }
-.perils li::before {
-  content: ""; flex: none;
-  width: 5px; height: 5px; border-radius: 50%;
-  background: var(--cyan);
-  transform: translateY(-0.25em);
-}
-
-@media (min-width: 62rem) {
-  .voyage__grid { grid-template-columns: 1fr 1fr; gap: var(--space-7); align-items: start; }
-}
-@media (max-width: 61.99rem) {
-  /* المسرح يبقى ملتصقًا على الجوال أيضًا — لو صار ثابتًا لبقي على المشهد
-     الأول بينما يقرأ المستخدم الفصل الخامس، وهذا يُفرغ القصةَ من معناها. */
-  /* 32vh لا 40vh: الفصول صارت أطول بعد النصّ الجديد، فالمسرحُ الكبير
-     يخنق مساحةَ القراءة على الشاشة الضيّقة. */
-  .stage { top: 4.5rem; aspect-ratio: 16 / 9; max-height: 32vh; margin-bottom: var(--space-4); }
-  .chapters { gap: clamp(3.5rem, 26vh, 8rem); }
-}
-
-/* ---------- عناصر المشاهد ---------- */
-.gcard {
-  width: clamp(52px, 8vw, 76px); aspect-ratio: 5 / 7;
-  border-radius: 8px;
-  background: linear-gradient(160deg, var(--ink-700), var(--ink-800));
-  border: 1px solid var(--ink-500);
-  display: grid; place-items: center;
-  position: relative;
-}
-.gcard::after {
-  content: ""; position: absolute; inset: 6px;
-  border: 1px dashed color-mix(in oklab, var(--mist-mut) 35%, transparent);
-  border-radius: 4px;
-}
-.gcard--s { background: linear-gradient(160deg, color-mix(in oklab, var(--sailor) 40%, var(--ink-800)), var(--ink-800)); border-color: var(--sailor); }
-.gcard--p { background: linear-gradient(160deg, color-mix(in oklab, var(--pirate) 40%, var(--ink-800)), var(--ink-800)); border-color: var(--pirate); }
-.gcard--c { background: linear-gradient(160deg, color-mix(in oklab, var(--cult)   40%, var(--ink-800)), var(--ink-800)); border-color: var(--cult); }
-
-.row { display: flex; gap: var(--space-2); align-items: center; justify-content: center; flex-wrap: wrap; }
-.stack { display: grid; gap: var(--space-3); justify-items: center; }
-.scene-cap {
-  font-size: var(--fs-sm); color: var(--mist-mut); text-align: center;
-  max-width: 30ch;
-}
-
-/* لاعبون كنقاط */
-.seat {
-  width: 40px; height: 40px; border-radius: 50%;
-  background: var(--ink-700); border: 1px solid var(--ink-500);
-  display: grid; place-items: center;
-  font-size: 0.8rem; color: var(--mist-dim);
-  position: relative;
-}
-.seat[data-badge]::after {
-  content: attr(data-badge);
-  position: absolute; inset-block-end: -1.55rem; inset-inline: -0.5rem;
-  font-size: 0.68rem; color: var(--mist); white-space: nowrap; text-align: center;
-}
-.seat.is-lt  { border-color: var(--mist); color: var(--mist); }
-.seat.is-nav { border-color: var(--mist); color: var(--mist); }
-.seat.is-cap { border-color: var(--mist); background: var(--mist); color: var(--ink-900); font-weight: 600; }
-
-/* مسدسات */
-.guns { display: flex; gap: 4px; }
-.gun { width: 8px; height: 18px; border-radius: 2px; background: var(--mist-mut); }
-.gun.is-out { background: var(--pirate); }
-
-.tally {
-  font-family: var(--font-display); font-size: 2.6rem; line-height: 1;
-  color: var(--mist);
-}
-.tally small { font-size: 0.9rem; color: var(--mist-mut); display: block; font-family: var(--font-ui); }
-
-/* الوجهات الثلاث */
-.dests { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); width: min(100%, 30rem); }
-.dest {
-  padding: var(--space-3) var(--space-2); border-radius: var(--r-card);
-  border: 1px solid currentColor; text-align: center;
-  background: color-mix(in oklab, currentColor 10%, transparent);
-}
-.dest b { display: block; font-family: var(--font-display); font-size: 1rem; }
-.dest span { font-size: 0.75rem; color: var(--mist-mut); }
-.dest--s { color: var(--sailor); } .dest--p { color: var(--pirate); } .dest--c { color: var(--cult); }
-
-/* ---------- الشخصيات ---------- */
-.cast { padding-block: clamp(3rem, 8vh, var(--space-7)); overflow: hidden; }
-.cast__head { margin-bottom: var(--space-4); }
-.cast__head h2 { font-size: var(--fs-h2); margin-bottom: var(--space-2); }
-.cast__head p { color: var(--mist-dim); max-width: 52ch; }
-.cast__strip {
-  display: flex; gap: var(--space-3);
-  overflow-x: auto; padding-block: var(--space-2) var(--space-4);
-  scroll-snap-type: x mandatory;
-  scrollbar-width: thin; scrollbar-color: var(--ink-500) transparent;
-}
-.cast__strip img {
-  width: clamp(140px, 20vw, 190px); flex: none;
-  border-radius: 10px; border: 1px solid var(--ink-600);
-  scroll-snap-align: start;
-  transition: transform 260ms var(--ease-out), border-color 260ms var(--ease-out);
-}
-.cast__strip img:hover { transform: translateY(-6px); border-color: var(--mist-mut); }
-
-/* ---------- الدخول ---------- */
-.enter { padding-block: clamp(3rem, 8vh, var(--space-7)) var(--space-7); }
-.enter__head { margin-bottom: var(--space-5); }
-.enter__head h2 { font-size: var(--fs-h1); margin-bottom: var(--space-2); }
-.enter__head p { color: var(--mist-dim); max-width: 52ch; }
-
-.roles { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); align-items: start; }
-.role { display: grid; gap: var(--space-3); }
-.role h3 { font-size: var(--fs-h3); }
-.role p { font-size: var(--fs-sm); color: var(--mist-dim); }
-.role__icon { width: 30px; height: 30px; color: var(--mist-mut); }
-
-.field { display: grid; gap: 0.35rem; }
-.field label { font-size: var(--fs-sm); color: var(--mist-dim); }
-.field input {
-  min-height: 46px;
-  background: var(--ink-900); color: var(--mist);
-  border: 1px solid var(--ink-500); border-radius: var(--r-btn);
-  padding: 0.6rem 0.85rem;
-}
-.field input::placeholder { color: var(--mist-mut); }
-.field input:focus-visible { border-color: var(--mist); }
-#joinCode { text-transform: uppercase; letter-spacing: 0.35em; font-family: var(--font-display); }
-.form-msg { font-size: var(--fs-sm); color: var(--pirate); min-height: 1.4em; }
-
-/* ---------- التذييل ---------- */
-.foot {
-  border-top: 1px solid var(--ink-600);
-  padding-block: var(--space-4);
-  font-size: var(--fs-sm); color: var(--mist-mut);
-}
-.foot p + p { margin-top: var(--space-1); }
-
-/* ---------- ظهور تدريجي (المحتوى مرئي افتراضيًا) ---------- */
-.reveal { opacity: 1; }
-.js .reveal { opacity: 0; transform: translateY(14px); }
-.js .reveal.is-in { opacity: 1; transform: none; transition: opacity 620ms var(--ease-out), transform 620ms var(--ease-out); }
-
-/* حركةُ المشهد تُوقَف في ‎/sea-stage.css‎ — هنا ما يخصّ الصفحة وحدها */
-@media (prefers-reduced-motion: reduce) {
-  .js .reveal { opacity: 1; transform: none; }
-  .live-dot { animation: none; }
-}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:20px}
+body{margin:0;background:var(--ink);color:var(--bone);font:400 17px/1.75 var(--body);overflow-x:clip}
+h1,h2,h3{font-family:var(--display);font-weight:400;margin:0;line-height:1.15;text-wrap:balance}
+h2{font-size:clamp(38px,5.4vw,68px)}p{margin:0;text-wrap:pretty}a{color:inherit}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--bone);outline-offset:4px}
+.go{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:0 30px;border-radius:6px;background:var(--bone);color:var(--ink);font-weight:600;text-decoration:none;transition:transform .5s var(--ease)}
+.go:hover{transform:translateY(-3px)}
+.skip{position:absolute;inset-inline-start:16px;top:-90px;z-index:9;padding:12px 20px;border-radius:6px;background:var(--bone);color:var(--ink);font-weight:600}.skip:focus{top:14px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
-
 <body>
-<a class="skip" href="#enter">تخطَّ إلى الدخول</a>
+<a class="skip" href="#enter">روح للدخول على طول</a>
 
-<header class="topbar" id="topbar">
-  <a class="brand" href="#top">
-    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M12 3c3.3 0 6 2.5 6 5.6 0 2-.9 3.2-1.6 4.3-.5.8-.9 1.4-.9 2.3M12 3C8.7 3 6 5.5 6 8.6c0 2 .9 3.2 1.6 4.3.5.8.9 1.4.9 2.3"
-            stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-      <path d="M9 15.2c0 2.1-.6 3.4-2.2 4.6M15 15.2c0 2.1.6 3.4 2.2 4.6M12 15v6"
-            stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-      <circle cx="9.8" cy="8.4" r="1" fill="currentColor"/>
-      <circle cx="14.2" cy="8.4" r="1" fill="currentColor"/>
-    </svg>
-    أطعِم الكراكن
-  </a>
-  <a class="btn" href="#enter">الدخول</a>
-</header>
+<style>
+.hero{position:relative;isolation:isolate;overflow:clip;min-height:max(100svh,700px);display:grid;padding:0 var(--gut) calc(20px + env(safe-area-inset-bottom,0px));grid-template:auto auto minmax(300px,1fr) auto auto/minmax(0,1fr)}
+#sea{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+nav{display:flex;align-items:center;gap:26px;padding:20px 0;font-size:16px}
+nav svg{width:38px;height:46px;margin-inline-end:auto}
+nav a{text-decoration:none;padding:10px 0;color:var(--soft)}nav a:hover{color:var(--bone)}
+.say{padding-top:2vh;max-width:620px}
+h1{font-size:clamp(66px,19.5vw,104px);line-height:1.02;white-space:nowrap;position:relative;width:max-content}
+h1 span{display:inline}
+#eye{position:absolute;width:.25em;height:.25em;transform:translate(-50%,-50%);overflow:visible}
+.say p{margin-top:14px;font-size:clamp(18px,2vw,23px);line-height:1.6;max-width:25ch}
+.go.two{background:var(--ink);color:var(--bone);box-shadow:inset 0 0 0 3px var(--bone)}
+@media(hover:none){.sm:hover{padding-inline-start:40px!important}}@media(hover:none) and (max-width:760px){.sm:hover{padding-inline-start:0!important}}
+@media(max-width:760px){.me{padding-top:44px!important}}
+/* الأزرار: آخر شيء في الشاشة الأولى، وما تغطي الكراكن */
+.acts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:14px}
+.acts small{display:none}
+.acts .go,.acts .how{min-height:54px;padding:0 4px;font-size:clamp(14px,4.3vw,17px);font-weight:600;border-radius:6px;white-space:nowrap}
+.acts .how{background:var(--ink);border:0;box-shadow:inset 0 0 0 3px var(--rule)}.acts .how:hover{box-shadow:inset 0 0 0 3px var(--bone)}
+@media(min-width:900px){.acts{grid-column:1;grid-row:3;display:flex;flex-wrap:wrap;align-items:center;align-self:center;gap:10px 14px;margin:0}.acts .go,.acts .how{padding:0 26px;font-size:17px}.acts small{display:block;flex-basis:100%;font-size:15px;color:var(--soft)}}
+.play{display:flex;align-items:center;gap:16px;justify-self:center}
+.deck{display:flex;gap:10px;flex:none}
+.nav{position:relative;width:62px;height:86px;border:0;background:none;padding:0;perspective:500px}
+.nav i{position:absolute;inset:0;border-radius:7px;display:grid;place-items:center;backface-visibility:hidden;transition:transform .55s var(--ease);background:var(--bone);color:var(--ink)}
+.nav i svg{width:36px;height:36px}.nav i+i{transform:rotateY(180deg);background:var(--c,var(--bone))}
+.nav.up i{transform:rotateY(-180deg)}.nav.up i+i{transform:none}
+.nav:not(.up):hover i:first-child{transform:translateY(-6px)}
+.nav.gone{opacity:0;transform:translateY(40px);transition:.5s}
+.play p{width:min(215px,48vw);line-height:1.5;font-size:16px;min-height:4.5em;display:flex;align-items:center}
+#again{min-height:48px;border:1.5px solid var(--bone);background:var(--ink);border-radius:6px;padding:0 18px;font-weight:500;margin-block:19px}
+@media(max-width:560px){nav a:nth-of-type(-n+2){display:none}nav{padding:10px 0}.say{padding-top:0}.say p{font-size:clamp(14px,4.7vw,19px);white-space:nowrap;max-width:none;margin-top:10px}.hero{min-height:max(100svh,640px)}.hero .map{min-height:0}.hero{grid-template-rows:auto auto minmax(260px,1fr) auto auto}}
+@media(min-width:900px){
+  .hero{grid-template:auto 1fr auto/minmax(0,.86fr) minmax(0,1.14fr);padding-bottom:34px}
+  nav{grid-column:1/-1}
+  .say{align-self:center;padding:0 0 2vh}
+  h1{font-size:clamp(112px,min(13.2vw,22.500vh),204px);line-height:1.13}h1 span{display:block}
+  .say p{margin-top:22px}
+  .map{grid-column:2;grid-row:2}.play{grid-column:2;grid-row:3}
+}
+</style>
 
-<!-- ============ عالم الرحلة ============
-     على مستوى <body> لا داخل الهيرو: `.hero` عنصرٌ موضَّع بينما `.cast`
-     و`.enter` و`.foot` ليست كذلك، والعناصرُ الموضَّعة تُرسم بعد غير
-     الموضَّعة — فلو بقي المشهد داخله لغطّى نصوصَ تلك الأقسام. -->
-<div class="sea-stage" aria-hidden="true">
-    <!-- البديل مبني أولًا: مشهد كامل يعمل بلا WebGL إطلاقًا -->
-    <div class="fallback" id="fallback">
-      <div class="fallback__sky"></div>
-      <div class="fallback__sea"></div>
-
-      <!-- المطر: خطوط حقيقية، طبقتان بسرعتين -->
-      <svg class="fb-rain" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice">
-        <g class="fb-rain__a" stroke="#a8bfcd" stroke-width="1.1" stroke-linecap="round">
-          <path d="M20 -30l-5 22M74 -52l-5 22M128 -18l-5 22M182 -66l-5 22M236 -34l-5 22M290 -58l-5 22M344 -22l-5 22M50 -80l-5 22M104 -44l-5 22M158 -92l-5 22M212 -28l-5 22M266 -74l-5 22M320 -40l-5 22M374 -86l-5 22"/>
-        </g>
-        <g class="fb-rain__b" stroke="#8ea6b8" stroke-width="0.8" stroke-linecap="round">
-          <path d="M8 -40l-4 16M62 -14l-4 16M116 -70l-4 16M170 -30l-4 16M224 -56l-4 16M278 -20l-4 16M332 -78l-4 16M386 -36l-4 16M36 -62l-4 16M90 -26l-4 16M144 -84l-4 16M198 -48l-4 16M252 -12l-4 16M306 -68l-4 16M360 -32l-4 16"/>
-        </g>
-      </svg>
-
-      <!-- السفينة: سيلويت يتمايل -->
-      <svg class="fb-ship" viewBox="0 0 240 164" aria-hidden="true">
-        <g class="fb-ship__g">
-          <!-- الصواري والصواري الأفقية -->
-          <g fill="#243a52">
-            <rect x="66" y="44" width="3.2" height="66"/>
-            <rect x="117" y="20" width="3.6" height="90"/>
-            <rect x="167" y="52" width="3" height="58"/>
-            <rect x="46" y="47" width="44" height="2.8" rx="1.4"/>
-            <rect x="93" y="23" width="52" height="3" rx="1.5"/>
-            <rect x="147" y="55" width="43" height="2.6" rx="1.3"/>
-            <!-- الحبال -->
-            <path d="M68 46 L26 108M68 46 L110 108M119 22 L74 108M119 22 L164 108M168 54 L136 108M168 54 L206 108"
-                  stroke="#243a52" stroke-width="0.7" fill="none" opacity="0.55"/>
-          </g>
-          <!-- الأشرعة المنتفخة -->
-          <g fill="#7d93aa">
-            <path d="M48 50q20-9 40 0v28q-20-8-40 0z"/>
-            <path d="M95 26q23-10 48 0v34q-23-9-48 0z"/>
-            <path d="M149 58q20-8 39 0v25q-20-7-39 0z"/>
-          </g>
-          <!-- الهيكل -->
-          <path fill="#16283c" d="M16 108h208q-4 22-26 32H58q-26-9-42-32z"/>
-          <path fill="#243a52" d="M20 102h200v7H20z"/>
-          <!-- الفانوس -->
-          <circle cx="212" cy="99" r="3" fill="#f2ede4"/>
-        </g>
-      </svg>
-
-      <div class="fallback__waves">
-        <svg viewBox="0 0 1200 300" preserveAspectRatio="none">
-          <path class="w1" d="M0 118c150-34 260 24 410 12s250-52 400-38 250 56 390 30v178H0Z"/>
-          <path class="w2" d="M0 168c170 30 280-26 430-16s260 46 400 34 250-40 370-16v130H0Z"/>
-          <path class="w3" d="M0 214c190-28 300 30 450 22s270-38 400-26 240 34 350 18v72H0Z"/>
-        </svg>
-      </div>
-
-      <div class="fallback__flash"></div>
-    </div>
-    <canvas id="storm"></canvas>
-</div>
-
-<main id="top">
-
-<!-- ============ الهيرو ============ -->
-<section class="hero">
-  <div class="hero__content">
-    <h1>
-      <span class="ln">سفينةٌ واحدة.</span>
-      <span class="ln">ثلاثُ وجهات.</span>
-      <span class="ln">ولا أحدَ يقول الحقيقة.</span>
-    </h1>
-    <div class="hero__lede">
-      <p>خمسةٌ إلى أحدَ عشرَ لاعبًا حول طاولةٍ واحدة.</p>
-      <p>بينكم <b class="f-sailor">بحّارةٌ</b> يسعون إلى النجاة،
-        و<b class="f-pirate">قراصنةٌ</b> يتربّصون بالسفينة،
-        و<b class="f-cult">أتباعُ الطائفة</b> يعملون في الخفاء.</p>
-      <p class="hero__beat">
-        <span class="ln">كلُّ قرارٍ قد يُغيّر وجهة الرحلة.</span>
-        <span class="ln">وكلُّ كلمةٍ قد تكون كذبة.</span>
-      </p>
-      <p class="hero__beat">
-        <span class="ln">السفينةُ تتحرّك في كلّ جولة...</span>
-        <span class="ln hero__ask">لكن مَن الذي أدار الدفّة حقًّا؟</span>
-      </p>
-    </div>
-    <div class="hero__actions">
-      <a class="btn btn--primary btn--lg" href="#enter">ابدأ الرحلة</a>
-      <a class="btn btn--lg" href="#voyage">كيف تُلعَب؟</a>
-    </div>
-    <div class="hero__meta">
-      <span><span class="live-dot" aria-hidden="true"></span><span id="liveStat">٥–١١ لاعبًا</span></span>
-      <span>٤٥–٩٠ دقيقة</span>
-      <span>حضوريًّا حول طاولة</span>
-    </div>
+<section class="hero" id="top">
+  <canvas id="sea" role="img" aria-label="خريطة إبحار: كراكن ضخم في الشمال، وسفينة في الأسفل، وثلاث وجهات"></canvas>
+  <nav><svg viewBox="0 0 100 120" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="8"><path d="M22 50q0-40 28-40t28 40q0 14-8 20M22 50q0 14 8 20M30 70q-4 22-20 22q-8-1-6-9M42 74q2 30-12 36q-10 2-11-7M70 70q4 22 20 22q8-1 6-9M58 74q-2 30 12 36q10 2 11-7M34 48q16-17 32 0q-16 17-32 0z"/></svg><a href="#voyage">الجولة</a><a href="#who">الفرق</a><a href="#enter">الدخول</a></nav>
+  <div class="say">
+    <h1 id="h1" aria-label="أطعم الكراكن"><span aria-hidden="true">أطعم </span><span aria-hidden="true">الكراک<span id="noon" style="display:inline">ں</span></span>
+      <svg id="eye" viewBox="-10 -10 20 20" aria-hidden="true"><circle r="10" fill="#f2b21b"/><ellipse id="pupil" rx="2.6" ry="7" fill="#130b24"/></svg></h1>
+    <p>سفينة وحدة، ثلاث وجهات، ومحد يقول الصدق.</p>
   </div>
+  <div class="map" id="map"></div>
+  <div class="play"><div class="deck" id="deck"></div><p id="log" aria-live="polite">اقلب بطاقة وشف وين تروح السفينة.</p></div>
+  <div class="acts"><a class="go" href="#enter" data-join>ادخل غرفة</a><a class="go two" href="/narrator.html">أنشئ غرفة</a><button class="how" type="button" data-how>كيف تنلعب؟</button><small>من ٥ إلى ١١ لاعب، في جلسة وحدة</small></div>
 </section>
 
-<!-- ============ الرحلة: خمس خطوات ============ -->
-<section class="voyage" id="voyage">
-  <div class="wrap">
-    <div class="voyage__head reveal">
-      <h2>الرحلة في خمس خطوات</h2>
-      <p>الجولاتُ تتكرّر بالإيقاع نفسه.</p>
-      <p class="beats">
-        <span class="ln">اختيارٌ...</span>
-        <span class="ln">ثمّ شكّ...</span>
-        <span class="ln">ثمّ تمرّد...</span>
-        <span class="ln">ثمّ ملاحة...</span>
-      </p>
-      <p>حتى تبلغ السفينةُ إحدى وجهاتها، وعندها تسقط جميع الأقنعة.</p>
-    </div>
+<style>
+section.b{padding:clamp(70px,10vw,140px) var(--gut)}
+.b>*{max-width:1240px;margin-inline:auto}
+#voyage{background:var(--deep)}
+#voyage ol{list-style:none;padding:0;margin:clamp(36px,5vw,70px) auto 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:relative}
+#voyage ol::before{content:"";position:absolute;top:43px;inset-inline:0 10%;border-top:3px dashed var(--rule)}
+#voyage li{padding-inline-end:26px;position:relative}
+#voyage li svg{display:block;width:88px;height:88px;background:var(--deep);margin-bottom:20px}
+#voyage h3{font-size:30px;margin-bottom:8px}#voyage li p{color:var(--soft);font-size:16px;line-height:1.7}
+.l{fill:none;stroke:var(--bone);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.f{fill:var(--bone)}
+@media(max-width:860px){
+  #voyage ol{grid-template-columns:minmax(0,1fr)}
+  #voyage ol::before{top:20px;bottom:120px;inset-inline:39px auto;border-top:0;border-inline-start:3px dashed var(--rule)}
+  #voyage li{display:grid;grid-template-columns:80px minmax(0,1fr);column-gap:20px;padding:0 0 34px}
+  #voyage li svg{width:80px;height:80px;grid-row:span 2;margin:0}#voyage h3{align-self:end}
+}
+</style>
 
-    <div class="voyage__grid">
-      <!-- المسرح الملتصق -->
-      <div class="stage" id="stage" aria-hidden="true">
-        <!-- ١ الأدوار السرية -->
-        <div class="scene is-active" data-scene="1">
-          <div class="stack">
-            <div class="row">
-              <div class="gcard gcard--s"></div>
-              <div class="gcard gcard--p"></div>
-              <div class="gcard gcard--c"></div>
-            </div>
-            <div class="row">
-              <span class="chip chip--sailor">⚓ بحّار</span>
-              <span class="chip chip--pirate">🏴 قرصان</span>
-              <span class="chip chip--cult">🐙 أتباع الطائفة</span>
-            </div>
-            <p class="scene-cap">ورقتُك وحدك تراها. البقيّةُ ظهورٌ مقلوبة.</p>
-          </div>
-        </div>
-
-        <!-- ٢ تعيين الطاقم -->
-        <div class="scene" data-scene="2">
-          <div class="stack">
-            <div class="row" style="gap:var(--space-3)">
-              <div class="seat is-cap" data-badge="قبطان">ق</div>
-              <div class="seat">٢</div>
-              <div class="seat is-lt" data-badge="ملازم">٣</div>
-              <div class="seat">٤</div>
-              <div class="seat is-nav" data-badge="ملّاح">٥</div>
-              <div class="seat">٦</div>
-            </div>
-            <p class="scene-cap" style="margin-top:var(--space-3)">القبطانُ لا يُبحر وحده — يختار مَن يثق بهما.</p>
-          </div>
-        </div>
-
-        <!-- ٣ سؤال الولاء -->
-        <div class="scene" data-scene="3">
-          <div class="stack">
-            <div class="row" style="gap:var(--space-4)">
-              <div class="guns"><i class="gun is-out"></i><i class="gun is-out"></i><i class="gun"></i></div>
-              <div class="guns"><i class="gun"></i><i class="gun"></i><i class="gun"></i></div>
-              <div class="guns"><i class="gun is-out"></i><i class="gun"></i><i class="gun"></i></div>
-              <div class="guns"><i class="gun"></i><i class="gun"></i><i class="gun"></i></div>
-            </div>
-            <div class="tally">٣ <small>مسدسات مكشوفة — العتبة ٣</small></div>
-            <p class="scene-cap">التمرّدُ نجح. مَن كشفَ الأكثرَ يصير القبطانَ الجديد.</p>
-          </div>
-        </div>
-
-        <!-- ٤ الملاحة السرية -->
-        <div class="scene" data-scene="4">
-          <div class="stack">
-            <div class="row">
-              <div class="gcard" style="opacity:.28"></div>
-              <div class="gcard" style="opacity:.28"></div>
-              <div class="gcard" style="opacity:.28"></div>
-              <div class="gcard gcard--p"></div>
-            </div>
-            <p class="scene-cap">أربعُ أوراق تُسحَب، ثلاثٌ تغرق في الأعماق، وواحدةٌ تنجو وتُحرّك السفينة.
-              ولا أحدَ يعرف مَن رمى ماذا.</p>
-          </div>
-        </div>
-
-        <!-- ٥ الوجهة -->
-        <div class="scene" data-scene="5">
-          <div class="stack">
-            <!-- الترتيب مقصود: في RTL يقع الابنُ الأولُ يمينًا. فالشرق أوّلًا
-                 كي يظهر يمينَ الشاشة والغربُ يسارَها — مطابقًا لجغرافيا اللوح
-                 وللمشهد ثلاثي الأبعاد (بحّار عند X+، قرصان عند X−). -->
-            <div class="dests">
-              <div class="dest dest--s"><b>⚓ شرقًا</b><span>خليج الماء الأزرق</span></div>
-              <div class="dest dest--c"><b>🐙 شمالًا</b><span>الكراكن</span></div>
-              <div class="dest dest--p"><b>🏴 غربًا</b><span>خليج القرمز</span></div>
-            </div>
-            <p class="scene-cap">وجهةٌ واحدة تُنهي كلَّ شيء — ويفوز فصيلٌ كامل معًا.</p>
-          </div>
-        </div>
-      </div>
-
-      <!-- الفصول -->
-      <div class="chapters">
-        <article class="chapter is-active" data-chapter="1">
-          <div class="chapter__no"><b>٠١</b> — قبل الإبحار</div>
-          <h3>تقبّل دورَك السري</h3>
-          <p>يوزّع النظام الأدوار سرًّا.</p>
-          <p class="beats">
-            <span class="ln">قد تكون <b class="f-sailor">بحّارًا</b>...</span>
-            <span class="ln">أو <b class="f-pirate">قرصانًا</b>...</span>
-            <span class="ln">أو <b class="f-cult">قائدَ أتباعِ الطائفة</b>.</span>
-          </p>
-          <p>ترى هويتك على هاتفك وحدك.</p>
-          <p>القراصنة يعرف بعضُهم بعضًا منذ البداية...</p>
-          <p class="beats">
-            <span class="ln">أما الآخرون،</span>
-            <span class="ln">فيبدؤون الرحلة وهم يثقون بالأشخاص الخطأ.</span>
-          </p>
-          <p class="chapter__note">«نصفُ طاقمي غرق في الطريق... أمّا النصفُ الآخر، فيبدو أنّ له خططًا أخرى لسفينتي.»</p>
-        </article>
-
-        <article class="chapter" data-chapter="2">
-          <div class="chapter__no"><b>٠٢</b> — اختيار الطاقم</div>
-          <h3>القبطان يختار</h3>
-          <p>يعيّن القبطانُ ملازمًا وملّاحًا.</p>
-          <p class="beats">
-            <span class="ln">لا يستطيع اختيار نفسه،</span>
-            <span class="ln">ولا اختيار لاعبٍ في الاستراحة.</span>
-          </p>
-          <p class="beats">
-            <span class="ln">من يختاره...</span>
-            <span class="ln">قد يكون أقرب حلفائه.</span>
-            <span class="ln">أو أخطر أعدائه.</span>
-          </p>
-        </article>
-
-        <article class="chapter" data-chapter="3">
-          <div class="chapter__no"><b>٠٣</b> — التمرّد</div>
-          <h3>صوّتوا بالمسدّسات</h3>
-          <p class="beats">
-            <span class="ln">لا تثق بالطاقم؟</span>
-            <span class="ln">تمرّد.</span>
-          </p>
-          <p class="beats">
-            <span class="ln">يُخفي كلُّ لاعب عددًا من مسدّساته داخل قبضته،</span>
-            <span class="ln">ثم تُفتح الأيدي في اللحظة نفسها.</span>
-          </p>
-          <p class="beats">
-            <span class="ln">إذا بلغ مجموعُ الأصوات الحدَّ المطلوب،</span>
-            <span class="ln">يسقط القبطان فورًا.</span>
-          </p>
-          <p class="beats">
-            <span class="ln">وصاحبُ أعلى عددٍ من المسدّسات...</span>
-            <span class="ln">يتسلّم القيادة.</span>
-          </p>
-        </article>
-
-        <article class="chapter" data-chapter="4">
-          <div class="chapter__no"><b>٠٤</b> — الملاحة</div>
-          <h3>الإبحار في الظلام</h3>
-          <p class="beats">
-            <span class="ln">يسحب القبطان بطاقتين.</span>
-            <span class="ln">ويسحب الملازم بطاقتين.</span>
-          </p>
-          <p class="beats">
-            <span class="ln">يتخلّى كلٌّ منهما عن واحدة،</span>
-            <span class="ln">ثم تُخلط البطاقتان المتبقيتان سرًّا.</span>
-          </p>
-          <p class="beats">
-            <span class="ln">يختار الملّاح إحداهما،</span>
-            <span class="ln">وتُكشف الأخيرة...</span>
-            <span class="ln">فتتحرّك السفينة.</span>
-          </p>
-          <p>وخلال الملاحة... يُمنع الكلام.</p>
-          <p class="beats">
-            <span class="ln">لكن بعد كشف البطاقة...</span>
-            <span class="ln">تبدأ الاتهامات.</span>
-            <span class="ln">وتبدأ الأكاذيب.</span>
-          </p>
-        </article>
-
-        <article class="chapter" data-chapter="5">
-          <div class="chapter__no"><b>٠٥</b> — النهاية</div>
-          <h3>عندما تصل السفينة</h3>
-          <p class="beats">
-            <span class="ln">إذا بلغت السفينة الشرق...</span>
-            <span class="ln">انتصر <b class="f-sailor">البحّارة</b>.</span>
-          </p>
-          <p class="beats">
-            <span class="ln">وإذا بلغت الغرب...</span>
-            <span class="ln">انتصر <b class="f-pirate">القراصنة</b>.</span>
-          </p>
-          <p class="beats">
-            <span class="ln">أما إذا وصلت إلى الكراكن...</span>
-            <span class="ln">فقد انتصر <b class="f-cult">أتباع الطائفة</b>.</span>
-          </p>
-          <p class="beats">
-            <span class="ln">وربما...</span>
-            <span class="ln">يكفي أن يُطعَم زعيمُهم للوحش.</span>
-          </p>
-          <p>لكن قبل النهاية ستواجهون:</p>
-          <ul class="perils">
-            <li>تفتيش المقصورات</li>
-            <li>الجلد</li>
-            <li>قطع الألسنة</li>
-            <li>المراسم المظلمة</li>
-            <li>والخيانة التي لا يتوقّعها أحد</li>
-          </ul>
-          <p class="chapter__close">حينها فقط... ستعرفون مَن كان يقول الحقيقة.</p>
-        </article>
-      </div>
-    </div>
-  </div>
+<section class="b" id="voyage">
+  <h2>كل جولة كذبة جديدة</h2>
+  <ol>
+    <li><svg viewBox="0 0 88 88"><circle cx="44" cy="44" r="41" class="l"/><rect x="29" y="21" width="30" height="45" rx="4" class="l"/><path d="M36 44q8-10 16 0q-8 10-16 0z" class="l"/><circle cx="44" cy="44" r="2.6" class="f"/></svg><h3>دورك السري</h3><p>هويتك تطلع لك في جوالك، ومحد غيرك يشوفها.</p></li>
+    <li><svg viewBox="0 0 88 88"><circle cx="44" cy="44" r="41" class="l"/><path d="M19 46q25-36 50 0q-25-11-50 0zM27 52q17-7 34 0M44 33v6M40.500 36h7" class="l"/></svg><h3>القبطان يختار</h3><p>يختار ملازم وملّاح. يمكن معه، ويمكن ضده.</p></li>
+    <li><svg viewBox="0 0 88 88"><circle cx="44" cy="44" r="41" class="l"/><path d="M70 32H34q-6 0-9 6q-5 10-8 22q5 5 10 1q2-11 10-17h33zM42 44q1 9-7 7M37 32q-1-7-8-7" class="l"/></svg><h3>التمرد</h3><p>ترفعون المسدسات مع بعض. لو كفّت، طاح القبطان.</p></li>
+    <li><svg viewBox="0 0 88 88"><circle cx="44" cy="44" r="41" class="l"/><circle cx="44" cy="44" r="25" class="l"/><path d="M44 24l6 20-6 20-6-20z" class="l"/><path d="M44 24l6 20H38z" class="f"/></svg><h3>الملاحة</h3><p>بطاقة وحدة تبقى وتحرّك السفينة. والكلام ممنوع.</p></li>
+    <li><svg viewBox="0 0 88 88"><circle cx="44" cy="44" r="41" class="l"/><path d="M25 30q19-7 38 0q1 27-19 33q-20-6-19-33zM33 41q4-4 8 0M47 41q4-4 8 0M37 52q7 5 14 0" class="l"/></svg><h3>طاحت الأقنعة</h3><p>توصل السفينة، ويفوز فريق كامل مرة وحدة.</p></li>
+  </ol>
+  <p class="more"><button class="go" type="button" data-how>أبي الشرح كامل</button></p>
 </section>
 
-<!-- ============ الشخصيات ============ -->
-<section class="cast">
-  <div class="wrap cast__head reveal">
-    <h2>اثنتان وعشرون شخصية</h2>
-    <p>كلُّ لاعب يحمل بطاقةَ شخصية مقلوبة، يكشفها متى شاء ليقلبَ الطاولة: يسرق مسدّسًا، يُلغي تمرّدًا، يُبدّل الشارات، أو يقرأ ما في أعلى مجموعة الملاحة.</p>
-  </div>
-  <div class="wrap">
-    <div class="cast__strip" id="castStrip" tabindex="0" role="region" aria-label="بطاقات الشخصيات"></div>
-  </div>
+<style>
+#who{display:grid;grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr);gap:40px clamp(30px,6vw,90px);align-items:center;max-width:calc(1240px + 2*var(--gut));margin:auto}
+#who>*{margin:0;width:100%}
+#who>div:first-child p{margin-top:20px;color:var(--soft);max-width:34ch}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(10px,1.6vw,22px)}
+.card{aspect-ratio:5/8;border:0;background:none;padding:0;position:relative;perspective:1100px;text-align:center}
+.card>span{position:absolute;inset:0;border-radius:14px;backface-visibility:hidden;transition:transform .9s var(--ease);display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden}
+.card .bk{background:var(--bone);color:var(--ink)}
+.card .bk::before{content:"";position:absolute;inset:9px;border:2px solid var(--ink);border-radius:8px}
+.card .bk svg{width:56%}
+.card .fr{background:var(--c);color:var(--deep);transform:rotateY(180deg);padding:clamp(8px,1.4vw,20px);justify-content:space-between}
+.card .fr svg{width:min(100%,230px);flex:1;min-height:0}
+.card .fr b{font:400 clamp(24px,3.3vw,46px)/1.15 var(--display)}
+.card .fr em{font-style:normal;font-weight:500;font-size:clamp(13px,1.3vw,17px);line-height:1.5;min-height:3em}
+.card[aria-pressed=true] .bk{transform:rotateY(-180deg)}.card[aria-pressed=true] .fr{transform:none}
+.card:hover .bk{transform:rotateY(-14deg)}.card[aria-pressed=true]:hover .bk{transform:rotateY(-180deg)}
+@media(max-width:860px){#who{grid-template-columns:minmax(0,1fr)}}
+</style>
+
+<section class="b" id="who">
+  <div><h2>مين أنت الليلة؟</h2><p>ثلاث فرق على سفينة وحدة. اقلب البطاقات وشف كل فريق وين يبي يروح. أما اللي جنبك على الطاولة، فما راح تعرفه بهالسهولة.</p></div>
+  <div class="cards" id="cards"></div>
 </section>
 
-<!-- ============ الدخول ============ -->
-<section class="enter" id="enter">
-  <div class="wrap">
-    <div class="enter__head reveal">
-      <h2>اصعد على متن السفينة</h2>
-      <p>يحتاج الأمرُ ثلاثةَ أشياء: جوالٌ لكلِّ لاعب، شاشةٌ مشتركة يراها الجميع، وراوٍ واحد يُدير الجلسة.</p>
-    </div>
+<style>
+#enter{background:var(--bone);color:var(--ink)}
+#enter :focus-visible{outline-color:var(--ink)}
+.doors{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);margin-top:clamp(30px,4vw,56px)!important;border-top:3px solid var(--ink)}
+.doors a{text-decoration:none;padding:30px 0;display:block;transition:padding .5s var(--ease)}
+.doors h3{font-size:clamp(30px,3.2vw,42px)}.doors p{max-width:38ch;margin-top:6px}
+.me{border-inline-end:3px solid var(--ink);padding-inline-end:40px!important;grid-row:span 2;display:flex!important;flex-direction:column;align-items:flex-start;gap:0}
+.me h3{font-size:clamp(54px,7.5vw,104px);line-height:1}.me>p{font-size:19px;margin:16px 0 26px}
+#joinForm{display:grid;gap:8px;width:100%;max-width:440px}#joinForm label{font-weight:600;font-size:16px}
+#joinForm input{font:500 18px var(--body);height:56px;border:3px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);padding:0 16px;margin-bottom:10px;width:100%}#joinForm input::placeholder{color:var(--ink);opacity:.5}
+#joinCode{font-size:26px!important;letter-spacing:.35em;text-transform:uppercase;text-align:center}#joinForm input[aria-invalid=true]{outline:3px solid #b3261e;outline-offset:2px}
+#joinForm .go{background:var(--ink);color:var(--bone);border:0;cursor:pointer}#joinForm #joinMsg{font-size:16px;margin:0;min-height:1.7em;font-weight:500}.more{margin-top:clamp(28px,4vw,54px)!important}.more .go{border:0}
+.doors .back{padding:12px 0;font-size:16px;font-weight:500;text-decoration:underline;text-underline-offset:5px}
+.sm{padding-inline-start:40px!important}.sm+.sm{border-top:3px solid var(--ink)}.sm:hover{padding-inline-start:54px!important}
+footer{background:var(--bone);color:var(--ink);opacity:.999;padding:0 var(--gut) 34px;font-size:15px}footer p{max-width:1240px;margin:auto}
+@media(max-width:760px){.doors{grid-template-columns:minmax(0,1fr)}.me{border:0;padding-inline-end:0!important}.sm{padding-inline-start:0!important;border-top:3px solid var(--ink)}.me .go{width:100%}#joinForm{max-width:none}}
+</style>
 
-    <div class="roles">
-      <!-- لاعب -->
-      <form class="panel role" id="joinForm" novalidate>
-        <svg class="role__icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <rect x="6" y="2" width="12" height="20" rx="2.5" stroke="currentColor" stroke-width="1.5"/>
-          <path d="M10.5 18.5h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-        </svg>
-        <div>
-          <h3>أنا لاعب</h3>
-          <p>جوالُك هو جيبُك السرّي: هويتُك، أوراقُك، ومسدّساتك.</p>
-        </div>
-        <div class="field">
-          <label for="joinCode">كود الغرفة</label>
-          <input id="joinCode" name="code" inputmode="latin" autocomplete="off"
-                 maxlength="4" placeholder="ABCD" required>
-        </div>
-        <div class="field">
-          <label for="joinName">اسمك</label>
-          <input id="joinName" name="name" autocomplete="nickname"
-                 maxlength="20" placeholder="كيف يناديك الطاقم؟" required>
-        </div>
-        <p class="form-msg" id="joinMsg" role="status" aria-live="polite"></p>
-        <button class="btn btn--primary" type="submit">اصعد على المتن</button>
-        <p class="form-msg"><a href="/player.html?recover" style="color:inherit">عندي رمز رجوع لمقعدي</a></p>
+<section class="b" id="enter">
+  <h2>اركب السفينة</h2>
+  <div class="doors">
+    <div class="me"><h3>أنا لاعب</h3><p>جوالك هو جيبك السري: فيه هويتك وأوراقك ومسدساتك.</p>
+      <form id="joinForm" novalidate>
+        <label for="joinCode">كود الغرفة</label><input id="joinCode" name="code" maxlength="4" inputmode="latin" autocomplete="off" aria-describedby="joinMsg" autocapitalize="characters" spellcheck="false" dir="ltr" placeholder="ABCD">
+        <label for="joinName">اسمك</label><input id="joinName" name="name" maxlength="20" autocomplete="nickname" aria-describedby="joinMsg" placeholder="وش ينادونك؟">
+        <button class="go" type="submit">ادخل الغرفة</button><p id="joinMsg" role="status"></p>
       </form>
-
-      <!-- شاشة العرض -->
-      <div class="panel role">
-        <svg class="role__icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <rect x="2.5" y="4" width="19" height="13" rx="2" stroke="currentColor" stroke-width="1.5"/>
-          <path d="M8.5 20.5h7M12 17.5v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-        </svg>
-        <div>
-          <h3>شاشة العرض</h3>
-          <p>افتحها على التلفزيون: الخريطة، موقعُ السفينة، والطورُ الحالي أمام الجميع.</p>
-        </div>
-        <a class="btn" href="/display.html">افتح شاشة العرض</a>
-      </div>
-
-      <!-- الراوي -->
-      <div class="panel role">
-        <svg class="role__icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <rect x="9" y="2.5" width="6" height="11" rx="3" stroke="currentColor" stroke-width="1.5"/>
-          <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5v4M8.5 21.5h7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-        </svg>
-        <div>
-          <h3>لوحة الراوي</h3>
-          <p>ترى كلَّ شيء: الفرقَ الحقيقية والأوراقَ والالتزاماتِ السرّية. وأنت مَن يُنشئ الغرفة.</p>
-        </div>
-        <a class="btn" href="/narrator.html">افتح لوحة الراوي</a>
-      </div>
-    </div>
+      <a class="back" href="/player.html?recover">عندي رمز رجوع لمقعدي</a></div>
+    <a class="sm" href="/narrator.html"><h3>أنشئ غرفة</h3><p>أنت الراوي: تفتح الغرفة، وتعطي ربعك الكود، وتشوف هويات الكل.</p></a>
+    <a class="sm" href="/display.html"><h3>شاشة العرض</h3><p>افتحها على التلفزيون، والكل يشوف الخريطة ووين وصلت السفينة.</p></a>
   </div>
 </section>
+<footer><p>نسخة رقمية خاصة من لعبة <bdi>Feed the Kraken</bdi> نلعبها مع ربعنا. وحقوق اللعبة الأصلية محفوظة لـ <bdi>Funtails</bdi>.</p></footer>
 
-</main>
-
-<footer class="foot">
-  <div class="wrap">
-    <p>نسخة رقمية خاصة من لعبة <span lang="en" dir="ltr">Feed the Kraken</span> — للاستخدام مع الأصدقاء.</p>
-    <p>حقوق اللعبة الأصلية محفوظة لـ <span lang="en" dir="ltr">Funtails</span>.</p>
-  </div>
-</footer>
-
+<style>
+/* الشرح الكامل: يفتح فوق نفس الصفحة */
+#guide{border:0;padding:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;background:var(--bone);color:var(--ink);overscroll-behavior:contain}
+#guide[open]{animation:gin .6s var(--ease)}@keyframes gin{from{transform:translateY(40px);opacity:0}}
+#guide :focus-visible{outline-color:var(--ink)}
+#guide .gt{position:sticky;top:0;z-index:2;background:var(--bone);border-bottom:3px solid var(--ink);display:flex;justify-content:space-between;align-items:center;gap:16px;padding:12px var(--gut)}
+#guide h2{font-size:clamp(32px,4.4vw,54px)}#guide .gt button{min-height:48px;padding:0 20px;border:3px solid var(--ink);border-radius:6px;background:none;font-weight:600}
+#guide ol{list-style:none;margin:0 auto;padding:0 var(--gut);max-width:1000px}
+#guide ol>li{display:grid;grid-template-columns:96px minmax(0,1fr);gap:clamp(16px,3vw,40px);padding:clamp(28px,4vw,48px) 0;border-bottom:3px solid var(--ink)}#guide ol>li:last-child{border:0}
+#guide .ic svg{width:100%;display:block;--bone:var(--ink)}#guide .ic .l{stroke:#1d1233}#guide .ic .f{fill:#1d1233}
+#guide h3{font-size:clamp(32px,4vw,46px)}#guide .ld{font-size:19px;font-weight:500;margin-top:6px}
+#guide ul{margin:14px 0 0;padding-inline-start:22px;display:grid;gap:8px}#guide ul li{padding-inline-start:4px}#guide b{font-weight:600}
+#guide .end{background:var(--ink);color:var(--bone);padding:clamp(36px,5vw,64px) var(--gut) calc(clamp(36px,5vw,64px) + env(safe-area-inset-bottom,0px));display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:14px 20px}#guide .end p{font:400 clamp(30px,4vw,44px)/1.2 var(--display);flex-basis:100%;text-align:center}
+@media(max-width:560px){#guide ol>li{grid-template-columns:60px minmax(0,1fr)}#guide .end .go{flex:1;padding:0 10px}}
+</style>
+<dialog id="guide" aria-labelledby="gh">
+  <div class="gt"><h2 id="gh">كيف تنلعب؟</h2><button type="button" id="gx">قفّل</button></div>
+  <ol><li><div class="ic"><svg viewBox="0 0 88 88"><circle cx="44" cy="44" r="41" class="l"/><path d="M22 52h44q-3 13-13 13H35q-10 0-13-13zM44 52V22M44 25q16 6 15 22H44M40 30q-12 6-13 17h13" class="l"/></svg></div><div><h3>الفكرة</h3><p class="ld">أنتم طاقم سفينة وحدة، من ٥ إلى ١١ لاعب. كل واحد عنده سر في جواله، وكل جولة السفينة تقرّب من وحدة من ثلاث وجهات.</p><ul><li>كل لاعب يدخل من جواله بكود الغرفة.</li><li>الراوي يمشّي اللعبة ويشوف هويات الكل.</li><li>شاشة العرض على التلفزيون، فيها الخريطة والكل يشوفها.</li></ul></div></li><li><div class="ic"><svg viewBox="0 0 88 88"><circle cx="44" cy="44" r="41" class="l"/><rect x="29" y="21" width="30" height="45" rx="4" class="l"/><path d="M36 44q8-10 16 0q-8 10-16 0z" class="l"/><circle cx="44" cy="44" r="2.6" class="f"/></svg></div><div><h3>الفرق الثلاث</h3><p class="ld">اللعبة توزّع الأدوار بالسر، ومحد يشوف هويتك غيرك أنت والراوي.</p><ul><li><b>البحّارة</b> يفوزون لو وصلت السفينة خليج الماء الأزرق، جهة الشرق.</li><li><b>القراصنة</b> يفوزون لو وصلت خليج القرمز، جهة الغرب. ويعرفون بعض من البداية.</li><li><b>الطائفة</b> تفوز لو وصلت السفينة للكراكن، أو لو رميتوا زعيمهم للكراكن.</li></ul></div></li><li><div class="ic"><svg viewBox="0 0 88 88"><circle cx="44" cy="44" r="41" class="l"/><path d="M19 46q25-36 50 0q-25-11-50 0zM27 52q17-7 34 0M44 33v6M40.500 36h7" class="l"/></svg></div><div><h3>القبطان يختار</h3><p class="ld">أول كل جولة، القبطان يختار ملازم وملّاح.</p><ul><li>ما يقدر يختار نفسه.</li><li>ولا يقدر يختار لاعب في الاستراحة.</li><li>اسأله ليش اختارهم. جوابه يفضحه أكثر من اختياره.</li></ul></div></li><li><div class="ic"><svg viewBox="0 0 88 88"><circle cx="44" cy="44" r="41" class="l"/><path d="M70 32H34q-6 0-9 6q-5 10-8 22q5 5 10 1q2-11 10-17h33zM42 44q1 9-7 7M37 32q-1-7-8-7" class="l"/></svg></div><div><h3>التمرد</h3><p class="ld">ما تثق فيهم؟ صوّت بالمسدسات.</p><ul><li>كل لاعب يختار كم مسدس يحط، بدون ما يعلّم أحد.</li><li>بعدها تنكشف الأرقام كلها مرة وحدة.</li><li>لو وصل المجموع للعدد المطلوب، طاح القبطان، واللي حط أكثر يصير القبطان.</li><li>لو ما وصل، تكمّلون عادي.</li></ul></div></li><li><div class="ic"><svg viewBox="0 0 88 88"><circle cx="44" cy="44" r="41" class="l"/><circle cx="44" cy="44" r="25" class="l"/><path d="M44 24l6 20-6 20-6-20z" class="l"/><path d="M44 24l6 20H38z" class="f"/></svg></div><div><h3>الملاحة</h3><p class="ld">هنا تتحرك السفينة، وممنوع أحد يتكلم.</p><ul><li>القبطان يسحب بطاقتين ويرمي وحدة. والملازم يسوي نفس الشيء.</li><li>البطاقتين اللي بقوا ينخلطون، والملّاح يختار وحدة.</li><li>تنكشف البطاقة وتتحرك السفينة.</li><li>الحين تكلموا. وهنا يبدأ الكذب والاتهامات.</li></ul></div></li><li><div class="ic"><svg viewBox="0 0 88 88"><circle cx="44" cy="44" r="41" class="l"/><path d="M25 30q19-7 38 0q1 27-19 33q-20-6-19-33zM33 41q4-4 8 0M47 41q4-4 8 0M37 52q7 5 14 0" class="l"/></svg></div><div><h3>الأحداث والنهاية</h3><p class="ld">الطريق ما يعدّي على خير.</p><ul><li>تفتيش غرف، وجلد، وقطع لسان، وطقوس للطائفة.</li><li>كل لاعب معه شخصية لها قدرة خاصة، ويكشفها في وقتها.</li><li>أول ما توصل السفينة لوجهة، تنكشف الهويات ويفوز فريق كامل.</li></ul></div></li></ol>
+  <div class="end"><p>جاهز تكذب على ربعك؟</p><a class="go" href="#enter" data-join>ادخل غرفة</a><a class="go two" href="/narrator.html">أنشئ غرفة</a></div>
+</dialog>
 <script>
-document.documentElement.classList.add('js');
+{
+const $=i=>document.getElementById(i),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const C={'ink': '#1d1233', 'deep': '#130b24', 'arm': '#f2b21b', 'arm2': '#b97c0e', 'rule': '#3f2d63', 'suck': '#fff0c2', 'bone': '#f4e7ca', 'soft': '#bdaecb', 'sailor': '#6cbcf5', 'pirate': '#ff7561', 'cult': '#f2b21b', 'eye': '#fff6e0', 'dark': '#130b24', 'brow': '#130b24', 'grid': '#2b1d49', 'wave': '#4b3673', 'node': '#bdaecb', 'spot': '#cf8f10'};
 
-const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const $ = (id) => document.getElementById(id);
-const doc = document.documentElement;
+/* ---------- رموز الفصائل ---------- */
+const S='fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"';
+const art={
+ sailor:`<svg viewBox="0 0 100 120" ${S} stroke-width="7"><circle cx="50" cy="20" r="10"/><path d="M50 30v72M32 44h36M14 70q3 32 36 34q33-2 36-34M6 80l8-12 11 9M94 80l-8-12-11 9"/></svg>`,
+ pirate:`<svg viewBox="0 0 100 120" ${S} stroke-width="7"><path d="M14 14q46 24 62 74M86 14q-46 24-62 74M62 96l26-16M38 96l-26-16M78 90l10 18M22 90l-10 18"/></svg>`,
+ cult:`<svg viewBox="0 0 100 120" ${S} stroke-width="7"><path d="M22 50q0-40 28-40t28 40q0 14-8 20M22 50q0 14 8 20M30 70q-4 22-20 22q-8-1-6-9M42 74q2 30-12 36q-10 2-11-7M70 70q4 22 20 22q8-1 6-9M58 74q-2 30 12 36q10 2 11-7"/><path d="M34 48q16-17 32 0q-16 17-32 0z"/><path d="M50 43v10"/></svg>`};
+const info={sailor:['البحّارة','ودّوا السفينة لخليج الماء الأزرق'],cult:['الطائفة','خلّوا الكراكن ياكل السفينة'],pirate:['القراصنة','لفّوها لخليج القرمز']};
+$('cards').innerHTML=['sailor','cult','pirate'].map(k=>`<button class="card" type="button" aria-pressed="false" aria-label="بطاقة: ${info[k][0]}. ${info[k][1]}" style="--c:${C[k]}"><span class="bk">${art.cult}</span><span class="fr">${art[k]}<b>${info[k][0]}</b><em>${info[k][1]}</em></span></button>`).join('');
+$('cards').addEventListener('click',e=>{const b=e.target.closest('.card');if(b)b.setAttribute('aria-pressed',String(b.getAttribute('aria-pressed')!=='true'))});
 
-/* ---------- الشريط العلوي ---------- */
-const topbar = $('topbar');
-const syncTopbar = () => topbar.dataset.scrolled = String(scrollY > 24);
-
-/* ---------- بطاقات الشخصيات ---------- */
-const CARDS = ['agitator','archivist','bosun','chief_cook','consultant','debt_collector',
-  'equalizer','gunslinger','gunsmith','herbalist','instigator','kleptomaniac','lookout',
-  'master_strategist','mentor','minstrel','peacemaker','rabble_rouser','smuggler',
-  'spiritualist','troublemaker'];
-const NAMES = {
-  agitator:'المحرّض', archivist:'الأرشيفي', bosun:'رئيس البحّارة', chief_cook:'الطبّاخ',
-  consultant:'المستشار', debt_collector:'جابي الديون', equalizer:'المُسوّي',
-  gunslinger:'المُسلّح', gunsmith:'صانع السلاح', herbalist:'العشّاب', instigator:'المُهيّج',
-  kleptomaniac:'السارق', lookout:'الرقيب', master_strategist:'الاستراتيجي', mentor:'المُرشد',
-  minstrel:'المنشد', peacemaker:'صانع السلام', rabble_rouser:'مُثير الغوغاء',
-  smuggler:'المُهرّب', spiritualist:'الروحاني', troublemaker:'مُفتعل المشاكل'
-};
-$('castStrip').innerHTML = CARDS.map((c) =>
-  `<img src="/cards/${c}.png" alt="بطاقة ${NAMES[c] || c}" loading="lazy" decoding="async" width="190" height="266">`
-).join('');
-
-/* ---------- نموذج الانضمام ---------- */
-$('joinForm').addEventListener('submit', (e) => {
-  e.preventDefault();
-  const code = $('joinCode').value.trim().toUpperCase();
-  const name = $('joinName').value.trim();
-  const msg = $('joinMsg');
-  if (code.length !== 4) { msg.textContent = 'كود الغرفة أربعةُ أحرف.'; $('joinCode').focus(); return; }
-  if (!name) { msg.textContent = 'اكتب اسمًا يعرفك به الطاقم.'; $('joinName').focus(); return; }
-  msg.textContent = '';
-  location.href = `/player.html?code=${encodeURIComponent(code)}&name=${encodeURIComponent(name)}`;
+/* ---------- الرحلة: كل بطاقة تحرك السفينة خطوة ---------- */
+const ROWS=4,dir={sailor:1,cult:0,pirate:-1},keys=['sailor','pirate','cult'];
+let pos={c:0,r:0},trail=[],ship={c:0,r:0,a:0},sink=0,grip=0,end=null,busy=false;
+const lines={sailor:'على الشرق! البحّارة مبسوطين.',pirate:'على الغرب. مين اللي اختار هذي؟',cult:'على الشمال، رايحين للكراكن.'};
+const fin={sailor:'وصلتوا الماء الأزرق! فازوا البحّارة.',pirate:'وصلتوا القرمز! فازوا القراصنة.',cult:'وصلتوا الكراكن. فازت الطائفة.'};
+const arrow={sailor:'M10 30L30 10M14 10h16v16',cult:'M20 33V8M9 18L20 7l11 11',pirate:'M30 30L10 10M26 10H10v16'};
+function deal(){
+  $('deck').innerHTML=[0,1].map(i=>{const k=keys[Math.random()*3|0];return `<button class="nav" type="button" data-k="${k}" aria-label="بطاقة ملاحة مقلوبة ${i?'ثانية':'أولى'}" style="--c:${C[k]}"><i>${art.cult}</i><i><svg viewBox="0 0 40 40" ${S} stroke-width="4.500"><path d="${arrow[k]}"/></svg></i></button>`}).join('');
+}
+function reset(){pos={c:0,r:0};trail=[];ship={c:0,r:0,a:0};sink=0;end=null;$('log').textContent='اقلب بطاقة وشف وين تروح السفينة.';deal()}
+$('deck').addEventListener('click',e=>{
+  if(e.target.id==='again'){reset();return}
+  const b=e.target.closest('.nav');if(!b||busy||end)return;busy=true;
+  const k=b.dataset.k;b.classList.add('up');[...$('deck').children].forEach(x=>x!==b&&x.classList.add('gone'));
+  trail.push({c0:pos.c,r0:pos.r,k});pos={c:pos.c+dir[k],r:pos.r+1};
+  const last=pos.r===ROWS;if(last)end=pos.c>0?'sailor':pos.c<0?'pirate':'cult';
+  $('log').textContent=last?fin[end]:lines[k];
+  setTimeout(()=>{busy=false;if(last)$('deck').innerHTML='<button id="again" type="button">العب مرة ثانية</button>';else deal();
+    kick()},calm?500:1500);kick();
 });
+deal();
 
-/* ---------- عدد الرحلات النشطة ---------- */
-fetch('/api/stats').then((r) => r.ok ? r.json() : null).then((s) => {
-  if (s && s.rooms > 0) {
-    const n = new Intl.NumberFormat('ar-EG').format(s.rooms);
-    $('liveStat').textContent = s.rooms === 1 ? 'رحلةٌ واحدة مُبحِرة الآن' : `${n} رحلات مُبحِرة الآن`;
-  }
-}).catch(() => {});
+/* ---------- الرسم ---------- */
+const cv=$('sea'),x=cv.getContext('2d');let W=0,H=0,B={},mx=0,my=0;
+const G={}; // وضعية الكراكن والخلفية
+function size(){
+  const h=$('top').getBoundingClientRect(),m=$('map').getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);
+  W=h.width;H=h.height;cv.width=Math.round(W*d);cv.height=Math.round(H*d);x.setTransform(d,0,0,d,0,0);
+  const t=m.top-h.top,cx=m.left-h.left+m.width/2,wide=W>=900;
+  B={cx,t,w:m.width,h:m.height,wide,top:t+m.height*(wide?.35:.43),bot:t+m.height-(wide?34:30)};
+  // الجوال: الراس يبدأ تحت الجملة، والمسار تحت ذقن الكراكن
+  B.head=wide?.13:.40;if(!wide)B.top=t+Math.min(m.height*.74,m.width*1.05)*.70;
+  if(G.flip){const u=Math.min(m.height*.80,m.width*(wide?.95:1.05));B.hy=t+m.height-u*.17;B.bot=t+(wide?56:44);B.top=B.hy-u*.50}
+  B.sx=Math.min(m.width*.108,Math.abs((B.bot-B.top)/ROWS*1.25));B.sy=(B.bot-B.top)/ROWS;B.ay=Math.abs(B.sy);B.u=Math.min(m.height*(wide?1:.74),m.width*(wide?.95:1.05));
+  // العين مكان نقطة النون
+  const n=$('noon').getBoundingClientRect(),q=$('h1').getBoundingClientRect(),f=parseFloat(getComputedStyle($('h1')).fontSize);
+  $('eye').style.left=n.left-q.left+n.width*.47+'px';$('eye').style.top=n.top-q.top+n.height*.5-f*.1+'px';
+}
+const P=(c,r)=>[B.cx+c*B.sx,B.bot-r*B.sy];
 
-/* ---------- الظهور التدريجي + فصول الرحلة ---------- */
-const revealAll = () =>
-  document.querySelectorAll('.reveal').forEach((el) => el.classList.add('is-in'));
-
-if (REDUCED || !('IntersectionObserver' in window)) {
-  revealAll();
-} else {
-  const io = new IntersectionObserver((entries) => {
-    entries.forEach((en) => {
-      if (en.isIntersecting) { en.target.classList.add('is-in'); io.unobserve(en.target); }
-    });
-  }, { rootMargin: '0px 0px -12% 0px' });
-  document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
-  // شبكة أمان: الظهور تحسينٌ لا شرط. لو لم يعمل المراقب (تبويب مخفي،
-  // متصفح بلا واجهة، خطأ ما) يظهر المحتوى بعد ثلاث ثوانٍ على أي حال.
-  setTimeout(revealAll, 3000);
+// ذراع: نمشي خطوة خطوة ونلف بزاوية، والعرض يقل للنهاية
+function arm(sx,sy,a,segs,w0,t,ph,fill,side){
+  const pts=[];let px=sx,py=sy,tot=0;for(const s of segs)tot+=s[0];let gone=0;
+  for(const [len,turn] of segs){const n=Math.max(8,Math.round(len/(B.u*.018)));
+    for(let i=0;i<n;i++){const k=(gone+len*i/n)/tot;pts.push([px,py,a,w0*Math.pow(1-k,.8)+1.2]);
+      a+=turn/n+(Math.sin(t*.7+ph-k*5)*.011+grip*side*-.006)*k;px+=Math.cos(a)*len/n;py+=Math.sin(a)*len/n}gone+=len}
+  x.beginPath();pts.forEach(([p,q,g,w],i)=>{const X=p-Math.sin(g)*w,Y=q+Math.cos(g)*w;i?x.lineTo(X,Y):x.moveTo(X,Y)});
+  for(let i=pts.length;i--;){const[p,q,g,w]=pts[i];x.lineTo(p+Math.sin(g)*w,q-Math.cos(g)*w)}
+  x.closePath();x.fillStyle=fill;x.fill();
+  if(G.line){x.strokeStyle=C.bone;x.lineJoin='round';x.lineWidth=2;x.stroke();x.lineWidth=1;x.beginPath();for(let i=2;i<pts.length-4;i+=1){const[p,q,g,w]=pts[i];if(w<4)break;const k=(side||1)*-1;x.moveTo(p-Math.sin(g)*w*k,q+Math.cos(g)*w*k);x.lineTo(p-Math.sin(g)*w*k*.35,q+Math.cos(g)*w*k*.35)}x.stroke()}
+  if(side){x.fillStyle=C.suck;let run=0;for(let i=5;i<pts.length-3;i++){const[p,q,g,w]=pts[i];run+=Math.hypot(p-pts[i-1][0],q-pts[i-1][1]);
+    if(run>w*1.05+2.5&&w>2.2){run=0;const o=w*.5*side;x.beginPath();x.ellipse(p-Math.sin(g)*o,q+Math.cos(g)*o,w*.34,w*.27,g,0,7);x.fill();if(G.line){x.lineWidth=1.3;x.stroke()}}}}
+}
+function kraken(t){
+  const u=B.u,cx=B.cx,hy=G.flip?B.hy:B.t+u*B.head,F=G.flip?-1:1,b=Math.sin(t*.8)*u*.006,Q=Math.PI;
+  const back=[[-.12,.10,Q*.86,[[.34,-.5],[.3,.9],[.34,3.6]],.036,1],[.12,.10,Q*.14,[[.34,.5],[.3,-.9],[.34,-3.6]],.036,4]];
+  for(const[a,c,h,s,w,p]of back)arm(cx+a*u,hy+c*u*F+b,h*F,s.map(q=>[q[0]*u,q[1]*F]),w*u,t,p,C.arm2,0);
+  const spread=B.wide?1:.86;
+  const front=[
+   [-.13,.02,Q*1.04,[[.34*spread,-.55],[.42,-1.5],[.3,1.3],[.42,5.6]],.058,0,1],
+   [.13,.02,-Q*.04,[[.34*spread,.55],[.42,1.5],[.3,-1.3],[.42,-5.6]],.058,2,-1],
+   [-.10,.13,Q*.80,[[.2,.55],[.3,-1.25],[.34,-4.6]],.046,3,-1],
+   [.10,.13,Q*.20,[[.2,-.55],[.3,1.25],[.34,4.6]],.046,5,1]];
+  for(const[a,c,h,s,w,p,o]of front)arm(cx+a*u,hy+c*u*F+b,h*F,s.map(q=>[q[0]*u,q[1]*F]),w*u,t,p,C.arm,o*F);
+  // الرأس
+  x.fillStyle=C.arm;x.beginPath();x.moveTo(cx-.15*u,hy+.17*u+b);
+  x.bezierCurveTo(cx-.25*u,hy-.02*u,cx-.21*u,hy-.36*u,cx,hy-.38*u);x.bezierCurveTo(cx+.21*u,hy-.36*u,cx+.25*u,hy-.02*u,cx+.15*u,hy+.17*u+b);
+  x.quadraticCurveTo(cx,hy+.25*u+b,cx-.15*u,hy+.17*u+b);x.fill();
+  if(G.line){x.lineWidth=2.4;x.stroke();x.lineWidth=1;x.beginPath();for(let i=0;i<15;i++){const y=hy-.30*u+i*.030*u,e=.205*u*Math.sqrt(Math.max(0,1-((y-hy+.06*u)/(.33*u))**2));x.moveTo(cx+e*.98,y);x.quadraticCurveTo(cx+e*.8,y+.02*u,cx+e*.52,y+.012*u)}x.stroke()}
+  x.fillStyle=C.spot||C.rule;for(const[a,c,r]of[[-.07,-.17,.022],[.03,-.22,.03],[.095,-.13,.016],[-.11,-.09,.012],[-.01,-.11,.011]]){x.beginPath();x.ellipse(cx+a*u,hy+c*u,r*u,r*u*.8,0,0,7);x.fill()}
+  const[sx,sy]=P(ship.c,ship.r),wink=!calm&&t%6.2<.13?.1:1;
+  for(const s of[-1,1]){const ex=cx+s*.088*u,ey=hy+.055*u+b;
+    x.save();x.translate(ex,ey);x.rotate(s*-.16);x.scale(1,wink);x.fillStyle=C.dark;x.beginPath();x.ellipse(0,0,.062*u,.05*u,0,0,7);x.fill();
+    x.fillStyle=C.eye;x.beginPath();x.ellipse(0,0,.05*u,.039*u,0,0,7);x.fill();
+    const a=Math.atan2(sy-ey,sx-ex)+s*.16;x.fillStyle=C.dark;x.beginPath();x.ellipse(Math.cos(a)*.02*u,Math.sin(a)*.008*u,.011*u,.032*u,0,0,7);x.fill();x.restore();
+    x.strokeStyle=C.brow;x.lineWidth=.022*u;x.lineCap='round';x.beginPath();x.moveTo(ex-s*.055*u,ey-.018*u);x.lineTo(ex+s*.06*u,ey-.062*u);x.stroke()}
+}
+function boat(t){
+  const[a,b]=P(ship.c,ship.r),s=Math.max(27,Math.min(46,B.ay*.42))/40;
+  x.save();x.translate(a,b+Math.sin(t*1.6)*2+sink*16);x.rotate(Math.sin(t*1.1)*.05+ship.a*.16+sink*.5);x.scale(s*(1-sink*.25),s*(1-sink*.25));x.globalAlpha=1-sink*.45;
+  x.lineJoin='round';const body=()=>{x.beginPath();x.moveTo(-30,2);x.lineTo(-25,-6);x.lineTo(-14,-2);x.lineTo(18,-2);x.lineTo(33,-9);x.quadraticCurveTo(28,15,14,16);x.lineTo(-18,16);x.quadraticCurveTo(-28,13,-30,2)};
+  const sails=()=>{x.beginPath();x.moveTo(-18,-42);x.quadraticCurveTo(0,-38,-3,-24);x.quadraticCurveTo(-1,-14,-18,-8);x.quadraticCurveTo(-12,-25,-18,-42);x.moveTo(3,-54);x.quadraticCurveTo(26,-48,22,-30);x.quadraticCurveTo(25,-14,3,-7);x.quadraticCurveTo(11,-30,3,-54)};
+  x.strokeStyle=C.ink;x.lineWidth=9;body();x.stroke();sails();x.stroke();x.strokeStyle=C.bone;x.lineWidth=2.6;x.beginPath();x.moveTo(-18,-46);x.lineTo(-18,0);x.moveTo(3,-61);x.lineTo(3,0);x.stroke();
+  x.fillStyle=C.bone;body();x.fill();sails();x.fill();x.fillStyle=end?C[end]:C.bone;x.beginPath();x.moveTo(3,-62);x.lineTo(-11,-58);x.lineTo(3,-53);x.fill();
+  x.fillStyle=C.ink;for(const p of[-14,-2,10]){x.beginPath();x.arc(p,6,2.3,0,7);x.fill()}x.restore();
+}
+function draw(t){
+  x.globalAlpha=1;x.fillStyle=C.ink;x.fillRect(0,0,W,H);
+  // خطوط الملاحة تخرج من نقطة الانطلاق وتغطي الصفحة
+  const[ox,oy]=P(0,0);
+  if(G.sun){const kx=B.cx,ky=B.t+B.u*.1;x.fillStyle=C.sun;for(let i=0;i<18;i++){const a=(i+t*.02)/18*Math.PI*2;x.beginPath();x.moveTo(kx,ky);x.arc(kx,ky,2600,a,a+Math.PI/18);x.fill()}}
+  if(G.moon){const r=Math.max(B.ay*1.9,B.w*.19);x.fillStyle=C.halo;x.beginPath();x.arc(ox,oy-4,r*1.22,0,7);x.fill();x.fillStyle=C.bone;x.beginPath();x.arc(ox,oy-4,r,0,7);x.fill();x.fillStyle=C.crater;for(const[a,b,c]of[[-.5,-.35,.17],[.42,.3,.22],[.5,-.45,.1],[-.35,.5,.12]]){x.beginPath();x.arc(ox+a*r,oy-4+b*r,c*r,0,7);x.fill()}}
+  x.strokeStyle=C.grid;x.lineWidth=1.2;x.beginPath();if(!G.sun&&!G.moon)
+  for(let i=0;i<32;i++){const a=i/32*Math.PI*2;x.moveTo(ox+Math.cos(a)*40,oy+Math.sin(a)*40);x.lineTo(ox+Math.cos(a)*2600,oy+Math.sin(a)*2600)}
+  if(!G.sun&&!G.moon)for(const r of[1.1,2.2,3.3,4.4,6,8])x.moveTo(ox+r*B.ay,oy),x.arc(ox,oy,r*B.ay,0,7);x.stroke();
+  // أمواج محفورة
+  x.strokeStyle=C.wave;x.lineWidth=1.8;x.lineCap='round';x.beginPath();
+  for(let i=0;i<Math.round(W*H/26000);i++){const a=(i*.61803%1)*W,b=((i*.7548+.2)%1)*H+Math.sin(t*.9+i)*2.5;x.moveTo(a,b);x.quadraticCurveTo(a+7,b-8,a+14,b);x.quadraticCurveTo(a+21,b-8,a+28,b)}x.stroke();
+  kraken(t);
+  // شبكة المسار
+  x.fillStyle=C.bone;
+  for(let r=0;r<=ROWS;r++)for(let c=-r;c<=r;c++){const[a,b]=P(c,r);
+    if(r===ROWS){const k=c>0?'sailor':c<0?'pirate':'cult',hit=end===k&&pos.c===c;x.fillStyle=C[k];x.beginPath();x.arc(a,b,hit?10:5.5,0,7);x.fill();
+      if(hit){x.strokeStyle=C[k];x.lineWidth=2;const p=(t*.7)%1;x.globalAlpha=1-p;x.beginPath();x.arc(a,b,12+p*26,0,7);x.stroke();x.globalAlpha=1}}
+    else{x.fillStyle=C.ink;x.beginPath();x.arc(a,b,4.6,0,7);x.fill();x.fillStyle=C.node;x.beginPath();x.arc(a,b,2.3,0,7);x.fill()}}
+  x.lineWidth=4;x.lineCap='round';
+  trail.forEach((s,i)=>{const live=i===trail.length-1,[a,b]=P(s.c0,s.r0),[c,d]=live?P(ship.c,ship.r):P(s.c0+dir[s.k],s.r0+1);x.strokeStyle=C[s.k];x.beginPath();x.moveTo(a,b);x.lineTo(c,d);x.stroke()});
+  // أسماء الوجهات
+  const fs=B.wide?24:19;x.font=`400 ${fs}px Rakkas,serif`;x.direction='rtl';x.textAlign='center';x.textBaseline='middle';x.lineJoin='round';
+  const lab=(s,c,k)=>{const[a,b]=P(c,ROWS),half=x.measureText(s).width/2+8,X=Math.max(half,Math.min(W-half,a)),Y=G.flip?b+fs+2:b-fs-4;x.strokeStyle=C.ink;x.lineWidth=7;x.strokeText(s,X,Y);x.fillStyle=C[k];x.fillText(s,X,Y)};
+  lab('خليج القرمز',-3,'pirate');lab('الماء الأزرق',3,'sailor');
+  boat(t);
 }
 
-const chapters = [...document.querySelectorAll('.chapter')];
-const scenes = [...document.querySelectorAll('.scene')];
-function setActive(n) {
-  chapters.forEach((c) => c.classList.toggle('is-active', c.dataset.chapter === n));
-  scenes.forEach((s) => s.classList.toggle('is-active', s.dataset.scene === n));
+let last=0,T=0,seen=true;
+const ease=(a,b,l,dt)=>calm?b:a+(b-a)*(1-Math.exp(-l*dt));
+function step(now){
+  const dt=Math.min((now-(last||now))/1000,.05);last=now;if(!calm)T+=dt;
+  ship.a=pos.c-ship.c;ship.c=ease(ship.c,pos.c,3.6,dt);ship.r=ease(ship.r,pos.r,3.6,dt);
+  const eaten=end==='cult'&&pos.r-ship.r<.08;sink=ease(sink,eaten?1:0,1.6,dt);grip=ease(grip,end==='cult'?1:pos.r/ROWS*.35,1.5,dt);
+  draw(T);
 }
-// الفصل النشط يُحسب مباشرةً من موضع التمرير: أقربُ فصلٍ مركزُه إلى خط المرجع.
-// (IntersectionObserver هنا غير موثوق — نسبةُ التقاطع تُقاس بالنسبة لحجم كل
-//  عنصر، فالفصلُ القصير يتفوّق على الطويل الذي يقرؤه المستخدم فعلًا.)
-const wide = matchMedia('(min-width: 62rem)');
-// على الشاشات الضيّقة المسرحُ يحتلّ أعلى الشاشة، فينزل خطُّ المرجع لأسفل
-// حيث يُقرأ النصُّ فعلًا.
-const refLine = () => innerHeight * (wide.matches ? 0.45 : 0.68);
+function loop(n){if(seen)step(n);if(!calm)requestAnimationFrame(loop)}
+function kick(){if(calm)step(performance.now())}
+addEventListener('pointermove',e=>{const r=$('eye').getBoundingClientRect(),a=Math.atan2(e.clientY-r.top-r.height/2,e.clientX-r.left-r.width/2),d=Math.min(1,Math.hypot(e.clientX-r.left,e.clientY-r.top)/200);
+  $('pupil').setAttribute('transform',`translate(${Math.cos(a)*5*d} ${Math.sin(a)*2.4*d})`)},{passive:true});
+const io=new IntersectionObserver(e=>{seen=e[0].isIntersecting});io.observe($('top'));
+const ro=new ResizeObserver(()=>{size();kick()});ro.observe($('top'));
+document.fonts.ready.then(()=>{size();kick()});
+size();requestAnimationFrame(loop);
 
-function updateActiveChapter() {
-  const ref = refLine();
-  let best = chapters[0], bestDist = Infinity;
-  for (const c of chapters) {
-    const r = c.getBoundingClientRect();
-    const d = Math.abs(r.top + r.height / 2 - ref);
-    if (d < bestDist) { bestDist = d; best = c; }
-  }
-  setActive(best.dataset.chapter);
+/* ---------- الشرح والدخول ---------- */
+const gd=$('guide');
+document.addEventListener('click',e=>{
+  if(e.target.closest('[data-how]')){gd.showModal();gd.scrollTop=0;return}
+  const j=e.target.closest('[data-join]');if(j){e.preventDefault();if(gd.open)gd.close();$('joinForm').scrollIntoView({block:'center',behavior:calm?'auto':'smooth'});$('joinCode').focus({preventScroll:true})}});
+$('gx').addEventListener('click',()=>gd.close());
+$('joinCode').addEventListener('input',e=>{e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'');e.target.removeAttribute('aria-invalid')});
+$('joinName').addEventListener('input',e=>e.target.removeAttribute('aria-invalid'));
+$('joinForm').addEventListener('submit',e=>{e.preventDefault();const c=$('joinCode'),n=$('joinName'),bad=c.value.length<4?[c,'الكود ناقص. خذه من الراوي.']:!n.value.trim()?[n,'اكتب اسمك عشان يعرفونك.']:0;
+  if(bad){bad[0].setAttribute('aria-invalid','true');bad[0].focus();$('joinMsg').textContent=bad[1]}
+  else{$('joinMsg').textContent='';location.href=`/player.html?code=${encodeURIComponent(c.value)}&name=${encodeURIComponent(n.value.trim())}`}});
 }
-
-/* ============================================================
-   مُحرِّك الرحلة — مصدر الحقيقة الوحيد للتقدّم
-   يقود مسارَين معًا: متغيّر CSS (‏--voyage-p) وعالم Three.js.
-   يُضبط دائمًا، حتى بلا WebGL، فيقود بديل CSS على الجوال أيضًا.
-   ============================================================ */
-let voyage = null;               // يُملأ لاحقًا إن نجح تحميل المشهد
-let maxScroll = 1, pT = 0, ticking = false;
-const measureScroll = () => { maxScroll = Math.max(1, doc.scrollHeight - innerHeight); };
-
-// مستمعُ تمريرٍ واحد يقود الثلاثة: الشريط العلوي، الفصل النشط، والرحلة.
-// ثلاثة مستمعات منفصلة كانت تعني ثلاث قراءات تخطيط في الإطار الواحد.
-function onFrame() {
-  ticking = false;
-  syncTopbar();
-  updateActiveChapter();
-
-  const raw = Math.min(1, Math.max(0, scrollY / maxScroll));
-  // كبح ±0.12 لكل إطار: يمتصّ قفزات إعادة التخطيط (صور البطاقات المؤجّلة،
-  // تبديل الخطوط) بدل أن تُقذف الكاميرا عبر نصف المحيط دفعةً واحدة.
-  const d = raw - pT;
-  pT += Math.max(-0.12, Math.min(0.12, d));
-  doc.style.setProperty('--voyage-p', pT.toFixed(4));
-  voyage?.setProgress(pT);
-  // الكبحُ يحتاج إطاراتٍ متتابعة ليصل إلى هدفه، لكنّ الإطارات لا تُطلب إلا
-  // عند التمرير — فلو توقّف التمرير أثناء قفزةٍ كبيرة تجمّد التقدّمُ في
-  // منتصف الطريق. نُبقي الطلبَ قائمًا حتى يلتقي بالهدف.
-  if (Math.abs(d) > 0.0005) queueFrame();
-}
-function queueFrame() {
-  if (!ticking) { ticking = true; requestAnimationFrame(onFrame); }
-}
-
-addEventListener('scroll', queueFrame, { passive: true });
-addEventListener('resize', () => { measureScroll(); queueFrame(); });
-addEventListener('load',   () => { measureScroll(); queueFrame(); });
-// صور البطاقات مؤجّلة التحميل تُغيّر ارتفاع المستند بعد الإقلاع
-new ResizeObserver(() => { measureScroll(); queueFrame(); }).observe(document.body);
-measureScroll(); onFrame();
-
-/* ---------- المشهد ثلاثي الأبعاد: تحسين فوق البديل ---------- */
-(async () => {
-  const canvas = $('storm');
-
-  // ?nogl=1 يفرض بديل CSS في أي مقاس — للفحص دون جهاز ضعيف حقيقي
-  const qs = new URLSearchParams(location.search);
-  if (qs.has('nogl')) return;
-
-  // المسبار على كانفاس منفصل يُتلف فورًا.
-  // الفحص على الكانفاس الحقيقي كان يُنشئ السياق بخصائصه الافتراضية، ثم
-  // يتجاهل المتصفحُ خصائصَ WebGLRenderer (المواصفة: الاستدعاء الثاني يُعيد
-  // السياق القائم ويتجاهل الوسائط) — فيضيع powerPreference:'high-performance'
-  // وقد يعمل المشهد على الرسوميات المدمجة في اللابتوبات ثنائية الرسوميات.
-  const probe = document.createElement('canvas');
-  const gl = probe.getContext('webgl2');
-  if (!gl) return;                                   // بلا WebGL2 → بديل CSS
-  gl.getExtension('WEBGL_lose_context')?.loseContext();
-
-  try {
-    const { initStorm } = await import('/storm.js');
-    voyage = initStorm(canvas, {
-      reducedMotion: REDUCED,
-      quality: qs.has('q') ? Number(qs.get('q')) : 'auto',
-      debugP: qs.has('p') ? Number(qs.get('p')) : null,
-      // الانسحاب: إن عجز أضعفُ مستوى عن اللحاق، نعود لبديل CSS
-      // بدل شحن هيرو بـ٢٢ إطارًا.
-      onRetreat: () => {
-        voyage = null;
-        canvas.classList.remove('is-ready');
-        $('fallback').style.opacity = '1';
-        console.warn('[voyage] الجهاز لا يلحق حتى عند أدنى جودة — عاد بديل CSS');
-      },
-    });
-    if (voyage) {
-      voyage.setProgress(pT);
-      canvas.classList.add('is-ready');
-      $('fallback').style.transition = 'opacity 1.2s var(--ease-out)';
-      $('fallback').style.opacity = '0';
-    }
-  } catch (err) {
-    console.warn('[voyage] تعذّر تحميل المشهد، يبقى بديل CSS:', err);
-  }
-})();
 </script>
 </body>
 </html>
