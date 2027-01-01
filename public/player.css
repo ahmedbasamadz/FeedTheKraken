@@ -188,7 +188,7 @@ svg .s{fill:currentColor;stroke:none}
 .sky{flex:none;height:clamp(190px,calc(74vh - 325px),300px)}#app.deep{background:var(--deep)}.out h1{font-size:clamp(50px,15vw,64px)}.cov.short .fr{overflow:auto;justify-content:safe center}.cov.short .fr p{font-size:16px}
 .slotpic{position:relative}.slotpic img{position:absolute;top:0;left:50%;transform:translateX(-50%);height:150%;max-width:none}.pub .card-name{text-align:center;font-size:46px}.mid{text-align:center}.list .team{font-weight:500}.nav .fr h2{overflow-wrap:anywhere}/* ثلاث أوراق مع المهرّب */.hand:has(.nav:nth-child(3)){gap:10px}.hand:has(.nav:nth-child(3)) .fr{padding:8px 3px!important;gap:3px}.hand:has(.nav:nth-child(3)) .fr>svg{height:26%!important}.hand:has(.nav:nth-child(3)) .fr h2{font-size:clamp(17px,5.6vw,23px);line-height:1.15}.hand:has(.nav:nth-child(3)) .fr span{flex-direction:column;gap:1px;font-size:14px;line-height:1.15}.hand:has(.nav:nth-child(3)) .fr span svg{width:20px;height:20px}
 /* شاشة توها تبدّلت: أزرارها تبهت لحظة وما تستقبل ضغط */
-.act button{transition:opacity .25s}.settle>.act button,.settle>.pub .act button{opacity:.45}
+.act button{transition:opacity .25s}.settle>.act button,.settle>.pub .act button,.rising>.dim .b{opacity:.45}
 .stage h1{overflow-wrap:anywhere}.wait p{overflow-wrap:anywhere}
 
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

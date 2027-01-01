@@ -294,9 +294,12 @@ const CLOSED_AR = {   // 5 و6
   ended: 'خلص وقت النتيجة، نص ساعة بعد النهاية، والغرفة تقفّلت.',
 };
 // اتصال هذه الصفحة: يسأل عن المقعد عند كل رجوع، ويقول ما حدث للأوامر التي ضاع ردها
-const conn = FTKConn(socket, {has: () => !!S, ask: () => { if(!claim) rejoin(); }, say: toast,
-  show: (kind) => { UI.bar = {lost: 'انقطع النت. نحاول نرجّعك', slow: 'ننتظر السيرفر يرد'}[kind] || ''; paint(); },   // 82 و83
-  words: {missed: 'رجع النت، بس اختيارك ما وصل. عيده لو لسا وقته.', arrived: 'رجع النت، واختيارك وصل.', unsent: 'ما وصل اختيارك. عيده إذا رجع النت.'}});   // 89 و90
+const ARRIVED = 'رجع النت، واختيارك وصل.', NO_NET = 'ما فيه نت الحين. جرّب إذا رجع.';
+// أمر سري في الطريق (المراسم، وعدّ البطاقة): ما يطلع عند صاحبه شيء ما يطلع عند غيره
+const hushed = () => ['cult:convert', 'cult:distribute_guns', 'cult:skip', 'cult:ack', 'character:skip_decision'].some(e => inFlight.has(e));
+const conn = FTKConn(socket, {has: () => !!S, ask: () => { if(!claim) rejoin(); }, say: t => { if(!hushed()) return toast(t); if(t !== ARRIVED) toast(LOOK); },
+  show: (kind) => { if(kind === 'slow' && hushed()) kind = ''; UI.bar = {lost: 'انقطع النت. نحاول نرجّعك', slow: 'ننتظر السيرفر يرد'}[kind] || ''; paint(); },   // 82 و83
+  words: {missed: 'رجع النت، بس اختيارك ما وصل. عيده لو لسا وقته.', arrived: ARRIVED, unsent: 'ما وصل اختيارك. عيده إذا رجع النت.'}});   // 89 و90
 function rejoinSaved(){
   seat = savedSeat();
   mySeat = seatName(seat);
@@ -470,9 +473,14 @@ function fmtSecret(i){
 let prevCaptainId = null, prevPhase = null, seenState = false, prevPlayers = new Map();
 let firstPaint = true, teamVote = null, revealVote = null;   // رقم آخر تمرد طلعت نافذة فريقه، ونافذة كشفه
 let shownMutiny = null;   // رقم آخر نتيجة تمرّد عُرضت في هذه الصفحة
-let lastActivatedCharTime = 0, lastPlayedCardTime = 0, winShown = false, handWas = null, lookWas = false;
+let lastActivatedCharTime = 0, lastPlayedCardTime = 0, winShown = false, supplyWas = null, handWas = null, lookWas = false;
 const alive = () => S.players.find(p => p.id === ME.yourId)?.alive !== false;
 function detectTransitions(){
+  if(S.phase !== 'cult_ritual'){   // كم مراسم باقية: رقم معلن. نقص عن اللي شفناه يعني خلصت مراسم، حتى لو كان مقطوع أو حدّث الصفحة
+    const key = `ftk_rites_${mySeat}`, was = store.get(key);
+    if(was !== null && was !== undefined && S.cultRitualsLeft < Number(was) && !S.winner && alive()){ store.set(ritKey(), 'new'); ritNotice(); }
+    if(String(S.cultRitualsLeft) !== was) store.set(key, S.cultRitualsLeft);
+  }
   const ch = S.lastActivatedCharacter;   // آخر بطاقة تبقى في الحالة لين تنلعب غيرها، فما ينحسب إلا اللي توّه انلعب في هالتمرد
   if(seenState && S.phase === 'post_reveal' && ch?.characterId === 'peacemaker' && ch.timestamp !== lastActivatedCharTime) store.set(peaceKey(), S.voteNo);
   if(seenState){
@@ -481,7 +489,6 @@ function detectTransitions(){
     if(S.captainId === ME.yourId && (prevCaptainId !== ME.yourId || prevPhase === 'pirate_gathering') && !['lobby', 'pirate_gathering'].includes(S.phase)) pub('captain', () => note('hat', 'صرت القبطان', 'السفينة بيدك. اختر فريقك زين.', 'land'), isCap);   // 45
     if(S.phase === 'loyalty_commit' && S.voteNo !== teamVote) pub('team', teamPub, () => S.phase === 'loyalty_commit');   // 29
     if(S.phase === 'post_reveal' && (prevPhase !== 'post_reveal' || S.voteNo !== revealVote)) pub('reveal', revealPub, () => S.phase === 'post_reveal' && !!S.mutinyRevealed);   // 38
-    if(prevPhase === 'cult_ritual' && S.phase !== 'cult_ritual' && !S.winner && alive()){ store.set(ritKey(), 'new'); ritNotice(); }
     // الإعلان من الحالة نفسها، مو من نص السيرفر اللي فيه كلمة إنجليزية وإيموجي
     for(const p of S.players){
       const was = prevPlayers.get(p.id); if(!was) continue;
@@ -516,17 +523,17 @@ function render(){
   winShown = false;
   // ورقةُ ملاحةٍ لُعبت: تنبيه صغير لين يجي فيلم السفينة في الجزء هـ
   if(S.lastPlayedCard && S.lastPlayedCard.timestamp !== lastPlayedCardTime){
-    const fresh = (S.now - S.lastPlayedCard.timestamp) < 8000;
+    const fresh = !firstPaint && (S.now - S.lastPlayedCard.timestamp) < 8000;
     lastPlayedCardTime = S.lastPlayedCard.timestamp;
     if(fresh) announce(lastMove());
   }
   // بطاقةُ شخصيةٍ فُعّلت
   if(S.lastActivatedCharacter && S.lastActivatedCharacter.timestamp !== lastActivatedCharTime){
-    const fresh = (S.now - S.lastActivatedCharacter.timestamp) < 8000;
+    const fresh = !firstPaint && (S.now - S.lastActivatedCharacter.timestamp) < 8000;
     lastActivatedCharTime = S.lastActivatedCharacter.timestamp;
-    if(fresh){ const c = S.lastActivatedCharacter; pub('card', () => cardPub(c)); paint(); }   // 57
+    if(fresh){ const c = {...S.lastActivatedCharacter, took: S.voteOpen ? null : supplyWas - S.generalSupply}; pub('card', () => cardPub(c)); paint(); }   // 57
   }
-  firstPaint = false;
+  firstPaint = false; supplyWas = S.generalSupply;
 }
 
 /* ============================================================
@@ -618,7 +625,7 @@ const SECRET = {
   },
   // 53 إلى 55: نفس الشاشة للكل، واللي يفرق هو الكلام هنا
   ask(){
-    looked = true; askAt = Date.now();
+    looked = true; askAt = Date.now(); askNo = asked();
     if(ME.yourConsultantRepick) return {html: '<h2>المستشار</h2><p>اختيارك القديم ما عاد ينفع. استخدمها واختر ملازم ثاني، أو عدّها والقبطان يختار.</p>'};
     if(ME.yourQuestion) return {html: `<h2>${H(ME.character.nameAr)}</h2><p>${CARD[ME.character.id][0]}</p>`};
     return {html: '<h2>مو بطاقتك</h2><p>اضغط «عدّها»، واللعبة تكمّل لحالها.</p>'};
@@ -732,13 +739,15 @@ function archView(){   // 51
 const topView = (key, h, text, ev) => ({key, turn: true, stage: `<h1>${h}</h1><p>${text}</p><div class="hand">${navCard('top')}</div>`, act: PEEK + btn('خلّها فوق', key + '-keep', 'h', sending(ev)) + btn('ارمها في القاع', key + '-drop', 'h', sending(ev))});
 
 /* ---------- بطاقة تنتظر: 53 إلى 55. نفس الشاشة للكل، واللي مو بطاقته أزراره ما ترسل شيء ---------- */
-let looked = false, askAt = 0, paused = false;   // كشف بطاقته في هالسؤال، ومتى آخر مرة
+let looked = false, askAt = 0, askNo = null, paused = false;   // كشف بطاقته في هالسؤال، ومتى آخر مرة
 // سؤال ثاني ممكن يجي ورا الأول بدون ما يبان: بعد 12 ثانية الكل يتذكّر بنفس الكلام، فصاحب البطاقة الجديدة يدري ومحد ينتبه له
 function askView(){
   const left = askAt + 12000 - Date.now(); if(left > 0){ clearTimeout(askView.t); askView.t = setTimeout(() => S && paint(), left + 50); }
   return {key: 'ask', stage: `<h1>فيه بطاقة تنتظر</h1><p>${left > 0 ? 'يمكن تكون بطاقتك. شف لحالك.' : 'لسا تنتظر. يمكن جاء دور بطاقتك، شف مرة ثانية.'}</p>${cov('ask')}`, act: PEEK + btn('استخدمها', 'ask-use', 'h') + btn('عدّها', 'ask-skip', 'q h')};
 }
 const LOOK = 'شف بطاقتك لحالك أول.';
+const asked = () => ME.yourConsultantRepick ? 'repick' : ME.yourQuestion || 0;
+const sawIt = () => looked && askNo === asked() && Date.now() < askAt + 12000;
 
 /* ---------- أحداث الخريطة والورقة: 58 إلى 67 ---------- */
 const MAP_EV = {
@@ -775,6 +784,7 @@ function ritualView(){
   return {key: 'ritual', stage: `<h1>المراسم</h1><p>شف بطاقتك، بعدها اختر اسم واضغط خلصت. الكل يسوي نفس الشيء.</p>${cov('ritual', `short${list.length > 6 ? ' tight' : ''}`)}${names(list, last ? [last] : [], {}, 'tap')}`, act: PEEK + btn(last ? 'خلصت' : 'اختر اسم', 'rit-go', '', last ? '' : 'disabled')};
 }
 function ritualGo(){
+  if(!conn.confirmed) return toast(NO_NET);
   if(!looked) return toast(LOOK);
   const go = (ev, p) => emitOnce(ev, p, r => { if(!r?.ok || r.lost){ ritDone = false; if(!r?.ok) toast(LOOK); } });   // الرفض بكلام محايد
   if(ME.faction === 'cult_leader'){
@@ -876,12 +886,12 @@ const note = (icon, h, text, c = '') => ({label: h, html: `<div class="big ${c}"
 const teamPub = () => ({label: 'فريق الجولة', html: `<h1>فريق الجولة</h1><ul class="trio">${[['hat', 'القبطان', S.captainId], ['lieu', 'الملازم', S.lieutenantId], ['comp', 'الملّاح', S.navigatorId]].map(([i, t, id]) => `<li>${I[i]}<span>${t}</span><b>${id ? H(pName(id)) : 'بالحظ'}</b></li>`).join('')}</ul><p class="lead">ما عجبوك؟ جهّز مسدساتك.</p>`});
 // وش صار لما انكشفت البطاقة. x أسماء اللي انختاروا، من إعلان السيرفر نفسه
 const DID = {
-  kleptomaniac: x => `سرق مسدس من ${x[0]}.`, gunslinger: () => 'أخذ مسدسين من المخزون.', gunsmith: () => 'دفع مسدس. وبعد كل تمرد ينجح وهو فيه، يرجع له مسدس.',
+  kleptomaniac: x => `سرق مسدس من ${x[0]}.`, gunslinger: (x, c) => c.took === 1 ? 'أخذ مسدس واحد من المخزون.' : c.took === 2 ? 'أخذ مسدسين من المخزون.' : 'أخذ من المخزون، لين مسدسين.', gunsmith: () => 'دفع مسدس. وبعد كل تمرد ينجح وهو فيه، يرجع له مسدس.',
   troublemaker: x => `كل مسدس في قبضة ${x[0]} ينحسب مسدسين.`, peacemaker: x => `مسدسات ${x[0]} ترجع له، وما تنحسب.`, rabble_rouser: () => 'هالتمرد صار يحتاج نص العدد بس.',
-  master_strategist: () => 'مسدساته ترجع له بعد التمرد، إلا لو صار القبطان.', instigator: x => `كل مسدسات ${x[0]} الباقية دخلت في التمرد.`, minstrel: x => `${and(x)} برّا هالتمرد. صوتهم صفر.`,
-  agitator: x => `${and(x)} لازم كل واحد يحط مسدس على الأقل.`, equalizer: () => 'التمرد الجاي ينجح بمسدس واحد، وكل لاعب حدّه مسدس.', smuggler: x => `${x[0]} يسحب ٣ أوراق بدل ٢.`, archivist: x => `${x[0]} يقدر يبدّل أوراقه.`,
-  consultant: x => `الملازم الجاي: ${x[0]}.`, bosun: () => 'الملازم والملّاح تبادلوا الأماكن.', herbalist: x => `الاستراحة راحت من ${x[0]} إلى ${x[1]}.`, lookout: () => 'شاف الورقة الجاية، وقرّر وين تروح.',
-  mentor: x => `رجعت بطاقة ${x[0]}، ويقدر يستخدمها مرة ثانية.`, spiritualist: x => `${and(x.slice(0, 2))} كل واحد عطى مسدس لـ ${x[2]}.`, debt_collector: x => `${x[0]} عطى كل واحد ثاني في الفريق مسدس.`, chief_cook: () => 'القبطان يتغيّر، والفريق يتعيّن من جديد.',
+  master_strategist: () => 'مسدساته ترجع له بعد التمرد، إلا لو صار القبطان.', instigator: x => `مسدسات ${x[0]} الباقية دخلت في التمرد، على قد المسموح.`, minstrel: x => `${and(x)} برّا هالتمرد. صوتهم صفر.`,
+  agitator: x => `${and(x)} لازم كل واحد يحط مسدس على الأقل، إلا القبطان واللي برّا التمرد.`, equalizer: () => 'التمرد الجاي ينجح بمسدس واحد، وكل لاعب حدّه مسدس.', smuggler: x => `${x[0]} يسحب ٣ أوراق بدل ٢.`, archivist: x => `${x[0]} يقدر يبدّل أوراقه.`,
+  consultant: x => `الملازم الجاي: ${x[0]}.`, bosun: () => 'الملازم والملّاح تبادلوا الأماكن.', herbalist: x => `الاستراحة راحت من ${x[0]} إلى ${x[1]}.`, lookout: (x, c) => `شاف الورقة الجاية، ${/رمي/.test(c.targetText) ? 'ورماها في القاع' : 'وخلّاها فوق'}.`,
+  mentor: x => `رجعت بطاقة ${x[0]}، ويقدر يستخدمها مرة ثانية.`, spiritualist: x => `${and(x.slice(0, 2))} كل واحد عطى مسدس لـ ${x[2]}.`, debt_collector: x => `${x[0]} عطى باقي الفريق مسدس لكل واحد، على قد اللي معه.`, chief_cook: () => 'القبطان يتغيّر، والفريق يتعيّن من جديد.',
 };
 function namesIn(text){   // أسماء اللاعبين في إعلان السيرفر بترتيبها. الأطول أول، عشان «سعود» ما تنقرا داخل «أبو سعود»
   const out = [], all = S.players.map(p => p.name).sort((a, b) => b.length - a.length), edge = c => !c || /[\s():،]/.test(c);
@@ -889,7 +899,7 @@ function namesIn(text){   // أسماء اللاعبين في إعلان الس�
   return out;
 }
 function cardPub(c){
-  const x = namesIn(c.targetText || ''), did = DID[c.characterId]?.(x) || '';
+  const x = namesIn(c.targetText || ''), did = DID[c.characterId]?.(x, c) || '';
   return {label: `انكشفت بطاقة ${c.playerName}`, html: `<h1>انكشفت بطاقة ${H(c.playerName)}</h1><div class="slotpic"><img src="/cards/${esc(c.characterId)}.png" alt=""></div><h1 class="card-name">${H(c.characterNameAr)}</h1><p class="lead mid">${did.includes('undefined') ? '' : esc(did)}</p>`};
 }
 const WIN = {SAILOR_VICTORY: {f: 'sailor', ic: 'sailor', c: 'var(--sailor)', h: 'فازوا البحّارة', p: 'وصلت السفينة للماء الأزرق.'}, PIRATE_VICTORY: {f: 'pirate', ic: 'pirate', c: 'var(--pirate)', h: 'فازوا القراصنة', p: 'وصلت السفينة لخليج القرمز.'}, CULT_VICTORY: {f: 'cult', ic: 'octo', c: 'var(--cult)', h: 'فازت الطائفة', p: 'وصلت السفينة للكراكن.'}};
@@ -1029,14 +1039,14 @@ function paint(){
   if(had && !p && !UI.sheet && !app.contains(document.activeElement)) app.querySelector(':scope > .stage')?.focus({preventScroll: true});
   app.classList.toggle('deep', !!v.deep); calm(); mapIn(); paintPeek(); mode(v.sea);
 }
-function calm(){ app.classList.toggle('settle', Date.now() < calmTill); app.classList.toggle('shut', Date.now() < shutTill); }
+function calm(){ app.classList.toggle('settle', Date.now() < calmTill); app.classList.toggle('shut', Date.now() < shutTill); app.classList.toggle('rising', !!UI.sheet && Date.now() < sheetAt + 450); }
 function paintBar(){ slot('bar', UI.bar ? `<div class="bar" role="status">${UI.bar}</div>` : ''); }
 function paintSheet(){
   const d = UI.sheet && SHEET[UI.sheet]();
   const el = slot('dim', d ? `<div class="dim" data-act="dim" data-key="${UI.sheet}"><div class="sheet ${d[0]}" role="dialog" aria-modal="true" aria-label="${esc(d[2])}" tabindex="-1">${d[1]}</div></div>` : '');
   lock();
   if(UI.sheet !== sheetWas){
-    sheetWas = UI.sheet; sheetAt = Date.now();
+    sheetWas = UI.sheet; sheetAt = Date.now(); if(el) setTimeout(calm, 460);
     if(el) el.firstElementChild.focus({preventScroll: true}); else { lastFocusEl?.isConnected && lastFocusEl.focus({preventScroll: true}); lastFocusEl = null; }
   }
 }
@@ -1108,8 +1118,13 @@ const DO = {
   'arch-yes': () => emitOnce('archivist:respond', {accept: true}), 'arch-no': () => emitOnce('archivist:respond', {accept: false}),
   'look-keep': () => emitOnce('character:activate', {decide: 'keep'}, cardAck), 'look-drop': () => emitOnce('character:activate', {decide: 'discard'}, cardAck),
   'scope-keep': () => emitOnce('player:telescope_decide', {discard: false}), 'scope-drop': () => emitOnce('player:telescope_decide', {discard: true}),
-  'ask-use': () => { if(!looked || !(ME.yourQuestion || ME.yourConsultantRepick)) return toast(LOOK); useStart(); },
-  'ask-skip': () => { if(ME.yourQuestion && !inFlight.has('character:skip_decision')) emitOnce('character:skip_decision', {q: ME.yourQuestion}); askAt = Date.now(); toast('تمام، ننتظر الباقين.'); },
+  'ask-use': () => { if(!sawIt() || !asked()) return toast(LOOK); useStart(); },
+  'ask-skip': () => {
+    if(!conn.confirmed) return toast(NO_NET);
+    if(!sawIt()) return toast(LOOK);
+    if(ME.yourQuestion && !inFlight.has('character:skip_decision')) emitOnce('character:skip_decision', {q: ME.yourQuestion}, r => { if(!r?.ok) toast(LOOK); });
+    toast('تمام، ننتظر الباقين.');
+  },
   'map-go': () => { const t = sel[0]; if(UI.sheet) close(); emitOnce('captain:map_action', {targetId: t}); }, feed: () => open('feed'),
   'mer-go': () => emitOnce('captain:mermaid', {targetId: sel[0]}), 'tele-go': () => emitOnce('captain:telescope_pick', {targetId: sel[0]}),
   tap: id => { if(taps.length >= 3) taps = []; taps.push(id); paint(); }, 'rit-go': ritualGo,
@@ -1131,7 +1146,9 @@ const DO = {
 };
 let pressed = null;
 // الأزرار باهتة لحظة: الشاشة توها تبدّلت أو نافذة توها تقفلت، فضغطة على اللي قبلها ما تنحسب على اللي تحتها
-app.addEventListener('click', e => { if(Date.now() < shutTill || (Date.now() < calmTill && e.target.closest('.act'))){ e.stopPropagation(); e.preventDefault(); touched = false; } }, true);
+app.addEventListener('click', e => { if(Date.now() < shutTill || (Date.now() < calmTill && e.target.closest('.act')) || (Date.now() < sheetAt + 450 && e.target.closest('.sheet'))){
+  if(e.target.closest('.sheet')){ sheetAt = Date.now() - 150; setTimeout(calm, 310); }   // يضغط ورا بعض: ما تفتح إلا بعد ما يوقف
+  e.stopPropagation(); e.preventDefault(); touched = false; } }, true);
 document.addEventListener('pointerdown', e => { pressed = e.target; }, true);
 app.addEventListener('click', e => {
   const b = e.target.closest('[data-act]');
@@ -1214,7 +1231,7 @@ function copyCode(){
 }
 function newCode(){
   if(inFlight.has('player:new_recovery_code')) return;
-  if(!conn.confirmed) return toast('ما فيه نت الحين. جرّب إذا رجع.');
+  if(!conn.confirmed) return toast(NO_NET);
   inFlight.add('player:new_recovery_code'); paint();
   socket.once('disconnect', () => inFlight.delete('player:new_recovery_code'));
   socket.emit('player:new_recovery_code', {}, (r) => {
