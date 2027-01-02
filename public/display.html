@@ -148,6 +148,8 @@
 
 <!-- المتصفح ما يسمح بالصوت إلا بعد ضغطة. يختفي بعدها -->
 <button class="btn btn--primary" id="sndBtn" hidden onclick="soundOn()">شغّل الصوت</button>
+<!-- لوحة النهاية ما فيها أزرار على الشاشة وتبقى، فهذا طريق الطلعة منها -->
+<button class="btn btn--primary" id="endBtn" hidden onclick="startNewGame()">لعبة جديدة</button>
 
 <!-- مسرحُ الورقة الملعوبة -->
 <div class="card-stage" id="cardStage" aria-hidden="true"></div>
@@ -268,8 +270,12 @@ function roomGone(why){
 }
 socket.on('room_closed',(d)=>roomGone(d.reason));
 
-socket.on('state',(s)=>{ prevS=S; S=s; FTKScenes.next(S).forEach(FTKScenes.play); render(); });
-socket.on('connect',()=>FTKScenes.clear()); // رجع الاتصال: أول حالة بعده خط البداية، بدون مشاهد
+socket.on('state',(s)=>{ prevS=S; S=s; for(const e of FTKScenes.next(S)){ FTKScenes.play(e); if(e.name==='ending') endUp(); } render(); });
+// زر «لعبة جديدة» يطلع مع لوحة النهاية، مو فوق المشهد
+let endTimer=0;
+function endUp(){ clearInterval(endTimer); endTimer=setInterval(()=>{ $('endBtn').hidden=!document.querySelector('.scn .fin'); if(!FTKScenes.busy) endDown(); },400); }
+function endDown(){ clearInterval(endTimer); $('endBtn').hidden=true; }
+socket.on('connect',()=>{ if(!S?.winner) FTKScenes.clear(); }); // رجع الاتصال: أول حالة بعده خط البداية، بدون مشاهد
 
 // [F06] إشعارات الأحداث العامة (نتائج Map Actions)
 socket.on('public_toast',(d)=>{
@@ -650,7 +656,7 @@ function startNewGame(){
   if(localStorage.getItem('ftk_display_code')===screenCode||!screenCode) localStorage.removeItem('ftk_display_code');
   try{ sessionStorage.removeItem('ftk_display_code'); }catch(e){}
   screenCode=null; conn.out();
-  S=prevS=null; held.length=0; FTKScenes.clear();
+  S=prevS=null; held.length=0; FTKScenes.clear(); endDown();
   $('winOverlay').style.display='none';
   $('eventBox').innerHTML=''; $('bannerHost').innerHTML='';
   $('screen').style.display='none';

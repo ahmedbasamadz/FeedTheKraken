@@ -390,7 +390,7 @@ socket.on('public_toast',(d)=>{
   addLog(`⚠️ ${d.title||''} ${d.message||''}`);
 });
 socket.on('state',(s)=>{ S=s; render(); FTKScenes.next(S).forEach(FTKScenes.play); });
-socket.on('connect',()=>FTKScenes.clear()); // رجع الاتصال: أول حالة بعده خط البداية، بدون مشاهد
+socket.on('connect',()=>{ if(!S?.winner) FTKScenes.clear(); }); // رجع الاتصال: أول حالة بعده خط البداية، بدون مشاهد
 
 function addLog(msg,secret){
   const d=document.createElement('div');

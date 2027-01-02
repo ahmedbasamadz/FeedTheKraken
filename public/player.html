@@ -283,7 +283,8 @@ let inGame = false;
 // المشاهد: ملفاتها تتحمّل من بداية الغرفة عشان أول مشهد يبدأ على طول. الصفحة تشتغل بدونها لو ما تحمّلت
 const scenesUp = () => inGame && FTKScenes.init();
 // رجع النت: المشهد اللي كان شغّال يوقف، وأول حالة بعده خط البداية. واللي فاته تطلع نافذته
-socket.on('connect', () => { FTKScenes.clear(); cabinGot = null; });
+// بعد النهاية ما عاد يتغيّر شيء، فمشهدها يكمّل
+socket.on('connect', () => { if(!S?.winner) FTKScenes.clear(); cabinGot = null; });
 addEventListener('DOMContentLoaded', scenesUp);
 function enter(){
   inGame = true; scenesUp();
@@ -482,7 +483,7 @@ function fmtSecret(i){
 let prevCaptainId = null, prevPhase = null, seenState = false, prevPlayers = new Map();
 let firstPaint = true, teamVote = null, revealVote = null;   // رقم آخر تمرد طلعت نافذة فريقه، ونافذة كشفه
 let shownMutiny = null;   // رقم آخر نتيجة تمرّد عُرضت في هذه الصفحة
-let lastActivatedCharTime = 0, lastPlayedCardTime = 0, winShown = false, supplyWas = null, handWas = null, lookWas = false;
+let lastActivatedCharTime = 0, lastPlayedCardTime = 0, winShown = false, winFilm = null, supplyWas = null, handWas = null, lookWas = false;
 const alive = () => S.players.find(p => p.id === ME.yourId)?.alive !== false;
 function detectTransitions(){
   if(S.phase !== 'cult_ritual'){   // كم مراسم باقية: رقم معلن. نقص عن اللي شفناه يعني خلصت مراسم، حتى لو كان مقطوع أو حدّث الصفحة
@@ -517,6 +518,7 @@ function detectTransitions(){
   // مراسم: كل الجوالات سوا. نتيجة التفتيش على جوال القبطان ما تطلع معها ولا تبقى فوقها، وتنتظره في «أسرارك»
   if(has('ritual')){ cabinGot = null; cabinShut(); }
   for(const e of films){   // بعد النهاية ما تطلع نافذة قديمة
+    if(e.name === 'ending'){ winFilm = e; Object.assign(e.data, {onAgain: DO.again, onHome: DO.leave}); continue; }
     const i = wins.findIndex(w => w.film === e.name && (!w.of || w.of === e.of)), w = i < 0 ? {k: e.name} : wins.splice(i, 1)[0];
     pub(w.k, over ? null : w.html, w.live, e, over ? {} : w);
     if(e.name === 'cabin') cabinShow(e.of);
@@ -542,7 +544,7 @@ function render(){
   // [N415] النهاية آخر ما يُعرض: لا نافذة ورقة أو تصويت فوق النتيجة أو بعدها
   if(S.winner){
     const fresh0 = firstPaint; firstPaint = false;
-    if(!winShown){ winShown = true; if(!fresh0) pub('win', winPub, () => !!S.winner); paint(); }   // 78 إلى 80. ولو رجع بعد النهاية: 81 والزر عنده
+    if(!winShown){ winShown = true; if(!fresh0) pub('win', winPub, () => !!S.winner, winFilm); winFilm = null; paint(); }   // 78 إلى 80، والمشهد بدلها. ولو رجع بعد النهاية: 81 والزر عنده
     return;
   }
   winShown = false;
@@ -933,11 +935,9 @@ function cardPub(c){
   const did = didText(c);
   return {label: `انكشفت بطاقة ${c.playerName}`, html: `<h1>انكشفت بطاقة ${H(c.playerName)}</h1><div class="slotpic"><img src="/cards/${esc(c.characterId)}.png" alt=""></div><h1 class="card-name">${H(c.characterNameAr)}</h1><p class="lead mid">${esc(did)}</p>`};
 }
-const WIN = {SAILOR_VICTORY: {f: 'sailor', ic: 'sailor', c: 'var(--sailor)', h: 'فازوا البحّارة', p: 'وصلت السفينة للماء الأزرق.'}, PIRATE_VICTORY: {f: 'pirate', ic: 'pirate', c: 'var(--pirate)', h: 'فازوا القراصنة', p: 'وصلت السفينة لخليج القرمز.'}, CULT_VICTORY: {f: 'cult', ic: 'octo', c: 'var(--cult)', h: 'فازت الطائفة', p: 'وصلت السفينة للكراكن.'}};
+const WIN = {SAILOR_VICTORY: {f: 'sailor', ic: 'sailor', c: 'var(--sailor)', h: 'فازوا البحّارة'}, PIRATE_VICTORY: {f: 'pirate', ic: 'pirate', c: 'var(--pirate)', h: 'فازوا القراصنة'}, CULT_VICTORY: {f: 'cult', ic: 'octo', c: 'var(--cult)', h: 'فازت الطائفة'}};
 function winPub(){
-  const w = WIN[S.winner], of = p => p.faction === 'cult_leader' || p.faction === 'cultist' ? 'cult' : p.faction, r = S.winReason || '';
-  // السبب من السيرفر: وصول السفينة هو الأصل، وغيره يتقال مثل ما هو
-  const why = /أتباع الطائفة/.test(r) ? 'الكراكن أكل زعيمها.' : r === 'قرار الراوي' ? 'الراوي أنهى اللعبة.' : /^وصل/.test(r) || !r ? w.p : r;
+  const w = WIN[S.winner], of = p => p.faction === 'cult_leader' || p.faction === 'cultist' ? 'cult' : p.faction, why = FTKScenes.whyWon(S).replace(/\.?$/, '.');
   return {label: w.h, c: 'win', p: w.c, html: `<button class="shut-x" type="button" data-act="pub-ok" aria-label="قفّل">×</button><div class="big">${I[w.ic]}</div><h1>${H(w.h)}</h1><p class="lead">${esc(why)}</p><ul class="list">${[...S.players].sort((a, b) => (of(b) === w.f) - (of(a) === w.f)).map(p => `<li>${I[F[p.faction]?.ic] || ''}<span class="n">${esc(p.name)}</span><span class="r team">${p.faction === 'cultist' ? 'الطائفة' : F[p.faction]?.name || ''}</span></li>`).join('')}</ul>`,
     act: btn('لعبة جديدة', 'again', 'h') + btn('الرئيسية', 'leave', 'o h')};
 }

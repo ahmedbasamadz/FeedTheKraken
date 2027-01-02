@@ -35,6 +35,10 @@ const FTKScenes = (() => {
   const sail = (S, from, to, round, fresh) => ({from, ...(to && S.hexes?.[to] ? {to} : {}), dir: S.lastPlayedCard.color, who: /^ملاح طوارئ/.test(S.lastPlayedCard.navigatorName) ? 'الملّاح' : S.lastPlayedCard.navigatorName,
     round: ar(round), place: fresh && PLACE[S.hexes?.[to]?.action] || '', card: CARD[S.lastPlayedCard.action] || '', depth: to && S.hexes?.[to] ? (row(to) - 1) / 6 : 1});
 
+  // سبب الفوز من السيرفر. وصول السفينة هو الأصل، وغيره يتقال مثل ما هو
+  const arrived = S => !S.winReason || /^وصل/.test(S.winReason);
+  const whyWon = S => arrived(S) ? {SAILOR_VICTORY: 'وصلت السفينة للماء الأزرق', PIRATE_VICTORY: 'وصلت السفينة لخليج القرمز', CULT_VICTORY: 'وصلت السفينة للكراكن'}[S.winner] : /أتباع الطائفة/.test(S.winReason) ? 'الكراكن أكل زعيمها' : S.winReason === 'قرار الراوي' ? 'الراوي أنهى اللعبة' : S.winReason;
+
   // وش صار بين الحالتين، بترتيب وقوعه
   function between(a, b){
     const out = [], add = (name, data, key, of) => out.push({name, data, id: `${b.code}:${name}:${key}`, of});
@@ -66,6 +70,8 @@ const FTKScenes = (() => {
     }
     fell('kraken');
     if(b.cultRitualsLeft < a.cultRitualsLeft) add('ritual', {}, b.cultRitualsLeft);
+    // الفرق تجي من السيرفر بعد النهاية بس. وصلت السفينة: مشهد الوصول ثم الفضيحة. غير كذا الفضيحة بس، فما نقول «وصلت» وهي ما وصلت
+    if(b.winner && !a.winner) add('ending', {win: b.winner, why: whyWon(b), skipWin: !arrived(b), list: b.players.map(p => ({n: p.name, f: p.faction, ...(p.characterRevealed ? {img: `/cards/${p.characterRevealed}.png`} : {})}))}, 'end');
     return out;
   }
 
@@ -82,7 +88,7 @@ const FTKScenes = (() => {
     if(!window.Scenes || !play.on) return Promise.resolve('off');
     const g = gen, at = performance.now(), age = prev ? Math.max(0, performance.now() - prev.now - skew) : 0;   // كم تأخرت الحالة في الطريق
     left++;
-    const run = line.then(() => e.off || g !== gen || (e.name !== 'cabinResult' && performance.now() - at > WAIT) ? 'dropped' : (startAt = performance.now(), Scenes.play(e.name, e.data, e.id ? {id: e.id, age} : {}))).catch(() => 'dropped').finally(() => { if(!--left) setTimeout(() => { while(!left && after.length) after.shift()(); }); });
+    const run = line.then(() => e.off || g !== gen || (!['cabinResult', 'ending'].includes(e.name) && performance.now() - at > WAIT) ? 'dropped' : (startAt = performance.now(), Scenes.play(e.name, e.data, e.id ? {id: e.id, age} : {}))).catch(() => 'dropped').finally(() => { if(!--left) setTimeout(() => { while(!left && after.length) after.shift()(); }); });
     line = run; return run;
   }
   // آخر حركة من السجل المعلن نفسه، فتطلع صح حتى بعد تحديث الصفحة
@@ -96,7 +102,7 @@ const FTKScenes = (() => {
     const n = ev.timeStamp, quick = n - Math.max(skipAt, startAt) < 500; skipAt = n; if(quick){ ev.stopPropagation(); ev.preventDefault(); }
   }, true);
   return {
-    next, play, last, namesIn,
+    next, play, last, namesIn, whyWon,
     get busy(){ return left > 0; },
     idle(fn){ left ? after.push(fn) : fn(); },
     // الخط والخريطة يتحمّلون بدري مع باقي الملفات

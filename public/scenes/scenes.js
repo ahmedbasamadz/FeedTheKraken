@@ -599,7 +599,7 @@ const win=async function(o){const w=o.win,X=await shell(o,o.near?'آخر خطو�
     cue(4.5,big);for(const[t,g]of[[4.5,.24],[5.9,.28],[7.7,.28]])cue(t,()=>S.cannon(undefined,g));const SH=[[4.5,1.1],[4.72,.45],[4.94,-.2],[5.9,1.1],[6.02,.45],[6.14,-.2],[6.26,-.85],[7.7,1.1],[7.78,.45],[7.86,-.2],[7.94,-.85]];SH.forEach(([t,z],i)=>cue(t,()=>{shot(z-.5,1);if(i>6)shot(z-.5,-1)}));
     act=(t,dt)=>{const k=ss(0,10,t),z=mix(8,-10,k);boat.position.set(0,0,z);boat.rotation.y=Math.PI;wake=1;kl.position.set(7,11,z+13);kl.target.position.copy(boat.position);const up=ss(2.7,4.2,t);flag.position.set(0,mix(1.3,4.25,up),-.35);flag.scale.setScalar(mix(.35,1,ss(2.7,3.4,t)));flag.visible=t>2.7;const P=fgm.attributes.position.array;for(let i=0;i<P.length;i+=3){const u=(fb[i]+.875)/1.75;P[i]=-fb[i]*.97-.875;P[i+2]=Math.sin(u*5.5-t*9)*.15*u;P[i+1]=fb[i+1]-u*.08}fgm.attributes.position.needsUpdate=true;fgm.computeVertexNormals();flag.rotation.y=-.25;
       const s=ss(3.5,5,t),e=ss(6.6,9.4,t);cam.position.set(mix(1.8,-5.2,s)+e*3.4,mix(1.5,2,s)+e*2.6,z+mix(10.5,9.8,s)+e*3);v.set(mix(0,.75,s)*(1-e),mix(5.2,3.5,s)+e*2,z-mix(12,3,s)-e*5);disc.position.set(0,LOOK.sy,-118);halo.position.set(0,LOOK.sy,-119);lit*=Math.exp(-dt*7);hemi.intensity=.5+lit*.9;back.material.color.copy(lin('#ff5a3a')).multiplyScalar(.85+Math.sin(t*9)*.1+Math.sin(t*23)*.06);gl.forEach((g,i)=>g.material.opacity=.55+Math.sin(t*7+i*2)*.15);lamp.position.set(-2.6,2.2,z+1);lamp.intensity=.6+lit*2.6;
-      fl.forEach(m=>{m.l=Math.max(0,m.l-dt*4.5);m.scale.setScalar(.1+m.l*4.2);m.material.opacity=m.l});sm.forEach(m=>{if(m.l<=0){m.material.opacity=0;return}m.l-=dt*.62;m.v.multiplyScalar(Math.exp(-dt*1.9));m.position.addScaledVector(m.v,dt);m.position.y+=dt*.25;m.scale.setScalar(m.s*(1+(1-m.l)*3));m.material.opacity=Math.max(0,m.l)**1.5*.8})}}
+      fl.forEach(m=>{m.l=Math.max(0,m.l-dt*4.5);m.scale.setScalar(.1+m.l*2.6);m.material.opacity=m.l*.8});sm.forEach(m=>{if(m.l<=0){m.material.opacity=0;return}m.l-=dt*.62;m.v.multiplyScalar(Math.exp(-dt*1.9));m.position.addScaledVector(m.v,dt);m.position.y+=dt*.25;m.scale.setScalar(m.s*(1+(1-m.l)*3));m.material.opacity=Math.max(0,m.l)**1.5*.8})}}
 
   else{/* الكراكن يحضن السفينة وينزل فيها */LEN=11.4;
     const mats=[new T.MeshStandardMaterial({color:lin('#e39a0a'),roughness:.7,emissive:lin('#d98f00'),emissiveIntensity:.24}),new T.MeshStandardMaterial({color:lin('#fff0c2'),roughness:.6,emissive:lin('#8a7a50'),emissiveIntensity:.2}),new T.SphereGeometry(1,8,6)];
@@ -767,11 +767,12 @@ const cabinPeek=o=>peek(o,'لك أنت بس','غرفة '+o.who,'محد شاف ا
 return{port,ritual,cardUp,ledger,cabinPeek}})();
 
 /* ================= الواجهة =================
-   [إصلاح] سبعة أشياء تغيّرت عن الملف الأصلي، ولو انبدل الملف لازم ترجع:
+   [إصلاح] ثمانية أشياء تغيّرت عن الملف الأصلي، ولو انبدل الملف لازم ترجع:
    txt() للأسماء داخل النص، ومحتوى الغطا ينكتب وقت الكشف بس، واللي انقطع أو خرب يرجع 'dropped' مو 'done'،
    و clear() ما يصفّر الدور، والخطأ ينطبع باسم المشهد بس،
    ومع «تقليل الحركة» بدون صوت، لأن الصورة ثابتة والأصوات كانت تطلع كلها مرة وحدة،
-   و soon(): الخط والصور لها وقت، وبعده يكمّل المشهد بدونها وما يعلّق فوق قرار أحد.
+   و soon(): الخط والصور لها وقت، وبعده يكمّل المشهد بدونها وما يعلّق فوق قرار أحد،
+   ووهج مدافع القراصنة أصغر، لأن أربع طلقات ورا بعض كانت على حافة حد الوميض (٣ في الثانية).
    Scenes.init({base:'/scenes/', map:'/map.jpg', display:false})
    Scenes.sound(true)            لازم من داخل ضغطة زر (شرط المتصفح)
    Scenes.play(اسم, بيانات, {id, age, must})   ← Promise يخلص إذا اختفى المشهد. المشاهد تنتظر بعض بالدور.
