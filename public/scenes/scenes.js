@@ -766,9 +766,10 @@ const cabinPeek=o=>peek(o,'لك أنت بس','غرفة '+o.who,'محد شاف ا
 return{port,ritual,cardUp,ledger,cabinPeek}})();
 
 /* ================= الواجهة =================
-   [إصلاح] خمسة أشياء تغيّرت عن الملف الأصلي، ولو انبدل الملف لازم ترجع:
+   [إصلاح] ستة أشياء تغيّرت عن الملف الأصلي، ولو انبدل الملف لازم ترجع:
    txt() للأسماء داخل النص، ومحتوى الغطا ينكتب وقت الكشف بس، واللي انقطع أو خرب يرجع 'dropped' مو 'done'،
-   و clear() ما يصفّر الدور، والخطأ ينطبع باسم المشهد بس.
+   و clear() ما يصفّر الدور، والخطأ ينطبع باسم المشهد بس،
+   ومع «تقليل الحركة» بدون صوت، لأن الصورة ثابتة والأصوات كانت تطلع كلها مرة وحدة.
    Scenes.init({base:'/scenes/', map:'/map.jpg', display:false})
    Scenes.sound(true)            لازم من داخل ضغطة زر (شرط المتصفح)
    Scenes.play(اسم, بيانات, {id, age, must})   ← Promise يخلص إذا اختفى المشهد. المشاهد تنتظر بعض بالدور.
@@ -790,13 +791,14 @@ const Scenes=(()=>{let host,data,conf={display:false},snd=false,chain=Promise.re
     ending:async b=>{b={...b,win:tm(b.win),list:b.list.map(who),rounds:b.rounds&&b.rounds.map(rd)};const g=gen,roles=Object.fromEntries(b.list.map(p=>[p.n,p.f])),has=(b.titles&&b.titles.length)||(b.rounds&&b.rounds.length),fin=[];if(b.onAgain)fin.push(['لعبة جديدة',b.onAgain]);if(b.onHome)fin.push(['الرئيسية',b.onHome]);let open=false;const acts=conf.display?[]:[...(has?[['السجل والألقاب',()=>{open=true}]]:[]),...(fin.length?fin:[['سكّر']])];
       await ending({...b,alive:()=>g===gen,part:b.skipWin?'scandal':'all',actions:acts,stay:conf.display&&has?16:0});if(g!==gen)return;if(has&&(open||conf.display))await more.ledger({...b,roles,actions:conf.display?[]:fin.length?fin:[['سكّر']]})}},LONG={ending:1,cabinResult:1};
   addEventListener('visibilitychange',()=>{if(document.hidden&&now&&!LONG[now]){cut=true;stop()}});
+  addEventListener('error',()=>{if(now&&!LONG[now]){cut=true;stop()}});
   const api={
     init(o={}){if(o.base)BASE=o.base.replace(/\/?$/,'/');Object.assign(conf,o);load().catch(()=>{});return api},
     sound(on){snd=!!on;on?SND.on():SND.off();return api},get soundOn(){return snd},get busy(){return left>0},
     play(name,d={},q={}){if(!RUN[name])return Promise.reject(new Error('Scenes: ما فيه مشهد اسمه '+name));const keep=q.must||LONG[name];
       if(q.id){if(seen.has(q.id))return Promise.resolve('seen');mark(q.id)}if(!keep&&(document.hidden||(q.age>LATE)))return Promise.resolve('late');
-      const g=gen,born=Date.now();left++;const job=chain.then(async()=>{if(g!==gen||(!keep&&(document.hidden||Date.now()-born>25000)))return'dropped';now=name;let m=null;try{m=await Promise.race([load(),new Promise((_,n)=>setTimeout(n,6000))])}catch(e){}if(g!==gen)return'dropped';NO3D=!m;cut=false;
-        const wd=LONG[name]?0:setTimeout(()=>{cut=true;stop()},45000);try{await RUN[name]({host:el(),ship:m&&m.ship,props:m&&m.props,crew:m&&m.crew,sound:snd,...d})}catch(e){console.error('Scenes',name);cut=true;stop()}clearTimeout(wd);return cut||g!==gen?'dropped':'done'}).finally(()=>{left--;now=null});chain=job.catch(()=>{});return job},
+      const g=gen,born=Date.now();left++;const job=chain.then(async()=>{if(g!==gen||(!keep&&(document.hidden||Date.now()-born>25000)))return'dropped';now=name;cut=false;let m=null;try{m=await Promise.race([load(),new Promise((_,n)=>setTimeout(n,6000))])}catch(e){}if(g!==gen||cut)return'dropped';NO3D=!m;
+        const wd=LONG[name]?0:setTimeout(()=>{cut=true;stop()},45000);try{await RUN[name]({host:el(),ship:m&&m.ship,props:m&&m.props,crew:m&&m.crew,sound:snd&&!matchMedia('(prefers-reduced-motion:reduce)').matches,...d})}catch(e){console.error('Scenes',name);cut=true;stop()}clearTimeout(wd);return cut||g!==gen?'dropped':'done'}).finally(()=>{left--;now=null});chain=job.catch(()=>{});return job},
     idle(){return chain.then(()=>left?api.idle():undefined)},
     clear(){gen++;stop();return api}};
   return api})();
