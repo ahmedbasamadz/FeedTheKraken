@@ -6,6 +6,7 @@
    السفينة: Quaternius, Ship Pack (CC0). المكتبة: three.js r128. */
 /* الكلمة الكبيرة سطر واحد: تصغر لين تدخل، ولو حروفها أعلى من العادة (المحـ، الفضـ) تنزل شوي عن السطر اللي فوقها */
 const ink=document.createElement('canvas').getContext('2d'),fitWord=w=>{w.style.fontSize=w.style.paddingTop='';let z=parseFloat(getComputedStyle(w).fontSize);while(z>22&&w.scrollWidth>w.clientWidth+1)w.style.fontSize=(z-=2)+'px';ink.font=z+'px Rakkas';const up=ink.measureText(w.textContent).actualBoundingBoxAscent-z*1.05;if(up>0)w.style.paddingTop=up+'px'};
+addEventListener('resize',()=>document.querySelectorAll('.scn .m-w').forEach(w=>{const c=w.classList.contains('cut');w.classList.remove('cut');fitWord(w);c&&w.classList.add('cut')}));/* لف الجوال وسط المشهد */
 const soon=(p,ms=2500)=>Promise.race([p,new Promise(r=>setTimeout(r,ms))]);
 const txt=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const voyage=(()=>{
@@ -778,7 +779,7 @@ return{port,ritual,cardUp,ledger,cabinPeek}})();
    و rest(): الصورة الثابتة تنرسم من جديد إذا تغيّر مقاسها، وإلا تصير سوداء (مع «تقليل الحركة»، أو إذا لف الجوال على لوحة النهاية)،
    وخطأ وسط مشهد النهاية يقفله كله وتطلع النافذة،
    ولوحة النهاية فيها «سكّر» (onClose)، وتنفتح مرة ثانية على طول (open)،
-   و fitWord(): الاسم الطويل سطر واحد ويصغر في كل المشاهد، مو في بعضها.
+   و fitWord(): الاسم الطويل سطر واحد ويصغر في كل المشاهد، مو في بعضها (ومعها .m-w{white-space:nowrap} آخر scenes.css).
    Scenes.init({base:'/scenes/', map:'/map.jpg', display:false})
    Scenes.sound(true)            لازم من داخل ضغطة زر (شرط المتصفح)
    Scenes.play(اسم, بيانات, {id, age, must})   ← Promise يخلص إذا اختفى المشهد. المشاهد تنتظر بعض بالدور.

@@ -197,3 +197,7 @@
 @keyframes bang2{from{transform:scale(1.12) rotate(-1deg)}}
 /* الاسم الطويل (20 حرف) سطر واحد ويصغر لين يدخل، بدل ما ينكسر على السطر اللي تحته */
 .scn .voy .v-bot .m-w{white-space:nowrap}
+/* شاشة قصيرة (جوال بالعرض): الأحجام ما تنزل عن حد، فالكلمة تنزل معها. والاسم الطويل ما يوصل للسطر اللي يسار */
+.scn.tv .voy .v-bot h1,.scn.tv .voy .v-bot .m-w{top:max(5.9vh,33px);font-size:clamp(40px,10.5vh,130px)}
+.scn.tv .voy.dp .v-bot .m-w{top:max(5.9vh,33px);font-size:clamp(40px,10.5vh,130px)}
+.scn.tv .voy.dp .v-bot .m-w:not(.cut){inset-inline-end:36vw}

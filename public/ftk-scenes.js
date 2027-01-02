@@ -98,10 +98,9 @@ const FTKScenes = (() => {
     const m = S.lastPlayedCard && [...(S.log || [])].reverse().map(l => /^كُشفت ورقة \w+ \(\w+\) — (\S+) → (\S+)$/.exec(l.msg)).find(Boolean); if(!m) return null;
     return {name: 'sail', data: sail(S, m[1], m[2], ['map_action', 'card_action', 'cult_ritual', 'game_over'].includes(S.phase) ? S.round : S.round - 1, true)};
   }
-  // ضغط ورا بعض على «تخطّى» ما يتخطّى المشهد اللي بعده
+  // ضغط ورا بعض: ما يتخطّى المشهد اللي بعده، وما يطيح على «لعبة جديدة» واللوحة توها طلعت
   document.addEventListener('click', ev => {
-    if(!ev.target.closest?.('.scn .skip')) return;
-    const n = ev.timeStamp, quick = n - Math.max(skipAt, startAt) < 500; skipAt = n; if(quick){ ev.stopPropagation(); ev.preventDefault(); }
+    const n = ev.timeStamp, quick = n - Math.max(skipAt, startAt) < 500; skipAt = n; if(quick && ev.target.closest?.('.scn .skip, .scn .acts')){ ev.stopPropagation(); ev.preventDefault(); }
   }, true);
   return {
     next, play, last, namesIn, whyWon, board,
