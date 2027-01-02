@@ -4,6 +4,7 @@
    voyage({host, map, ship, from:[x,y], to:[x,y], dir:'sailor'|'pirate'|'cult', who, place, card, depth}) ← يرجّع Promise يخلص إذا اختفى
    from/to: مركز المربع على صورة الخريطة، من ٠ إلى ١. hex: نصف قطر المربع على عرض الصورة (اختياري). يشتغل على أي مقاس: جوال أو تلفزيون.
    السفينة: Quaternius, Ship Pack (CC0). المكتبة: three.js r128. */
+const txt=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const voyage=(()=>{
 const LEN=8.4,COL={sailor:'#6cbcf5',pirate:'#ff7561',cult:'#f2b21b'},WORD={sailor:'على الشرق',pirate:'على الغرب',cult:'على الشمال'};
 const WOOD={Wood:'#9a5a33',Fabric:'#fff0cf',DarkWood:'#6e3b22',LightWood:'#c98a52',DarkRed:'#f4e7ca'};
@@ -48,7 +49,7 @@ const ARW={sailor:'M14 86L82 18M36 16h48v48',pirate:'M86 86L18 18M64 16H16v48',c
 
 const fn=async function(o){
   const host=o.host,calm=matchMedia('(prefers-reduced-motion:reduce)').matches,el=document.createElement('div');el.className='voy';el.setAttribute('role','status');
-  el.innerHTML=`<div class="v-top">${octo}<span>الجولة ${o.round}</span><button type="button" class="skip">تخطّى</button></div><div class="v-win"><canvas aria-hidden="true"></canvas></div><div class="v-bot"><p class="v-a">${o.who} ماسك الدفة</p><h1 class="v-q">وين رايحين؟</h1><h1 class="v-d" style="color:${COL[o.dir]}"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="${ARW[o.dir]}"/></svg>${WORD[o.dir]}</h1><p class="v-p">${o.place?`وصلتوا: <b>${o.place}</b>`:''}${o.card?`<br>والورقة فيها: <b>${o.card}</b>`:''}</p></div>`;
+  el.innerHTML=`<div class="v-top">${octo}<span>الجولة ${txt(o.round)}</span><button type="button" class="skip">تخطّى</button></div><div class="v-win"><canvas aria-hidden="true"></canvas></div><div class="v-bot"><p class="v-a">${txt(o.who)} ماسك الدفة</p><h1 class="v-q">وين رايحين؟</h1><h1 class="v-d" style="color:${COL[o.dir]}"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="${ARW[o.dir]}"/></svg>${WORD[o.dir]}</h1><p class="v-p">${o.place?`وصلتوا: <b>${txt(o.place)}</b>`:''}${o.card?`<br>والورقة فيها: <b>${txt(o.card)}</b>`:''}</p></div>`;
   host.append(el);let alive=true,raf=0,R=null,fin;const done=new Promise(r=>fin=r),end=()=>{if(!alive)return;alive=false;off.forEach(f=>f());cancelAnimationFrame(raf);ro&&ro.disconnect();if(R){R.dispose();R.forceContextLoss&&R.forceContextLoss()}el.remove();fin()};let ro;
   el.stop=end;el.querySelector('.skip').addEventListener('click',end);
   /* الصوت: بحر وصرير، ونغمة الفريق إذا وصلوا */const SN=o.sound&&typeof SND!=='undefined'?SND:null,off=[],once={};const snd=t=>{if(!SN)return;const c=(k,T,f)=>{if(!once[k]&&t>=T){once[k]=1;const q=f();q&&off.push(q)}};c('s',.01,()=>SN.sea(undefined,LEN+1,0));c('w',2.5,()=>{SN.creak();SN.splash(undefined,.5)});c('m',5.9,()=>SN.music('r_'+o.dir,.9))};
@@ -192,7 +193,7 @@ function piece(p,w,h,d,mats){const T=THREE,c=p.reduce((s,q)=>[s[0]+q[0]/p.length
 
 const run=async function(o){
   const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,win=!!o.now,V=o.votes.filter(v=>v[1]>0),tot=V.reduce((s,v)=>s+v[1],0),part=o.part||'all',el=document.createElement('div');el.className='voy mut';el.setAttribute('role','status');
-  el.innerHTML=`<div class="v-top">${octo}<span>التمرد على ${o.old}</span><button type="button" class="skip">تخطّى</button></div><div class="v-win"><canvas aria-hidden="true"></canvas><i class="flash"></i></div><div class="v-bot"><div class="m-n"><b>٠</b><span>المطلوب<br>${ar(o.need)}</span></div><h1 class="m-w"></h1><p class="m-p"></p></div>`;
+  el.innerHTML=`<div class="v-top">${octo}<span>التمرد على ${txt(o.old)}</span><button type="button" class="skip">تخطّى</button></div><div class="v-win"><canvas aria-hidden="true"></canvas><i class="flash"></i></div><div class="v-bot"><div class="m-n"><b>٠</b><span>المطلوب<br>${ar(o.need)}</span></div><h1 class="m-w"></h1><p class="m-p"></p></div>`;
   o.host.append(el);const Q=s=>el.querySelector(s),num=Q('.m-n b'),word=Q('.m-w'),sub=Q('.m-p'),flash=Q('.flash');
   let alive=true,raf=0,R,ro,fin,stopSea=()=>{};const done=new Promise(r=>fin=r),end=()=>{if(!alive)return;alive=false;cancelAnimationFrame(raf);ro&&ro.disconnect();stopSea();if(R){R.dispose();R.forceContextLoss&&R.forceContextLoss()}el.remove();fin()};el.stop=end;Q('.skip').addEventListener('click',end);
   const say=(w,s='')=>{word.textContent=w;sub.textContent=s;word.classList.remove('hit');void word.offsetWidth;word.classList.add('hit')};
@@ -758,19 +759,22 @@ const ledger=async function(o){const X=await shell(o,'سجل السفينة','س
   R.compile(scene,cam);return drive(X,o,frame,3600,true)};
 
 /* ---------- نتيجة التفتيش: على جوال القبطان بس ---------- */
-const PEEKS=17,peek=(o,title,h1,p1,inner,col,doneText)=>{const el=document.createElement('div');el.className='voy pk in';el.innerHTML=`<div class="v-top">${octo}<span>${title}</span></div><div class="pk-s"><h1></h1><p></p><div class="cov"><div class="bk">${octo}</div><div class="fr" style="--c:${col}">${inner}</div></div></div><div class="pk-a"><button class="b o" type="button" data-hold><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M8 50q42-52 84 0q-42 52-84 0z"/><circle cx="50" cy="50" r="13"/></svg><span>اضغط مطوّل وشف</span></button><button class="b" type="button" disabled>${doneText}</button></div>`;el.querySelector('h1').textContent=h1;el.querySelector('.pk-s p').textContent=p1;o.host.append(el);
-  let fin,down=0,to=0;const done=new Promise(r=>fin=r),hold=el.querySelector('[data-hold]'),ok=el.querySelector('.pk-a .b:not(.o)'),open=()=>{el.classList.add('peek');ok.disabled=false},shut=()=>{el.classList.remove('peek');clearTimeout(to)},latch=()=>{open();clearTimeout(to);to=setTimeout(shut,PEEKS*1000)},end=()=>{shut();removeEventListener('blur',shut);document.removeEventListener('visibilitychange',hid);el.remove();fin()},hid=()=>document.hidden&&shut();
+const PEEKS=17,peek=(o,title,h1,p1,inner,col,doneText)=>{const el=document.createElement('div');el.className='voy pk in';el.innerHTML=`<div class="v-top">${octo}<span>${title}</span></div><div class="pk-s"><h1></h1><p></p><div class="cov"><div class="bk">${octo}</div><div class="fr"></div></div></div><div class="pk-a"><button class="b o" type="button" data-hold><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M8 50q42-52 84 0q-42 52-84 0z"/><circle cx="50" cy="50" r="13"/></svg><span>اضغط مطوّل وشف</span></button><button class="b" type="button" disabled>${doneText}</button></div>`;el.querySelector('h1').textContent=h1;el.querySelector('.pk-s p').textContent=p1;o.host.append(el);
+  let fin,down=0,to=0;const done=new Promise(r=>fin=r),hold=el.querySelector('[data-hold]'),ok=el.querySelector('.pk-a .b:not(.o)'),fr=el.querySelector('.fr'),open=()=>{fr.style.setProperty('--c',col);fr.innerHTML=inner;el.classList.add('peek');ok.disabled=false},shut=()=>{el.classList.remove('peek');fr.replaceChildren();fr.removeAttribute('style');clearTimeout(to)},latch=()=>{open();clearTimeout(to);to=setTimeout(shut,PEEKS*1000)},end=()=>{shut();removeEventListener('blur',shut);document.removeEventListener('visibilitychange',hid);el.remove();fin()},hid=()=>document.hidden&&shut();
   hold.addEventListener('pointerdown',()=>{if(el.classList.contains('peek')){shut();down=0;return}down=Date.now();open()});addEventListener('blur',shut);document.addEventListener('visibilitychange',hid);const up=()=>{if(!down)return;const q=Date.now()-down<260;down=0;q?latch():shut()};hold.addEventListener('pointerup',up);hold.addEventListener('pointerleave',()=>{if(down){down=0;shut()}});hold.addEventListener('pointercancel',()=>{down=0;shut()});hold.addEventListener('contextmenu',e=>e.preventDefault());hold.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&!e.repeat){e.preventDefault();el.classList.contains('peek')?shut():latch()}});ok.addEventListener('click',end);el.stop=end;return done};
 const cabinPeek=o=>peek(o,'لك أنت بس','غرفة '+o.who,'محد شاف اللي شفته. قل الصدق، أو لا.',`<svg viewBox="0 0 100 120" aria-hidden="true"><path d="${EMB[o.f]}"/></svg><h2>${F[o.f][1].replace(/ّ/g,'')}</h2><p class="d"></p>`,F[o.f][2],'خلصت');
 return{port,ritual,cardUp,ledger,cabinPeek}})();
 
 /* ================= الواجهة =================
+   [إصلاح] خمسة أشياء تغيّرت عن الملف الأصلي، ولو انبدل الملف لازم ترجع:
+   txt() للأسماء داخل النص، ومحتوى الغطا ينكتب وقت الكشف بس، واللي انقطع أو خرب يرجع 'dropped' مو 'done'،
+   و clear() ما يصفّر الدور، والخطأ ينطبع باسم المشهد بس.
    Scenes.init({base:'/scenes/', map:'/map.jpg', display:false})
    Scenes.sound(true)            لازم من داخل ضغطة زر (شرط المتصفح)
    Scenes.play(اسم, بيانات, {id, age, must})   ← Promise يخلص إذا اختفى المشهد. المشاهد تنتظر بعض بالدور.
    Scenes.idle()                 ← Promise يخلص إذا ما باقي شي
    Scenes.clear()                يوقف كل شي فورًا */
-const Scenes=(()=>{let host,data,conf={display:false},snd=false,chain=Promise.resolve(),gen=0,now=null,left=0;const LATE=12000,seen=new Set();try{JSON.parse(sessionStorage.getItem('scn-seen')||'[]').forEach(i=>seen.add(i))}catch(e){}
+const Scenes=(()=>{let host,data,conf={display:false},snd=false,chain=Promise.resolve(),gen=0,now=null,left=0,cut=false;const LATE=12000,seen=new Set();try{JSON.parse(sessionStorage.getItem('scn-seen')||'[]').forEach(i=>seen.add(i))}catch(e){}
   const mark=i=>{seen.add(i);try{sessionStorage.setItem('scn-seen',JSON.stringify([...seen].slice(-200)))}catch(e){}};
   const el=()=>{if(!host){host=document.createElement('div');host.className='scn';document.body.append(host)}host.classList.toggle('tv',innerWidth>=900);return host};
   const load=()=>data||(data=Promise.all([fetch(BASE+'models.json').then(r=>{if(!r.ok)throw 0;return r.json()}),voyage.kit.load()]).then(a=>a[0]).catch(e=>{data=null;throw e}));
@@ -785,16 +789,16 @@ const Scenes=(()=>{let host,data,conf={display:false},snd=false,chain=Promise.re
     /* النهاية: الفوز، ثم الفضيحة، ثم السجل إذا طلبه. على شاشة العرض كله يمشي لحاله */
     ending:async b=>{b={...b,win:tm(b.win),list:b.list.map(who),rounds:b.rounds&&b.rounds.map(rd)};const g=gen,roles=Object.fromEntries(b.list.map(p=>[p.n,p.f])),has=(b.titles&&b.titles.length)||(b.rounds&&b.rounds.length),fin=[];if(b.onAgain)fin.push(['لعبة جديدة',b.onAgain]);if(b.onHome)fin.push(['الرئيسية',b.onHome]);let open=false;const acts=conf.display?[]:[...(has?[['السجل والألقاب',()=>{open=true}]]:[]),...(fin.length?fin:[['سكّر']])];
       await ending({...b,alive:()=>g===gen,part:b.skipWin?'scandal':'all',actions:acts,stay:conf.display&&has?16:0});if(g!==gen)return;if(has&&(open||conf.display))await more.ledger({...b,roles,actions:conf.display?[]:fin.length?fin:[['سكّر']]})}},LONG={ending:1,cabinResult:1};
-  addEventListener('visibilitychange',()=>{if(document.hidden&&now&&!LONG[now])stop()});
+  addEventListener('visibilitychange',()=>{if(document.hidden&&now&&!LONG[now]){cut=true;stop()}});
   const api={
     init(o={}){if(o.base)BASE=o.base.replace(/\/?$/,'/');Object.assign(conf,o);load().catch(()=>{});return api},
     sound(on){snd=!!on;on?SND.on():SND.off();return api},get soundOn(){return snd},get busy(){return left>0},
     play(name,d={},q={}){if(!RUN[name])return Promise.reject(new Error('Scenes: ما فيه مشهد اسمه '+name));const keep=q.must||LONG[name];
       if(q.id){if(seen.has(q.id))return Promise.resolve('seen');mark(q.id)}if(!keep&&(document.hidden||(q.age>LATE)))return Promise.resolve('late');
-      const g=gen,born=Date.now();left++;const job=chain.then(async()=>{if(g!==gen||(!keep&&(document.hidden||Date.now()-born>25000)))return'dropped';now=name;let m=null;try{m=await Promise.race([load(),new Promise((_,n)=>setTimeout(n,6000))])}catch(e){}if(g!==gen)return'dropped';NO3D=!m;
-        const wd=LONG[name]?0:setTimeout(stop,45000);try{await RUN[name]({host:el(),ship:m&&m.ship,props:m&&m.props,crew:m&&m.crew,sound:snd,...d})}catch(e){console.error('Scenes',name,e);stop()}clearTimeout(wd);return'done'}).finally(()=>{left--;now=null});chain=job.catch(()=>{});return job},
+      const g=gen,born=Date.now();left++;const job=chain.then(async()=>{if(g!==gen||(!keep&&(document.hidden||Date.now()-born>25000)))return'dropped';now=name;let m=null;try{m=await Promise.race([load(),new Promise((_,n)=>setTimeout(n,6000))])}catch(e){}if(g!==gen)return'dropped';NO3D=!m;cut=false;
+        const wd=LONG[name]?0:setTimeout(()=>{cut=true;stop()},45000);try{await RUN[name]({host:el(),ship:m&&m.ship,props:m&&m.props,crew:m&&m.crew,sound:snd,...d})}catch(e){console.error('Scenes',name);cut=true;stop()}clearTimeout(wd);return cut||g!==gen?'dropped':'done'}).finally(()=>{left--;now=null});chain=job.catch(()=>{});return job},
     idle(){return chain.then(()=>left?api.idle():undefined)},
-    clear(){gen++;stop();chain=Promise.resolve();return api}};
+    clear(){gen++;stop();return api}};
   return api})();
 window.Scenes=Scenes;
 

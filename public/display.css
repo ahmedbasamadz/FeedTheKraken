@@ -711,6 +711,6 @@ body {
 /* ---------- المشاهد ---------- */
 /* زر الصوت: يطلع مع الشاشة بس، ويختفي بعد الضغط */
 #sndBtn { position: fixed; bottom: 1.2rem; inset-inline-end: 1.2rem; z-index: 60; }
-#gate:not([style*="none"]) ~ #sndBtn { display: none; }
+#sndBtn[hidden], #gate:not([style*="none"]) ~ #sndBtn { display: none; }
 /* «تخطّى» لجوال اللاعب، مو للتلفزيون */
 .scn .skip { display: none; }

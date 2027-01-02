@@ -1151,6 +1151,8 @@ const DO = {
 };
 // الصوت محفوظ مفتوح من قبل: المتصفح ما يسمح به إلا بعد أول ضغطة في الصفحة
 addEventListener('click', () => { if(sound() && window.Scenes && !Scenes.soundOn) Scenes.sound(true); });
+// انقفل من صفحة ثانية في نفس المتصفح: ينقفل هنا بعد
+addEventListener('storage', e => { if(e.key === 'ftk_sound'){ if(!sound()) window.Scenes?.sound(false); if(S) paint(); } });
 let pressed = null;
 // الأزرار باهتة لحظة: الشاشة توها تبدّلت أو نافذة توها تقفلت، فضغطة على اللي قبلها ما تنحسب على اللي تحتها
 app.addEventListener('click', e => { if(Date.now() < shutTill || (Date.now() < calmTill && e.target.closest('.act')) || (Date.now() < sheetAt + 450 && e.target.closest('.sheet'))){
