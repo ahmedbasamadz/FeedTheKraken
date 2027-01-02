@@ -492,47 +492,43 @@ function detectTransitions(){
   }
   const ch = S.lastActivatedCharacter;   // آخر بطاقة تبقى في الحالة لين تنلعب غيرها، فما ينحسب إلا اللي توّه انلعب في هالتمرد
   if(seenState && S.phase === 'post_reveal' && ch?.characterId === 'peacemaker' && ch.timestamp !== lastActivatedCharTime) store.set(peaceKey(), S.voteNo);
-  // كل حدث معه مشهده إذا جا وقته. المشهد بدل النافذة، والنافذة تطلع لو ما اشتغل أو كان مقطوع وقت الحدث
-  const films = FTKScenes.next(S), over = !!S.winner;
-  const take = (name, of) => { const i = films.findIndex(e => e.name === name && (!of || e.of === of)); return i < 0 ? null : films.splice(i, 1)[0]; };
-  const show = (k, html, live, e) => { if(!over) pub(k, html, live, e); else if(e) pub(k, null, null, e); };   // بعد النهاية ما تطلع نافذة قديمة
-  const film = (name, miss) => { const e = take(name); if(e) pub(name, null, null, e, over ? null : miss); return e; };
+  // كل حدث له نافذة، والمشهد يجي بدلها إذا جا وقته. الترتيب ترتيب المشاهد نفسها، فالجوال والشاشة سوا. والنافذة تطلع لو ما اشتغل أو كان مقطوع وقت الحدث
+  const films = FTKScenes.next(S), over = !!S.winner, wins = [], has = name => films.some(e => e.name === name);
+  const win = (k, html, o = {}) => wins.push({k, html, ...o});   // o: film, of, live, miss لو ما لها نافذة، done بعد المشهد
   if(seenState){
-    film('start');
-    if(ch && ch.timestamp !== lastActivatedCharTime && !firstPaint && (S.now - ch.timestamp) < 8000){ const c = {...ch, took: S.voteOpen ? null : supplyWas - S.generalSupply}; show('card', () => cardPub(c), null, take('card')); }   // 57
-    // النتيجة أول، وبعدها اللي صار في الملاحة، وبعدها «صرت القبطان»، وبعدها الفريق
-    if((S.lastMutiny?.no ?? null) !== shownMutiny && S.lastMutiny){ const m = S.lastMutiny; show('result', () => resultPub(m), null, take('mutinyResult')); }   // 43 و44
-    if(S.lastPlayedCard && S.lastPlayedCard.timestamp !== lastPlayedCardTime){   // 52
-      const text = lastMove();
-      if(!film('sail', () => announce(text)) && !over && !firstPaint && (S.now - S.lastPlayedCard.timestamp) < 8000) announce(text);
-      film('lastStep');
+    if(ch && ch.timestamp !== lastActivatedCharTime && !firstPaint && (has('card') || S.now - ch.timestamp < 8000)){   // 57
+      const c = {...ch, took: S.voteOpen ? null : supplyWas - S.generalSupply}, did = didText(c);
+      win('card', () => cardPub(c), {film: 'card', done: did ? () => announce(`${c.characterNameAr}: ${did}`) : null});
     }
+    if((S.lastMutiny?.no ?? null) !== shownMutiny && S.lastMutiny){ const m = S.lastMutiny, own = ownText(m); win('result', () => resultPub(m), {film: 'mutinyResult', done: own ? () => announce(own) : null}); }   // 43 و44
+    if(S.lastPlayedCard && S.lastPlayedCard.timestamp !== lastPlayedCardTime && !firstPaint && (has('sail') || S.now - S.lastPlayedCard.timestamp < 8000)){ const text = lastMove(); win('sail', null, {film: 'sail', miss: () => announce(text)}); }   // 52
     // الإعلان من الحالة نفسها، مو من نص السيرفر اللي فيه كلمة إنجليزية وإيموجي
     for(const p of S.players){
       const was = prevPlayers.get(p.id); if(!was) continue;
-      if(p.floggingResult && !was.floggingResult){ const h = `${p.name} ${NOT_AR[p.floggingResult]}`; show('flog', () => note('whip', h, 'هذا اللي طلع من الجلد. الباقي عليكم.'), null, take('flog', p.id)); }   // 63
-      if(p.tongueCut && !was.tongueCut) show('tongue', () => note('tongue', `انقطع لسان ${p.name}`, 'ما يتكلم لين نهاية اللعبة.'), null, take('tongue', p.id));
-      if(!p.alive && was.alive){
-        const e = take('feed', p.id) || take('jump', p.id);
-        if(p.id !== ME.yourId) show('out', () => p.eliminated === 'kraken' ? note('octo', `الكراكن أكل ${p.name}`, 'طلع من اللعبة لين النهاية، وفريقه سر.') : p.eliminated === 'overboard' ? note('comp', `${p.name} قفز من السفينة`, 'القبطان يختار ملّاح بداله.') : note('door', `${p.name} طلع من اللعبة`, 'واللعبة تكمّل.'), null, e);
-        else if(e) pub('out', null, null, e);   // هو نفسه: المشهد، وتحته 76 أو 77
-      }
+      if(p.floggingResult && !was.floggingResult){ const h = `${p.name} ${NOT_AR[p.floggingResult]}`; win('flog', () => note('whip', h, 'هذا اللي طلع من الجلد. الباقي عليكم.'), {film: 'flog', of: p.id}); }   // 63
+      if(p.tongueCut && !was.tongueCut) win('tongue', () => note('tongue', `انقطع لسان ${p.name}`, 'ما يتكلم لين نهاية اللعبة.'), {film: 'tongue', of: p.id});
+      if(!p.alive && was.alive && p.id !== ME.yourId) win('out', () => p.eliminated === 'kraken' ? note('octo', `الكراكن أكل ${p.name}`, 'طلع من اللعبة لين النهاية، وفريقه سر.') : p.eliminated === 'overboard' ? note('comp', `${p.name} قفز من السفينة`, 'القبطان يختار ملّاح بداله.') : note('door', `${p.name} طلع من اللعبة`, 'واللعبة تكمّل.'), {film: p.eliminated === 'kraken' ? 'feed' : 'jump', of: p.id});
     }
-    const cab = film('cabin'); if(cab) cabinShow(cab.of);
-    film('ritual');
-    if(!over){
-      if(S.captainId === ME.yourId && (prevCaptainId !== ME.yourId || prevPhase === 'pirate_gathering') && !['lobby', 'pirate_gathering'].includes(S.phase)) pub('captain', () => note('hat', 'صرت القبطان', 'السفينة بيدك. اختر فريقك زين.', 'land'), isCap);   // 45
-      if(S.phase === 'loyalty_commit' && S.voteNo !== teamVote) pub('team', teamPub, () => S.phase === 'loyalty_commit');   // 29
-      if(S.phase === 'post_reveal' && (prevPhase !== 'post_reveal' || S.voteNo !== revealVote)) pub('reveal', revealPub, () => S.phase === 'post_reveal' && !!S.mutinyRevealed, take('mutinyTable'));   // 38
-    }
+    // النتيجة واللي صار أول، وبعدها «صرت القبطان»، وبعدها الفريق
+    if(S.captainId === ME.yourId && (prevCaptainId !== ME.yourId || prevPhase === 'pirate_gathering') && !['lobby', 'pirate_gathering'].includes(S.phase)) win('captain', () => note('hat', 'صرت القبطان', 'السفينة بيدك. اختر فريقك زين.', 'land'), {live: isCap});   // 45
+    if(S.phase === 'loyalty_commit' && S.voteNo !== teamVote) win('team', teamPub, {live: () => S.phase === 'loyalty_commit'});   // 29
+    if(S.phase === 'post_reveal' && (prevPhase !== 'post_reveal' || S.voteNo !== revealVote)) win('reveal', revealPub, {film: 'mutinyTable', live: () => S.phase === 'post_reveal' && !!S.mutinyRevealed});   // 38
   }
+  // مراسم: كل الجوالات سوا. نتيجة التفتيش على جوال القبطان ما تطلع معها ولا تبقى فوقها، وتنتظره في «أسرارك»
+  if(has('ritual')){ cabinGot = null; cabinShut(); }
+  for(const e of films){   // بعد النهاية ما تطلع نافذة قديمة
+    const i = wins.findIndex(w => w.film === e.name && (!w.of || w.of === e.of)), w = i < 0 ? {k: e.name} : wins.splice(i, 1)[0];
+    pub(w.k, over ? null : w.html, w.live, e, over ? {} : w);
+    if(e.name === 'cabin') cabinShow(e.of);
+  }
+  if(!over) for(const w of wins) w.html ? pub(w.k, w.html, w.live) : w.miss();
   lastPlayedCardTime = S.lastPlayedCard?.timestamp; lastActivatedCharTime = ch?.timestamp;
   shownMutiny = S.lastMutiny?.no ?? null; if(S.phase === 'loyalty_commit') teamVote = S.voteNo; if(S.phase === 'post_reveal') revealVote = S.voteNo;
   prevPhase = S.phase; prevCaptainId = S.captainId; prevPlayers = new Map(S.players.map(p => [p.id, p])); seenState = true;
 }
 function render(){
   if(!S || !ME) return;
-  if(S.winner && !winShown){ line.length = 0; if(UI.toast?.news){ clearTimeout(toastOff); UI.toast = null; } for(let i = PUBS.length; i--;) PUBS[i].film ? PUBS[i].html = PUBS[i].miss = null : PUBS.splice(i, 1); }   // النهاية آخر ما يُعرض: ما يطلع بعدها إعلان قديم، والمشهد اللي بدا يكمّل
+  if(S.winner && !winShown){ line.length = 0; if(UI.toast?.news){ clearTimeout(toastOff); UI.toast = null; } for(let i = PUBS.length; i--;) PUBS[i].film ? PUBS[i].html = PUBS[i].miss = PUBS[i].done = null : PUBS.splice(i, 1); }   // النهاية آخر ما يُعرض: ما يطلع بعدها إعلان قديم، والمشهد اللي بدا يكمّل
   detectTransitions();
   if(keptFor !== decision()){ sel = []; seats = {}; fist.clear(); again = false; taps = []; looked = ritDone = false; keptFor = decision(); }   // قرار جديد: ما يرجع له اختيار قديم
   if(ME.character){ const i = new Image(); i.src = `/cards/${ME.character.id}.png`; }   // تتحمّل بدري، وما تنحط في الصفحة إلا وقت الكشف
@@ -898,15 +894,15 @@ function delay(seconds){
 
 /* ---------- المعلن للكل: سكري يغطي الشاشة. كل وحدة تنتظر اللي قبلها ---------- */
 const PUBS = [];   // {k, html(), live(), film, miss()}: اللي راح وقتها تنشال لحالها
-// e مشهد بدل النافذة. وهو شغّال ما يطلع شيء فوقه ولا تضيع نافذة وراه. ما اشتغل: تطلع النافذة نفسها، أو miss لو ما لها نافذة
-function pub(k, html, live, e, miss){
-  const p = {k, html, live, miss, film: !!e}; PUBS.push(p);
+// e مشهد بدل النافذة. وهو شغّال ما يطلع شيء فوقه ولا تضيع نافذة وراه. ما اشتغل: تطلع النافذة نفسها، أو miss لو ما لها نافذة. اشتغل: done
+function pub(k, html, live, e, {miss, done} = {}){
+  const p = {k, html, live, miss, done, film: !!e, e}; PUBS.push(p);
   if(!e) return;
   cover();
   FTKScenes.play(e).then(r => {
-    const i = PUBS.indexOf(p), ok = r === 'done'; p.film = false;
+    const i = PUBS.indexOf(p), ok = r === 'done' && !e.off; p.film = false; cover();
     if(i >= 0 && (ok || !p.html)) PUBS.splice(i, 1);
-    if(ok){ e.done?.(); shutTill = Date.now() + 450; setTimeout(calm, 460); } else p.miss?.();   // ضغطتين على «تخطّى»: الثانية ما تنحسب على اللي تحته
+    if(ok){ p.done?.(); shutTill = Date.now() + 450; setTimeout(calm, 460); } else p.miss?.();   // ضغطتين على «تخطّى»: الثانية ما تنحسب على اللي تحته
     paint(); pump();
   });
 }
@@ -915,7 +911,7 @@ let cabinGot = null;
 function cabinShow(door){
   const {who, f, n} = cabinGot || {}; cabinGot = null;
   if(who !== door) return;
-  pub('cabin-me', null, null, {name: 'cabinResult', data: {who, f}, id: `${S.code}:cabinResult:${n}`, done(){   // شافها الحين: ما يحتاج تنبيه، وتبقى في «أسرارك»
+  pub('cabin-me', null, null, {name: 'cabinResult', data: {who, f}, id: `${S.code}:cabinResult:${n}`}, {done(){   // شافها الحين: ما يحتاج تنبيه، وتبقى في «أسرارك»
     if(secretsSeen() === n) store.set(secretsKey(), n + 1);
     if(secretsNoted() <= n){ store.set(notedKey(), n + 1); if(UI.keep && !store.get(ritKey())) UI.keep = null; }
   }});
@@ -931,9 +927,11 @@ const DID = {
   consultant: x => `الملازم الجاي: ${x[0]}.`, bosun: () => 'الملازم والملّاح تبادلوا الأماكن.', herbalist: x => `الاستراحة راحت من ${x[0]} إلى ${x[1]}.`, lookout: (x, c) => `شاف الورقة الجاية، ${/رمي/.test(c.targetText) ? 'ورماها في القاع' : 'وخلّاها فوق'}.`,
   mentor: x => `رجعت بطاقة ${x[0]}، ويقدر يستخدمها مرة ثانية.`, spiritualist: x => `${and(x.slice(0, 2))} كل واحد عطى مسدس لـ ${x[2]}.`, debt_collector: x => `${x[0]} عطى باقي الفريق مسدس لكل واحد، على قد اللي معه.`, chief_cook: () => 'القبطان يتغيّر، والفريق يتعيّن من جديد.',
 };
+function cabinShut(){ const p = PUBS.find(p => p.k === 'cabin-me' && p.film); if(p){ p.e.off = true; document.querySelector('.scn .pk')?.stop(); } }
+const didText = c => { const t = DID[c.characterId]?.(FTKScenes.namesIn(S, c.targetText), c) || ''; return t.includes('undefined') ? '' : t; };
 function cardPub(c){
-  const x = FTKScenes.namesIn(S, c.targetText), did = DID[c.characterId]?.(x, c) || '';
-  return {label: `انكشفت بطاقة ${c.playerName}`, html: `<h1>انكشفت بطاقة ${H(c.playerName)}</h1><div class="slotpic"><img src="/cards/${esc(c.characterId)}.png" alt=""></div><h1 class="card-name">${H(c.characterNameAr)}</h1><p class="lead mid">${did.includes('undefined') ? '' : esc(did)}</p>`};
+  const did = didText(c);
+  return {label: `انكشفت بطاقة ${c.playerName}`, html: `<h1>انكشفت بطاقة ${H(c.playerName)}</h1><div class="slotpic"><img src="/cards/${esc(c.characterId)}.png" alt=""></div><h1 class="card-name">${H(c.characterNameAr)}</h1><p class="lead mid">${esc(did)}</p>`};
 }
 const WIN = {SAILOR_VICTORY: {f: 'sailor', ic: 'sailor', c: 'var(--sailor)', h: 'فازوا البحّارة', p: 'وصلت السفينة للماء الأزرق.'}, PIRATE_VICTORY: {f: 'pirate', ic: 'pirate', c: 'var(--pirate)', h: 'فازوا القراصنة', p: 'وصلت السفينة لخليج القرمز.'}, CULT_VICTORY: {f: 'cult', ic: 'octo', c: 'var(--cult)', h: 'فازت الطائفة', p: 'وصلت السفينة للكراكن.'}};
 function winPub(){
@@ -946,9 +944,12 @@ function winPub(){
 const putRow = (id, n, small = '', put = n) => `<li><span class="n">${esc(pName(id))}${small ? `<small>${small}</small>` : ''}</span>${!put ? '<span class="r">مع القبطان</span>' : n ? guns(n) : `<span class="r" aria-label="صفر">${I.gun}٠</span>`}</li>`;
 const revealPub = () => ({label: 'انكشفت القبضات', html: `<h1>انكشفت القبضات</h1>${sum(shownGuns(), S.mutinyThreshold)}<ul class="list">${Object.entries(S.mutinyRevealed).sort((a, b) => b[1] - a[1]).map(([id, n]) => putRow(id, n, S.doubledIds?.includes(id) ? `تنحسب ${ar(n * 2)}` : '')).join('')}</ul><p class="lead">${peace() ? DOUBT : 'لسا ما انحسمت. البطاقات ممكن تغيّر المجموع.'}</p>`});
 // 43 و44. ما وضعه كل لاعب، وما حُسب له، وما صُرف منه فعلاً: ثلاثة أرقام قد تختلف. كلها من السيرفر
+function ownText(m){
+  const mine = m.rows.find(r => r.id === ME.yourId);
+  return mine && mine.vote + mine.forced > 0 ? [mine.spent && (mine.spent > 2 ? `راحت منك ${gunsW(mine.spent)}.` : `راح منك ${mine.spent === 1 ? 'مسدس' : 'مسدسين'}.`), mine.back && (mine.back === 1 ? 'رجع لك مسدسك.' : mine.back === 2 ? 'رجع لك مسدسين.' : `رجعت لك ${gunsW(mine.back)}.`)].filter(Boolean).join(' ') : '';
+}
 function resultPub(m){
-  const name = pName(m.captainId), fell = m.success && m.captainId !== m.previousCaptainId, mine = m.rows.find(r => r.id === ME.yourId);
-  const own = mine && mine.vote + mine.forced > 0 ? [mine.spent && (mine.spent > 2 ? `راحت منك ${gunsW(mine.spent)}.` : `راح منك ${mine.spent === 1 ? 'مسدس' : 'مسدسين'}.`), mine.back && (mine.back === 1 ? 'رجع لك مسدسك.' : mine.back === 2 ? 'رجع لك مسدسين.' : `رجعت لك ${gunsW(mine.back)}.`)].filter(Boolean).join(' ') : '';
+  const name = pName(m.captainId), fell = m.success && m.captainId !== m.previousCaptainId, own = ownText(m);
   const text = fell ? `القبطان الجديد: ${name}.` : m.success ? `نجح التمرد، بس محد منكم ينفع قبطان، و${name} يكمّل.` : `فشل التمرد، و${name} يكمّل.`;
   const rows = [...m.rows].sort((a, b) => b.score - a.score || (b.vote + b.forced) - (a.vote + a.forced)).map(r => {
     const put = r.vote + r.forced;
@@ -1144,7 +1145,7 @@ const DO = {
   name: id => { const n = aim()[UI.step].n, was = UI.picks[UI.step] || []; UI.picks[UI.step] = was.includes(id) ? was.filter(x => x !== id) : [...was, id].slice(-n); paint(); },
   'code-show': () => { UI.code = !UI.code; paint(); }, 'code-copy': copyCode, 'code-new': newCode,
   toast: () => { const k = !UI.toast && UI.keep; dropToast(); if(k?.go){ cover(); k.go(); } paint(); }, 'toast-x': () => { dropToast(); paint(); },
-  last: () => { const text = lastMove(), e = FTKScenes.last(S); if(!e) return toast(text); if(!PUBS.some(p => p.k === 'last')) pub('last', null, null, e, () => toast(text)); paint(); },
+  last: () => { const text = lastMove(), e = FTKScenes.last(S); if(!e) return toast(text); if(!PUBS.some(p => p.k === 'last')) pub('last', null, null, e, {miss: () => toast(text)}); paint(); },
   card: i => { cardPick = cardPick === Number(i) ? null : Number(i); paint(); },
   keep: () => emitOnce(S.phase === 'nav_captain' ? 'captain:choose_card' : 'lt:choose_card', {keepIndex: cardPick}), play: () => emitOnce('navigator:choose_card', {keepIndex: cardPick}),
   jump: () => open('jump'), 'jump-go': () => { close(); emitOnce('navigator:deny_command'); },

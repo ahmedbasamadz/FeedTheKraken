@@ -39,8 +39,8 @@ const FTKScenes = (() => {
   function between(a, b){
     const out = [], add = (name, data, key, of) => out.push({name, data, id: `${b.code}:${name}:${key}`, of});
     const was = new Map(a.players.map(p => [p.id, p])), card = b.lastActivatedCharacter, nav = b.lastPlayedCard, m = b.lastMutiny;
-    if(a.phase === 'pirate_gathering' && b.phase !== a.phase && b.phase !== 'lobby' && b.round === 1) add('start', {count: b.players.length, captain: nameOf(b, b.captainId)}, 1);
-    if(card && card.timestamp !== a.lastActivatedCharacter?.timestamp) add('card', {who: card.playerName, card: card.characterNameAr, img: `/cards/${card.characterId}.png`, on: namesIn(b, card.targetText)}, card.timestamp);
+    if(a.phase === 'pirate_gathering' && b.phase !== a.phase && b.phase !== 'lobby' && !b.winner) add('start', {count: b.players.length, captain: nameOf(b, b.captainId)}, 1);
+    if(card && card.timestamp !== a.lastActivatedCharacter?.timestamp) add('card', {who: card.playerName, card: card.characterNameAr, img: `/cards/${card.characterId}.png`, on: namesIn(b, card.targetText).slice(0, card.characterId === 'spiritualist' ? 2 : 9)}, card.timestamp);
     if(b.mutinyRevealed && (!a.mutinyRevealed || a.voteNo !== b.voteNo)){
       const votes = Object.entries(b.mutinyRevealed).filter(([, n]) => n > 0).map(([id, n]) => [nameOf(b, id), n * (b.doubledIds?.includes(id) ? 2 : 1)]);
       if(votes.length) add('mutinyTable', {old: nameOf(b, b.captainId), now: null, need: b.mutinyThreshold, votes}, b.voteNo);
@@ -48,6 +48,8 @@ const FTKScenes = (() => {
     // نجح التمرد وما فيه أحد ينفع قبطان: المشهد ما عنده كلام لهالحالة، فتطلع النافذة
     if(m && m.no !== a.lastMutiny?.no && m.success === (m.captainId !== m.previousCaptainId))
       add('mutinyResult', {old: nameOf(b, m.previousCaptainId), now: m.success ? nameOf(b, m.captainId) : null, need: m.threshold, votes: m.rows.filter(r => r.score > 0).map(r => [nameOf(b, r.id), r.score])}, m.no);
+    const fell = how => { for(const p of b.players) if(!p.alive && was.get(p.id)?.alive && p.eliminated === how) add(how === 'kraken' ? 'feed' : 'jump', {who: p.name, ...(how === 'kraken' ? {leader: b.winner === 'CULT_VICTORY' && p.faction === 'cult_leader'} : {})}, `${p.id}:${b.now}`, p.id); };
+    fell('overboard');   // قفز الملّاح، وبعده غيره يحرّك السفينة
     // من الورقة، مو من مكان السفينة: الراوي يقدر ينقلها بدون ورقة، والطلعة للفوز ما تغيّر الخانة
     if(nav && nav.timestamp !== a.lastPlayedCard?.timestamp){
       const moved = b.shipHex !== a.shipHex;
@@ -59,27 +61,28 @@ const FTKScenes = (() => {
     }
     for(const p of b.players){
       const q = was.get(p.id); if(!q) continue;
-      if(p.floggingResult && p.floggingResult !== q.floggingResult) add('flog', {who: p.name, not: p.floggingResult}, p.id, p.id);
-      if(p.tongueCut && !q.tongueCut) add('tongue', {who: p.name}, p.id, p.id);
-      if(!p.alive && q.alive && p.eliminated === 'kraken') add('feed', {who: p.name, leader: b.winner === 'CULT_VICTORY' && p.faction === 'cult_leader'}, p.id, p.id);
-      if(!p.alive && q.alive && p.eliminated === 'overboard') add('jump', {who: p.name}, p.id, p.id);
+      if(p.floggingResult && p.floggingResult !== q.floggingResult) add('flog', {who: p.name, not: p.floggingResult}, `${p.id}:${b.now}`, p.id);
+      if(p.tongueCut && !q.tongueCut) add('tongue', {who: p.name}, `${p.id}:${b.now}`, p.id);
     }
+    fell('kraken');
     if(b.cultRitualsLeft < a.cultRitualsLeft) add('ritual', {}, b.cultRitualsLeft);
     return out;
   }
 
-  let prev = null, skew = Infinity, line = Promise.resolve(), gen = 0;
+  let prev = null, skew = Infinity, line = Promise.resolve(), gen = 0, left = 0, skipAt = 0, startAt = 0;
+  const after = [];   // كلام ينتظر لين تخلص المشاهد
   // أول حالة بعد فتح الصفحة أو رجوع النت: خط البداية بس
   function next(S){
     const a = prev; prev = S;
-    skew = Math.min(skew, Date.now() - S.now);
+    skew = Math.min(skew, performance.now() - S.now);   // عدّاد الصفحة، فتغيير ساعة الجوال ما يأثر
     return a && a.code === S.code ? between(a, S) : [];
   }
   // الدور هنا، مو في ملف المشاهد. يرجع 'done' لو انعرض، وأي شيء غيره يعني اعرض النافذة
   function play(e){
     if(!window.Scenes || !play.on) return Promise.resolve('off');
-    const g = gen, at = performance.now(), age = prev ? Math.max(0, Date.now() - prev.now - skew) : 0;   // كم تأخرت الحالة في الطريق، بدون ما تأثر ساعة الجوال
-    const run = line.then(() => g !== gen || (e.name !== 'cabinResult' && performance.now() - at > WAIT) ? 'dropped' : Scenes.play(e.name, e.data, e.id ? {id: e.id, age} : {})).catch(() => 'dropped');
+    const g = gen, at = performance.now(), age = prev ? Math.max(0, performance.now() - prev.now - skew) : 0;   // كم تأخرت الحالة في الطريق
+    left++;
+    const run = line.then(() => e.off || g !== gen || (e.name !== 'cabinResult' && performance.now() - at > WAIT) ? 'dropped' : (startAt = performance.now(), Scenes.play(e.name, e.data, e.id ? {id: e.id, age} : {}))).catch(() => 'dropped').finally(() => { if(!--left) setTimeout(() => { while(!left && after.length) after.shift()(); }); });
     line = run; return run;
   }
   // آخر حركة من السجل المعلن نفسه، فتطلع صح حتى بعد تحديث الصفحة
@@ -87,9 +90,21 @@ const FTKScenes = (() => {
     const m = S.lastPlayedCard && [...(S.log || [])].reverse().map(l => /^كُشفت ورقة \w+ \(\w+\) — (\S+) → (\S+)$/.exec(l.msg)).find(Boolean); if(!m) return null;
     return {name: 'sail', data: sail(S, m[1], m[2], ['map_action', 'card_action', 'cult_ritual', 'game_over'].includes(S.phase) ? S.round : S.round - 1, true)};
   }
+  // ضغط ورا بعض على «تخطّى» ما يتخطّى المشهد اللي بعده
+  document.addEventListener('click', ev => {
+    if(!ev.target.closest?.('.scn .skip')) return;
+    const n = ev.timeStamp, quick = n - Math.max(skipAt, startAt) < 500; skipAt = n; if(quick){ ev.stopPropagation(); ev.preventDefault(); }
+  }, true);
   return {
     next, play, last, namesIn,
-    init(o){ if(!window.Scenes || play.on) return !!play.on; Scenes.init({base: '/scenes/', map: '/map.jpg', ...o}); return play.on = true; },
+    get busy(){ return left > 0; },
+    idle(fn){ left ? after.push(fn) : fn(); },
+    // الخط والخريطة يتحمّلون بدري مع باقي الملفات
+    init(o){
+      if(!window.Scenes || play.on) return !!play.on;
+      Scenes.init({base: '/scenes/', map: '/map.jpg', ...o}); document.fonts?.load('200px Rakkas', 'سالم').catch(() => {}); new Image().src = '/map.jpg';
+      return play.on = true;
+    },
     clear(){ gen++; prev = null; window.Scenes?.clear(); },   // رجع النت، أو طلع من الغرفة
   };
 })();

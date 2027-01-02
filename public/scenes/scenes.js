@@ -4,6 +4,7 @@
    voyage({host, map, ship, from:[x,y], to:[x,y], dir:'sailor'|'pirate'|'cult', who, place, card, depth}) ← يرجّع Promise يخلص إذا اختفى
    from/to: مركز المربع على صورة الخريطة، من ٠ إلى ١. hex: نصف قطر المربع على عرض الصورة (اختياري). يشتغل على أي مقاس: جوال أو تلفزيون.
    السفينة: Quaternius, Ship Pack (CC0). المكتبة: three.js r128. */
+const soon=(p,ms=2500)=>Promise.race([p,new Promise(r=>setTimeout(r,ms))]);
 const txt=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const voyage=(()=>{
 const LEN=8.4,COL={sailor:'#6cbcf5',pirate:'#ff7561',cult:'#f2b21b'},WORD={sailor:'على الشرق',pirate:'على الغرب',cult:'على الشمال'};
@@ -54,7 +55,7 @@ const fn=async function(o){
   el.stop=end;el.querySelector('.skip').addEventListener('click',end);
   /* الصوت: بحر وصرير، ونغمة الفريق إذا وصلوا */const SN=o.sound&&typeof SND!=='undefined'?SND:null,off=[],once={};const snd=t=>{if(!SN)return;const c=(k,T,f)=>{if(!once[k]&&t>=T){once[k]=1;const q=f();q&&off.push(q)}};c('s',.01,()=>SN.sea(undefined,LEN+1,0));c('w',2.5,()=>{SN.creak();SN.splash(undefined,.5)});c('m',5.9,()=>SN.music('r_'+o.dir,.9))};
   const stage=t=>{el.classList.toggle('in',t>.05);el.classList.toggle('s1',t>.5&&t<2.75);el.classList.toggle('s2',t>=2.75);el.classList.toggle('s3',t>=5.9)};
-  let S;try{const[mi]=await Promise.all([img(o.map),load()]);S=mi}catch(e){S=null}
+  let S;try{const[mi]=await soon(Promise.all([img(o.map),load()]),4000)||[];S=mi}catch(e){S=null}
   if(!alive)return done;
   const c=el.querySelector('canvas'),T=window.THREE;
   try{if(S)R=new T.WebGLRenderer({canvas:c,antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:!!o.at})}catch(e){R=null}
@@ -201,7 +202,7 @@ const run=async function(o){
   /* ---- التوقيت: يتمدد على حسب عدد المسدسات ---- */
   const READ=2+.25*Math.max(0,V.length-3),NEW=2,beat=Math.min(.62,3.4/Math.max(1,V.length)),t0=part==='result'?-(.45+beat*Math.max(0,V.length-1)+.9+READ):0,thA=.45+t0,thB=thA+beat*Math.max(0,V.length-1)+.3,hush=thB+.4+READ,fire=hush+.65,gap=Math.min(.44,1.9/Math.max(1,tot)),L=fire+(win?tot-1:Math.max(0,Math.min(tot,4)-1))*(win?gap:.42),slam=L+.95,stab=slam+.5,sail=stab+.75+NEW,still=L+.75,LEN=part==='table'?hush+.6:win?sail+2.3:still+3.2;
   const shots=[];V.forEach(([n,k])=>{for(let i=0;i<k;i++)shots.push([n,i+1,k])});
-  let ok=true;try{await Promise.all([load(),document.fonts.load('200px Rakkas','سالم')])}catch(e){ok=!!window.THREE&&!NO3D}if(!alive)return done;
+  let ok=true;try{await Promise.all([soon(load()),soon(document.fonts.load('200px Rakkas','سالم'))])}catch(e){ok=!!window.THREE&&!NO3D}if(!alive)return done;
   const T=window.THREE,c=Q('canvas');try{if(ok)R=new T.WebGLRenderer({canvas:c,antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:o.at!=null})}catch(e){}
   el.classList.add('in');
   if(!R){num.textContent=ar(tot);setTimeout(()=>{el.classList.add('hide');win?(shots.forEach((_,i)=>setTimeout(()=>S.gun(),i*gap*1000)),say(o.now,'القبطان الجديد')):(S.click(),say(o.old,'القبطان ثابت'))},1500);setTimeout(end,4500);return done}
@@ -314,7 +315,7 @@ const run=async function(o){
   let alive=true,raf=0,R,ro,fin,stopSea=()=>{};const done=new Promise(r=>fin=r),end=()=>{if(!alive)return;alive=false;cancelAnimationFrame(raf);ro&&ro.disconnect();stopSea();if(R){R.dispose();R.forceContextLoss&&R.forceContextLoss()}el.remove();fin()};el.stop=end;Q('.skip').addEventListener('click',end);
   const say=(w,s='',e='')=>{word.textContent=w;sub.textContent=s;ex.textContent=e;word.classList.remove('hit');void word.offsetWidth;word.classList.add('hit')};
   const S=o.sound&&typeof SND!=='undefined'?SND:new Proxy({},{get:()=>()=>()=>{}});
-  let ok=true;try{await Promise.all([load(),document.fonts.load('200px Rakkas','سالم')])}catch(e){ok=!!window.THREE&&!NO3D}if(!alive)return done;
+  let ok=true;try{await Promise.all([soon(load()),soon(document.fonts.load('200px Rakkas','سالم'))])}catch(e){ok=!!window.THREE&&!NO3D}if(!alive)return done;
   const T=window.THREE,c=Q('canvas');try{if(ok)R=new T.WebGLRenderer({canvas:c,antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:o.at!=null})}catch(e){}
   el.classList.add('in');
   const last1=eat?'راح للكراكن':'قفزة من السفينة',last2='برّا اللعبة، وبدون كلام لين النهاية';
@@ -421,7 +422,7 @@ const fn=async function(o){
   let alive=true,raf=0,R,ro,fin,stopSea=()=>{},hush=()=>{};const done=new Promise(r=>fin=r),end=()=>{if(!alive)return;alive=false;cancelAnimationFrame(raf);ro&&ro.disconnect();stopSea();hush();if(R){R.dispose();R.forceContextLoss&&R.forceContextLoss()}el.remove();fin()};el.stop=end;Q('.skip').addEventListener('click',end);
   const say=(w,s='',e='')=>{word.textContent=w;sub.textContent=s;ex.textContent=e;word.classList.remove('hit','cut');void word.offsetWidth;word.classList.add('hit')};
   const S=o.sound&&typeof SND!=='undefined'?SND:new Proxy({},{get:()=>()=>()=>{}});
-  let ok=true;try{await Promise.all([load(),document.fonts.load('200px Rakkas','سالم')])}catch(e){ok=!!window.THREE&&!NO3D}if(!alive)return done;
+  let ok=true;try{await Promise.all([soon(load()),soon(document.fonts.load('200px Rakkas','سالم'))])}catch(e){ok=!!window.THREE&&!NO3D}if(!alive)return done;
   const T=window.THREE,c=Q('canvas');try{if(ok)R=new T.WebGLRenderer({canvas:c,antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:o.at!=null})}catch(e){}el.classList.add('in');
   const F={tongue:['بدون لسان','ولا كلمة لين نهاية اللعبة'],flog:['بعد الجلد: '+NOT[o.not||'pirate'],'الباقي عليكم'],cabin:['تفتيش الغرفة','والنتيجة عند القبطان بس']}[H];
   if(!R){({tongue:S.slice,flog:S.whip,cabin:S.kick}[H])();say(o.who,F[0],F[1]);setTimeout(end,4500);return done}
@@ -531,7 +532,7 @@ async function shell(o,title,skip){const el=document.createElement('div');el.cla
   X.end=()=>{if(!X.alive)return;X.alive=false;cancelAnimationFrame(X.raf);X.ro&&X.ro.disconnect();X.off.forEach(f=>f&&f());if(X.R){X.R.dispose();X.R.forceContextLoss&&X.R.forceContextLoss()}el.remove();X.fin()};el.stop=X.end;
   X.say=(w,s='',e='',c='')=>{word.textContent=w.replace(/ّ/g,'');sub.textContent=s;ex.textContent=e;word.style.color=c;word.style.fontSize='';let z=parseFloat(getComputedStyle(word).fontSize);while(z>30&&word.scrollWidth>word.clientWidth+1)word.style.fontSize=(z-=2)+'px';word.classList.remove('hit');void word.offsetWidth;word.classList.add('hit')};
   X.fl=()=>voyage.kit.blink(flash);X.S=o.sound&&typeof SND!=='undefined'?SND:new Proxy({},{get:()=>()=>()=>{}});
-  X.calm=matchMedia('(prefers-reduced-motion:reduce)').matches;let ok=true;try{await Promise.all([load(),document.fonts.load('200px Rakkas','سالم')])}catch(e){ok=!!window.THREE&&!NO3D}if(!X.alive)return X;
+  X.calm=matchMedia('(prefers-reduced-motion:reduce)').matches;let ok=true;try{await Promise.all([soon(load()),soon(document.fonts.load('200px Rakkas','سالم'))])}catch(e){ok=!!window.THREE&&!NO3D}if(!X.alive)return X;
   const T=window.THREE,c=Q('canvas');try{if(ok)X.R=new T.WebGLRenderer({canvas:c,antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:o.at!=null})}catch(e){}el.classList.add('in');if(!X.R)return X;
   const R=X.R;R.outputEncoding=T.sRGBEncoding;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1;X.scene=new T.Scene();X.cam=new T.PerspectiveCamera(46,1,.1,320);X.asp=1;const size=()=>{const r=c.parentNode.getBoundingClientRect();R.setPixelRatio(Math.min(devicePixelRatio||1,r.width>900?1.5:2));R.setSize(r.width,r.height,false);X.asp=r.width/Math.max(1,r.height);X.cam.aspect=X.asp;X.cam.updateProjectionMatrix();X.redo&&X.redo()};X.ro=new ResizeObserver(size);X.ro.observe(c.parentNode);size();
   X.cues=[];X.cue=(t,f)=>X.cues.push([t,f]);X.ci=0;X.shake=0;return X}
@@ -633,7 +634,7 @@ const scandal=async function(o){const W=o.win,L=o.list,X=await shell(o,'الفض
   /* جوال بدون 3D: قائمة مكتوبة */
   if(!X.R){Q('.v-win').innerHTML='<ul class="plain">'+L.map(()=>'<li><b></b><span></span></li>').join('')+'</ul>';[...el.querySelectorAll('.plain li')].forEach((li,i)=>{li.firstChild.textContent=L[i].n;li.lastChild.textContent=role(L[i]);li.style.setProperty('--c',col(L[i]))});fine();return X.done}
   const T=THREE,{R,scene,cam}=X;cam.fov=40;cam.updateProjectionMatrix();scene.background=new T.Color('#130b24');const n=L.length,v=new T.Vector3(),q=new T.Vector3();
-  const pic=await Promise.all(L.map(p=>p.img?new Promise(r=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>r(i);i.onerror=()=>r(null);i.src=p.img}):null));if(!X.alive)return X.done;
+  const pic=await Promise.all(L.map(p=>p.img?soon(new Promise(r=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>r(i);i.onerror=()=>r(null);i.src=p.img})):null));if(!X.alive)return X.done;
   /* الورق */const WD=512,HT=640,face=p=>tex(cvs(WD,HT,(x,w,h)=>{x.fillStyle='#e9d6ae';x.fillRect(0,0,w,h);for(let i=0;i<60;i++){const a=rnd()*w,b=rnd()*h,r=30+rnd()*90,g=x.createRadialGradient(a,b,0,a,b,r);g.addColorStop(0,`rgba(150,100,50,${rnd()*.09})`);g.addColorStop(1,'rgba(150,100,50,0)');x.fillStyle=g;x.fillRect(0,0,w,h)}const e=x.createRadialGradient(w/2,h/2,210,w/2,h/2,430);e.addColorStop(0,'rgba(96,50,24,0)');e.addColorStop(1,'rgba(96,50,24,.62)');x.fillStyle=e;x.fillRect(0,0,w,h);x.fillStyle=x.strokeStyle='#1d1233';put(x,p.n,w/2,122,w-76,150,112);x.lineWidth=7;x.beginPath();x.moveTo(44,196);x.lineTo(w-44,196);x.stroke();fit(x,'؟',300,350);x.fillText('؟',w/2,392);['sailor','pirate','cult'].forEach((k,i)=>{x.globalAlpha=.55;emb(x,k,w/2+(1-i)*116,574,76,'#1d1233',10)})})),
     card=(p,f,ld,im)=>tex(cvs(WD,HT,(x,w,h)=>{x.fillStyle=F[f][2];x.fillRect(0,0,w,h);const e=x.createRadialGradient(w/2,h/2,200,w/2,h/2,440);e.addColorStop(0,'rgba(20,8,36,0)');e.addColorStop(1,'rgba(20,8,36,.34)');x.fillStyle=e;x.fillRect(0,0,w,h);x.strokeStyle=x.fillStyle='#1d1233';x.lineWidth=16;x.strokeRect(22,22,w-44,h-44);put(x,p.n,w/2,124,w-100,140,112);
       if(im){const a=52,b=196,c=w-104,d=h-340,k=Math.max(c/im.width,d/im.height);x.save();x.beginPath();x.rect(a,b,c,d);x.clip();x.drawImage(im,a+(c-im.width*k)/2,b+(d-im.height*k)*.2,im.width*k,im.height*k);x.restore();x.lineWidth=10;x.strokeRect(a,b,c,d);x.beginPath();x.arc(w-118,b+d-66,54,0,7);x.fillStyle=F[f][2];x.fill();x.stroke();emb(x,f,w-118,b+d-64,66,'#1d1233',11);x.fillStyle='#1d1233'}else{if(ld){x.lineWidth=9;for(let i=0;i<24;i++){const g=i/24*6.2832;x.beginPath();x.moveTo(w/2+Math.cos(g)*158,352+Math.sin(g)*158);x.lineTo(w/2+Math.cos(g)*(i%2?178:194),352+Math.sin(g)*(i%2?178:194));x.stroke()}}emb(x,f,w/2,352,ld?236:276,'#1d1233',9)}
@@ -721,7 +722,7 @@ const ritual=async function(o){const X=await shell(o,'ورقة صفراء','تخ
 /* ---------- بطاقة شخصية تفعّلت ---------- */
 const cardUp=async function(o){const X=await shell(o,'بطاقة شخصية','تخطّى');X.Q('.skip').addEventListener('click',X.end);if(!X.alive)return X.done;const{S,say,cue}=X,on=(o.on||[]).join('، '),fin=()=>say(o.card,'بطاقة '+o.who,on?'على '+on:'');
   if(!X.R){X.off.push(S.music('card'));fin();setTimeout(X.end,3600);return X.done}
-  const im=o.img?await new Promise(r=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>r(i);i.onerror=()=>r(null);i.src=o.img}):null;if(!X.alive)return X.done;
+  const im=o.img?await soon(new Promise(r=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>r(i);i.onerror=()=>r(null);i.src=o.img})):null;if(!X.alive)return X.done;
   const T=THREE,{R,scene,cam}=X,v=new T.Vector3(),LEN=on?5.6:5,add=adder(scene);shade(R);scene.background=new T.Color('#130b24');cam.fov=40;cam.updateProjectionMatrix();const ta=add(new T.PlaneGeometry(14,14),new T.MeshStandardMaterial({map:tex(cvs(1024,1024,(x,w,h)=>planks(x,w,h,10,['#4a2b38','#553141','#412433'],true))),roughness:.85}),0,0,0);
   const hemi=new T.HemisphereLight(new T.Color('#b9a6f0'),new T.Color('#2a1630'),.42),li=new T.PointLight(new T.Color('#ffc27a'),1.5,12,1.5);li.position.set(.9,1.5,2.6);li.castShadow=true;li.shadow.mapSize.set(1024,1024);li.shadow.bias=-.003;li.shadow.radius=5;scene.add(hemi,li);
   const A=im?cl(im.width/im.height,.52,.9):.66,H=2.1,Wd=H*A,W=640*A|0,round=(x,w,h,r)=>{x.beginPath();x.moveTo(r,0);x.arcTo(w,0,w,h,r);x.arcTo(w,h,0,h,r);x.arcTo(0,h,0,0,r);x.arcTo(0,0,w,0,r);x.closePath()},face=f=>{const t=tex(cvs(W*1.6|0,1024,(x,w,h)=>{round(x,w,h,44);x.clip();f(x,w,h)}));return t};
@@ -766,10 +767,11 @@ const cabinPeek=o=>peek(o,'لك أنت بس','غرفة '+o.who,'محد شاف ا
 return{port,ritual,cardUp,ledger,cabinPeek}})();
 
 /* ================= الواجهة =================
-   [إصلاح] ستة أشياء تغيّرت عن الملف الأصلي، ولو انبدل الملف لازم ترجع:
+   [إصلاح] سبعة أشياء تغيّرت عن الملف الأصلي، ولو انبدل الملف لازم ترجع:
    txt() للأسماء داخل النص، ومحتوى الغطا ينكتب وقت الكشف بس، واللي انقطع أو خرب يرجع 'dropped' مو 'done'،
    و clear() ما يصفّر الدور، والخطأ ينطبع باسم المشهد بس،
-   ومع «تقليل الحركة» بدون صوت، لأن الصورة ثابتة والأصوات كانت تطلع كلها مرة وحدة.
+   ومع «تقليل الحركة» بدون صوت، لأن الصورة ثابتة والأصوات كانت تطلع كلها مرة وحدة،
+   و soon(): الخط والصور لها وقت، وبعده يكمّل المشهد بدونها وما يعلّق فوق قرار أحد.
    Scenes.init({base:'/scenes/', map:'/map.jpg', display:false})
    Scenes.sound(true)            لازم من داخل ضغطة زر (شرط المتصفح)
    Scenes.play(اسم, بيانات, {id, age, must})   ← Promise يخلص إذا اختفى المشهد. المشاهد تنتظر بعض بالدور.

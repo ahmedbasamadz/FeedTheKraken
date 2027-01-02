@@ -268,13 +268,13 @@ function roomGone(why){
 }
 socket.on('room_closed',(d)=>roomGone(d.reason));
 
-socket.on('state',(s)=>{ prevS=S; S=s; render(); FTKScenes.next(S).forEach(FTKScenes.play); });
+socket.on('state',(s)=>{ prevS=S; S=s; FTKScenes.next(S).forEach(FTKScenes.play); render(); });
 socket.on('connect',()=>FTKScenes.clear()); // رجع الاتصال: أول حالة بعده خط البداية، بدون مشاهد
 
 // [F06] إشعارات الأحداث العامة (نتائج Map Actions)
 socket.on('public_toast',(d)=>{
   pushEvent({ico:'alert',tint:'warm',title:esc(d.title||'حدثٌ على ظهر السفينة'),body:esc(d.message||'')});
-  banner('alert','warm', d.message||d.title||'حدثٌ على ظهر السفينة');
+  setTimeout(()=>banner('alert','warm', d.message||d.title||'حدثٌ على ظهر السفينة'),150); // مشهده يوصل مع الحالة بعده
 });
 
 /* ============================================================
@@ -565,7 +565,11 @@ function pushEvent(e){
 
 /* ---------- اللافتات ---------- */
 let bannerTimer=null;
-function banner(icoName,tint,text){
+// اللافتة اللي تجي ومشهد شغّال تنتظر لين يخلص، وحدة وحدة
+const held=[];
+function letGo(){ FTKScenes.idle(()=>{ const a=held.shift(); if(a) showBanner(...a); if(held.length) setTimeout(letGo,3600); }); }
+function banner(...a){ if(!FTKScenes.busy&&!held.length) return showBanner(...a); held.push(a); if(held.length===1) letGo(); }
+function showBanner(icoName,tint,text){
   const host=$('bannerHost');
   host.innerHTML=`<div class="banner tint--${tint}">${ico(icoName,'ico')}<span>${esc(text)}</span></div>`;
   clearTimeout(bannerTimer);
@@ -646,7 +650,7 @@ function startNewGame(){
   if(localStorage.getItem('ftk_display_code')===screenCode||!screenCode) localStorage.removeItem('ftk_display_code');
   try{ sessionStorage.removeItem('ftk_display_code'); }catch(e){}
   screenCode=null; conn.out();
-  S=prevS=null; FTKScenes.clear();
+  S=prevS=null; held.length=0; FTKScenes.clear();
   $('winOverlay').style.display='none';
   $('eventBox').innerHTML=''; $('bannerHost').innerHTML='';
   $('screen').style.display='none';
