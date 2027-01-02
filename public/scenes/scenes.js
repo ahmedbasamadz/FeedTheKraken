@@ -4,6 +4,8 @@
    voyage({host, map, ship, from:[x,y], to:[x,y], dir:'sailor'|'pirate'|'cult', who, place, card, depth}) ← يرجّع Promise يخلص إذا اختفى
    from/to: مركز المربع على صورة الخريطة، من ٠ إلى ١. hex: نصف قطر المربع على عرض الصورة (اختياري). يشتغل على أي مقاس: جوال أو تلفزيون.
    السفينة: Quaternius, Ship Pack (CC0). المكتبة: three.js r128. */
+/* الكلمة الكبيرة سطر واحد: تصغر لين تدخل، ولو حروفها أعلى من العادة (المحـ، الفضـ) تنزل شوي عن السطر اللي فوقها */
+const ink=document.createElement('canvas').getContext('2d'),fitWord=w=>{w.style.fontSize=w.style.paddingTop='';let z=parseFloat(getComputedStyle(w).fontSize);while(z>22&&w.scrollWidth>w.clientWidth+1)w.style.fontSize=(z-=2)+'px';ink.font=z+'px Rakkas';const up=ink.measureText(w.textContent).actualBoundingBoxAscent-z*1.05;if(up>0)w.style.paddingTop=up+'px'};
 const soon=(p,ms=2500)=>Promise.race([p,new Promise(r=>setTimeout(r,ms))]);
 const txt=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const voyage=(()=>{
@@ -197,7 +199,7 @@ const run=async function(o){
   el.innerHTML=`<div class="v-top">${octo}<span>التمرد على ${txt(o.old)}</span><button type="button" class="skip">تخطّى</button></div><div class="v-win"><canvas aria-hidden="true"></canvas><i class="flash"></i></div><div class="v-bot"><div class="m-n"><b>٠</b><span>المطلوب<br>${ar(o.need)}</span></div><h1 class="m-w"></h1><p class="m-p"></p></div>`;
   o.host.append(el);const Q=s=>el.querySelector(s),num=Q('.m-n b'),word=Q('.m-w'),sub=Q('.m-p'),flash=Q('.flash');
   let alive=true,raf=0,R,ro,fin,stopSea=()=>{};const done=new Promise(r=>fin=r),end=()=>{if(!alive)return;alive=false;cancelAnimationFrame(raf);ro&&ro.disconnect();stopSea();if(R){R.dispose();R.forceContextLoss&&R.forceContextLoss()}el.remove();fin()};el.stop=end;Q('.skip').addEventListener('click',end);
-  const say=(w,s='')=>{word.textContent=w;sub.textContent=s;word.classList.remove('hit');void word.offsetWidth;word.classList.add('hit')};
+  const say=(w,s='')=>{word.textContent=w;sub.textContent=s;fitWord(word);word.classList.remove('hit');void word.offsetWidth;word.classList.add('hit')};
   const S=o.sound&&typeof SND!=='undefined'?SND:new Proxy({},{get:()=>()=>()=>{}});
   /* ---- التوقيت: يتمدد على حسب عدد المسدسات ---- */
   const READ=2+.25*Math.max(0,V.length-3),NEW=2,beat=Math.min(.62,3.4/Math.max(1,V.length)),t0=part==='result'?-(.45+beat*Math.max(0,V.length-1)+.9+READ):0,thA=.45+t0,thB=thA+beat*Math.max(0,V.length-1)+.3,hush=thB+.4+READ,fire=hush+.65,gap=Math.min(.44,1.9/Math.max(1,tot)),L=fire+(win?tot-1:Math.max(0,Math.min(tot,4)-1))*(win?gap:.42),slam=L+.95,stab=slam+.5,sail=stab+.75+NEW,still=L+.75,LEN=part==='table'?hush+.6:win?sail+2.3:still+3.2;
@@ -313,7 +315,7 @@ const run=async function(o){
   el.innerHTML=`<div class="v-top">${octo}<span>${eat?'إطعام الكراكن':'رفض الأوامر'}</span><button type="button" class="skip">تخطّى</button></div><div class="v-win"><canvas aria-hidden="true"></canvas><i class="flash"></i></div><div class="v-bot hide0"><h1 class="m-w"></h1><p class="m-p"></p><p class="m-e"></p></div>`;
   o.host.append(el);el.classList.add('hide');const Q=s=>el.querySelector(s),word=Q('.m-w'),sub=Q('.m-p'),ex=Q('.m-e'),flash=Q('.flash');
   let alive=true,raf=0,R,ro,fin,stopSea=()=>{};const done=new Promise(r=>fin=r),end=()=>{if(!alive)return;alive=false;cancelAnimationFrame(raf);ro&&ro.disconnect();stopSea();if(R){R.dispose();R.forceContextLoss&&R.forceContextLoss()}el.remove();fin()};el.stop=end;Q('.skip').addEventListener('click',end);
-  const say=(w,s='',e='')=>{word.textContent=w;sub.textContent=s;ex.textContent=e;word.classList.remove('hit');void word.offsetWidth;word.classList.add('hit')};
+  const say=(w,s='',e='')=>{word.textContent=w;sub.textContent=s;ex.textContent=e;fitWord(word);word.classList.remove('hit');void word.offsetWidth;word.classList.add('hit')};
   const S=o.sound&&typeof SND!=='undefined'?SND:new Proxy({},{get:()=>()=>()=>{}});
   let ok=true;try{await Promise.all([soon(load()),soon(document.fonts.load('200px Rakkas','سالم'))])}catch(e){ok=!!window.THREE&&!NO3D}if(!alive)return done;
   const T=window.THREE,c=Q('canvas');try{if(ok)R=new T.WebGLRenderer({canvas:c,antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:o.at!=null})}catch(e){}
@@ -420,7 +422,7 @@ const fn=async function(o){
   el.innerHTML=`<div class="v-top">${octo}<span>${{tongue:'قطع اللسان',flog:'الجلد',cabin:'تفتيش الغرفة'}[H]}</span><button type="button" class="skip">تخطّى</button></div><div class="v-win"><canvas aria-hidden="true"></canvas><canvas class="gore" aria-hidden="true"></canvas><i class="flash"></i>${H==='cabin'?`<div class="which">${['sailor','pirate','cult'].map(k=>`<svg viewBox="0 0 100 120"><path d="${EMB[k]}"/></svg>`).join('')}</div>`:''}</div><div class="v-bot"><h1 class="m-w"></h1><p class="m-p"></p><p class="m-e"></p></div>`;
   o.host.append(el);const Q=s=>el.querySelector(s),word=Q('.m-w'),sub=Q('.m-p'),ex=Q('.m-e'),flash=Q('.flash'),G2=Q('.gore');
   let alive=true,raf=0,R,ro,fin,stopSea=()=>{},hush=()=>{};const done=new Promise(r=>fin=r),end=()=>{if(!alive)return;alive=false;cancelAnimationFrame(raf);ro&&ro.disconnect();stopSea();hush();if(R){R.dispose();R.forceContextLoss&&R.forceContextLoss()}el.remove();fin()};el.stop=end;Q('.skip').addEventListener('click',end);
-  const say=(w,s='',e='')=>{word.textContent=w;sub.textContent=s;ex.textContent=e;word.classList.remove('hit','cut');void word.offsetWidth;word.classList.add('hit')};
+  const say=(w,s='',e='')=>{word.textContent=w;sub.textContent=s;ex.textContent=e;fitWord(word);word.classList.remove('hit','cut');void word.offsetWidth;word.classList.add('hit')};
   const S=o.sound&&typeof SND!=='undefined'?SND:new Proxy({},{get:()=>()=>()=>{}});
   let ok=true;try{await Promise.all([soon(load()),soon(document.fonts.load('200px Rakkas','سالم'))])}catch(e){ok=!!window.THREE&&!NO3D}if(!alive)return done;
   const T=window.THREE,c=Q('canvas');try{if(ok)R=new T.WebGLRenderer({canvas:c,antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:o.at!=null})}catch(e){}el.classList.add('in');
@@ -530,7 +532,7 @@ async function shell(o,title,skip){const el=document.createElement('div');el.cla
   el.innerHTML=`<div class="v-top">${octo}<span>${title}</span><button type="button" class="skip">${skip}</button></div><div class="v-win"><canvas aria-hidden="true"></canvas><i class="flash"></i></div><div class="v-bot hide0"><h1 class="m-w"></h1><p class="m-p"></p><p class="m-e"></p><div class="acts"></div></div>`;
   o.host.append(el);el.classList.add('hide');const Q=s=>el.querySelector(s),word=Q('.m-w'),sub=Q('.m-p'),ex=Q('.m-e'),flash=Q('.flash'),X={el,Q,alive:true,raf:0,off:[]};X.done=new Promise(r=>X.fin=r);
   X.end=()=>{if(!X.alive)return;X.alive=false;cancelAnimationFrame(X.raf);X.ro&&X.ro.disconnect();X.off.forEach(f=>f&&f());if(X.R){X.R.dispose();X.R.forceContextLoss&&X.R.forceContextLoss()}el.remove();X.fin()};el.stop=X.end;
-  X.say=(w,s='',e='',c='')=>{word.textContent=w.replace(/ّ/g,'');sub.textContent=s;ex.textContent=e;word.style.color=c;word.style.fontSize='';let z=parseFloat(getComputedStyle(word).fontSize);while(z>30&&word.scrollWidth>word.clientWidth+1)word.style.fontSize=(z-=2)+'px';word.classList.remove('hit');void word.offsetWidth;word.classList.add('hit')};
+  X.say=(w,s='',e='',c='')=>{word.textContent=w.replace(/ّ/g,'');sub.textContent=s;ex.textContent=e;word.style.color=c;fitWord(word);word.classList.remove('hit');void word.offsetWidth;word.classList.add('hit')};
   X.fl=()=>voyage.kit.blink(flash);X.S=o.sound&&typeof SND!=='undefined'?SND:new Proxy({},{get:()=>()=>()=>{}});
   X.calm=matchMedia('(prefers-reduced-motion:reduce)').matches;let ok=true;try{await Promise.all([soon(load()),soon(document.fonts.load('200px Rakkas','سالم'))])}catch(e){ok=!!window.THREE&&!NO3D}if(!X.alive)return X;
   const T=window.THREE,c=Q('canvas');try{if(ok)X.R=new T.WebGLRenderer({canvas:c,antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:o.at!=null})}catch(e){}el.classList.add('in');if(!X.R)return X;
@@ -542,7 +544,7 @@ function drive(X,o,frame,len,hold){const{el,R,scene,cam}=X;X.cues.sort((a,b)=>a[
   X.go=go;const still=(z)=>{dry=true;for(let t=0;t<=z;t+=1/60)go(t);dry=false;go(z)};
   if(o.at!=null){still(o.at);setTimeout(()=>{go(o.at);el.dataset.ready=1},120);return X.done}
   if(X.calm){const z=hold?len:len-1.3;still(z);X.rest=()=>go(z);if(!hold)setTimeout(X.end,4200);return X.done}
-  let p0=0;X.clock=0;const loop=n=>{if(!X.alive)return;const s=p0?(n-p0)/1000:0;p0=n;X.clock+=Math.min(s,.1);if(!hold&&X.clock>=len)return X.end();go(X.clock);if(hold&&X.clock>len+9){X.rest=()=>go(X.clock);return}X.raf=requestAnimationFrame(loop)};X.raf=requestAnimationFrame(loop);return X.done}
+  let p0=0;X.clock=X.from||0;const loop=n=>{if(!X.alive)return;const s=p0?(n-p0)/1000:0;p0=n;X.clock+=Math.min(s,.1);if(!hold&&X.clock>=len)return X.end();go(X.clock);if(hold&&X.clock>len+9){X.rest=()=>go(X.clock);return}X.raf=requestAnimationFrame(loop)};X.raf=requestAnimationFrame(loop);return X.done}
 
 /* بحر فيه طريق ضوء من الشمس أو القمر، وعيون من تحت لو كانت الطائفة */
 function ocean(scene,{deep:dc,crest,sun,sx,amp}){const T=THREE,m=new T.MeshStandardMaterial({color:lin(dc),roughness:.5,envMapIntensity:.25}),un={uT:{value:0},uA:{value:amp},uN:{value:waves()},uC:{value:lin(crest)},uS:{value:lin(sun).multiplyScalar(amp===.2?.45:1)},uP:{value:new T.Vector4(sx,-112,0,14)},uE:{value:new T.Vector4(0,0,1,0)}};
@@ -667,6 +669,7 @@ const scandal=async function(o){const W=o.win,L=o.list,X=await shell(o,'الفض
     /* جمر يطلع من الورقة وهي تحترق */if(hot){const a=hot.r2&&t>=hot.r2?t-hot.r2:t-hot.r;ea+=dt*(a<.95?130:0);while(ea>1){ea--;const e=E[ei],j=ei*3;ei=(ei+1)%EN;e.l=1;e.k=.6+rnd()*.9;const C=hot.front.material.u.uC.value,rr=cl(a/.95)*1.15,an=rnd()*6.28;ep[j]=hot.x+cl(C.x-.5+Math.cos(an)*rr,-.5,.5);ep[j+1]=hot.y+cl((C.y-.5)*1.25+Math.sin(an)*rr*1.2,-.62,.62);ep[j+2]=.05;e.v=[(rnd()-.5)*.5,.35+rnd()*.8,rnd()*.5]}}
     E.forEach((e,i)=>{const j=i*3;if(e.l<=0){ep[j+1]=-99;return}e.l-=dt*e.k;ep[j]+=(e.v[0]+Math.sin(t*7+i)*.25)*dt;ep[j+1]+=e.v[1]*dt;ep[j+2]+=e.v[2]*dt;const g=Math.max(0,e.l);ec[j]=g;ec[j+1]=g*g*.8;ec[j+2]=g*g*g*.5});eg.attributes.position.needsUpdate=eg.attributes.color.needsUpdate=true};
   Q('.skip').addEventListener('click',()=>{if(X.clock<FIN){X.ci=X.cues.findIndex(c=>c[0]>=FIN);E.forEach(e=>e.l=0);hot=null;X.clock=FIN}});
+  /* فتحها مرة ثانية: اللوحة على طول بدون الحرق والموسيقى */if(o.open){X.ci=X.cues.findIndex(c=>c[0]>=FIN+.6);X.from=FIN+.6;E.forEach(e=>e.l=0)}
   lay();R.compile(scene,cam);return drive(X,o,frame,FIN+2.2,true)};
 
 const run=async o=>{const p=o.part||'all';if(p!=='scandal')await win(o);if(p!=='win'&&(!o.alive||o.alive()))await scandal(o)};run.near=o=>win({...o,win:o.near,near:true});run.kit={shell,drive,ocean,glow,grad,emb,put,F};run.stop=host=>{const e=host.querySelector('.voy.en');e&&e.stop()};return run})();
@@ -767,13 +770,15 @@ const cabinPeek=o=>peek(o,'لك أنت بس','غرفة '+o.who,'محد شاف ا
 return{port,ritual,cardUp,ledger,cabinPeek}})();
 
 /* ================= الواجهة =================
-   [إصلاح] تسعة أشياء تغيّرت عن الملف الأصلي، ولو انبدل الملف لازم ترجع:
+   [إصلاح] ١١ شي تغيّرت عن الملف الأصلي، ولو انبدل الملف لازم ترجع:
    txt() للأسماء داخل النص، ومحتوى الغطا ينكتب وقت الكشف بس، واللي انقطع أو خرب يرجع 'dropped' مو 'done'،
    و clear() ما يصفّر الدور، والخطأ ينطبع باسم المشهد بس،
    ومع «تقليل الحركة» بدون صوت، لأن الصورة ثابتة والأصوات كانت تطلع كلها مرة وحدة،
    و soon(): الخط والصور لها وقت، وبعده يكمّل المشهد بدونها وما يعلّق فوق قرار أحد،
    و rest(): الصورة الثابتة تنرسم من جديد إذا تغيّر مقاسها، وإلا تصير سوداء (مع «تقليل الحركة»، أو إذا لف الجوال على لوحة النهاية)،
-   وخطأ وسط مشهد النهاية يقفله كله وتطلع النافذة.
+   وخطأ وسط مشهد النهاية يقفله كله وتطلع النافذة،
+   ولوحة النهاية فيها «سكّر» (onClose)، وتنفتح مرة ثانية على طول (open)،
+   و fitWord(): الاسم الطويل سطر واحد ويصغر في كل المشاهد، مو في بعضها.
    Scenes.init({base:'/scenes/', map:'/map.jpg', display:false})
    Scenes.sound(true)            لازم من داخل ضغطة زر (شرط المتصفح)
    Scenes.play(اسم, بيانات, {id, age, must})   ← Promise يخلص إذا اختفى المشهد. المشاهد تنتظر بعض بالدور.
@@ -792,7 +797,7 @@ const Scenes=(()=>{let host,data,conf={display:false},snd=false,chain=Promise.re
   const RUN={start:b=>more.port(b),sail:b=>voyage({map:conf.map||BASE+'map-clean.webp',hex:conf.hex,...sea(b)}),mutinyTable:b=>mutiny({...b,part:'table'}),mutinyResult:b=>mutiny({...b,part:'result'}),mutiny:b=>mutiny({...b,part:'all'}),card:b=>more.cardUp(b),ritual:b=>more.ritual(b),
     cabin:b=>deck({...b,how:'cabin'}),flog:b=>deck({...b,not:tm(b.not),how:'flog'}),tongue:b=>deck({...b,how:'tongue'}),cabinResult:b=>more.cabinPeek({...b,f:tm(b.f)}),feed:b=>deep({...b,how:'eat'}),jump:b=>deep({...b,how:'jump'}),lastStep:b=>ending.near({...b,near:tm(b.near)}),
     /* النهاية: الفوز، ثم الفضيحة، ثم السجل إذا طلبه. على شاشة العرض كله يمشي لحاله */
-    ending:async b=>{b={...b,win:tm(b.win),list:b.list.map(who),rounds:b.rounds&&b.rounds.map(rd)};const g=gen,roles=Object.fromEntries(b.list.map(p=>[p.n,p.f])),has=(b.titles&&b.titles.length)||(b.rounds&&b.rounds.length),fin=[];if(b.onAgain)fin.push(['لعبة جديدة',b.onAgain]);if(b.onHome)fin.push(['الرئيسية',b.onHome]);let open=false;const acts=conf.display?[]:[...(has?[['السجل والألقاب',()=>{open=true}]]:[]),...(fin.length?fin:[['سكّر']])];
+    ending:async b=>{b={...b,win:tm(b.win),list:b.list.map(who),rounds:b.rounds&&b.rounds.map(rd)};const g=gen,roles=Object.fromEntries(b.list.map(p=>[p.n,p.f])),has=(b.titles&&b.titles.length)||(b.rounds&&b.rounds.length),fin=[];if(b.onAgain)fin.push(['لعبة جديدة',b.onAgain]);if(b.onHome)fin.push(['الرئيسية',b.onHome]);if(b.onClose)fin.push(['سكّر',b.onClose]);let open=false;const acts=conf.display?[]:[...(has?[['السجل والألقاب',()=>{open=true}]]:[]),...(fin.length?fin:[['سكّر']])];
       await ending({...b,alive:()=>g===gen&&!cut,part:b.skipWin?'scandal':'all',actions:acts,stay:conf.display&&has?16:0});if(g!==gen)return;if(has&&(open||conf.display))await more.ledger({...b,roles,actions:conf.display?[]:fin.length?fin:[['سكّر']]})}},LONG={ending:1,cabinResult:1};
   addEventListener('visibilitychange',()=>{if(document.hidden&&now&&!LONG[now]){cut=true;stop()}});
   addEventListener('error',()=>{if(now&&now!=='cabinResult'){cut=true;stop()}});

@@ -11,7 +11,7 @@
   --sailor:#6cbcf5;--pirate:#ff7561;--cult:#f2b21b;
   --display:"Rakkas",serif;--body:"IBM Plex Sans Arabic",system-ui,sans-serif;--ease:cubic-bezier(.16,1,.3,1);--gut:20px}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%;margin:0}
+html,body{height:100%;margin:0}html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{background:var(--deep);color:var(--bone);font:400 17px/1.6 var(--body);overflow:hidden;-webkit-tap-highlight-color:transparent}
 button,input,select{font:inherit;color:inherit}button{cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}[data-peek]{touch-action:none}p,h1,h2,h3,ul{margin:0;padding:0}ul{list-style:none}
 h1,h2{font-family:var(--display);font-weight:400;line-height:1.12;text-wrap:balance}
@@ -29,7 +29,7 @@ svg .s{fill:currentColor;stroke:none}
 .top span{color:var(--soft);font-size:15px;margin-inline-end:auto}
 .gun{display:inline-flex;align-items:center;gap:7px;font-weight:600;font-size:18px}.gun svg{width:32px;height:22px}
 .dots{width:44px;height:44px;border:0;background:none;margin-inline-end:-14px;display:grid;place-items:center}.dots svg{width:24px;height:24px}
-.stage{flex:1;overflow:hidden auto;overscroll-behavior:contain;padding:10px var(--gut) 20px;display:flex;flex-direction:column;scrollbar-width:none}
+.stage{flex:1;overflow:hidden auto;overscroll-behavior:contain;padding:14px var(--gut) 20px;display:flex;flex-direction:column;scrollbar-width:none}
 .stage::-webkit-scrollbar{display:none}
 .stage h1{font-size:clamp(42px,12.4vw,54px)}@media(min-width:440px){.stage h1{font-size:54px}}
 .stage h1+p,.lead{font-size:18px;color:var(--soft);margin-top:10px;text-wrap:pretty}.lead b{color:var(--bone);font-weight:600}
@@ -189,6 +189,6 @@ svg .s{fill:currentColor;stroke:none}
 .slotpic{position:relative}.slotpic img{position:absolute;top:0;left:50%;transform:translateX(-50%);height:150%;max-width:none}.pub .card-name{text-align:center;font-size:46px}.mid{text-align:center}.list .team{font-weight:500}.nav .fr h2{overflow-wrap:anywhere}/* ثلاث أوراق مع المهرّب */.hand:has(.nav:nth-child(3)){gap:10px}.hand:has(.nav:nth-child(3)) .fr{padding:8px 3px!important;gap:3px}.hand:has(.nav:nth-child(3)) .fr>svg{height:26%!important}.hand:has(.nav:nth-child(3)) .fr h2{font-size:clamp(17px,5.6vw,23px);line-height:1.15}.hand:has(.nav:nth-child(3)) .fr span{flex-direction:column;gap:1px;font-size:14px;line-height:1.15}.hand:has(.nav:nth-child(3)) .fr span svg{width:20px;height:20px}
 /* شاشة توها تبدّلت: أزرارها تبهت لحظة وما تستقبل ضغط */
 .act button{transition:opacity .25s}.settle>.act button,.settle>.pub .act button,.rising>.dim button{opacity:.45}
-.stage h1{overflow-wrap:anywhere}.wait p{overflow-wrap:anywhere}
+.stage h1{overflow-wrap:anywhere}.stage h1.two,.sheet h1.two,.stage .trio b.two{line-height:1.5}.list .n{line-height:1.55}.hand{padding-top:24px}@media(max-height:730px){.hand{padding-top:12px}.nav[aria-pressed=true]{transform:translateY(-4px)}}.wait p{overflow-wrap:anywhere}
 
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

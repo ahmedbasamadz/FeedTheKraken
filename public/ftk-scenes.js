@@ -39,6 +39,8 @@ const FTKScenes = (() => {
   const arrived = S => !S.winReason || /^وصل/.test(S.winReason);
   const whyWon = S => arrived(S) ? {SAILOR_VICTORY: 'وصلت السفينة للماء الأزرق', PIRATE_VICTORY: 'وصلت السفينة لخليج القرمز', CULT_VICTORY: 'وصلت السفينة للكراكن'}[S.winner] : /أتباع الطائفة/.test(S.winReason) ? 'الكراكن أكل زعيمها' : S.winReason === 'قرار الراوي' ? 'الراوي أنهى اللعبة' : S.winReason;
 
+  const board = S => ({win: S.winner, why: whyWon(S), list: S.players.map(p => ({n: p.name, f: p.faction, ...(p.characterRevealed ? {img: `/cards/${p.characterRevealed}.png`} : {})}))});
+
   // وش صار بين الحالتين، بترتيب وقوعه
   function between(a, b){
     const out = [], add = (name, data, key, of) => out.push({name, data, id: `${b.code}:${name}:${key}`, of});
@@ -71,7 +73,7 @@ const FTKScenes = (() => {
     fell('kraken');
     if(b.cultRitualsLeft < a.cultRitualsLeft) add('ritual', {}, b.cultRitualsLeft);
     // الفرق تجي من السيرفر بعد النهاية بس. وصلت السفينة: مشهد الوصول ثم الفضيحة. غير كذا الفضيحة بس، فما نقول «وصلت» وهي ما وصلت
-    if(b.winner && !a.winner) add('ending', {win: b.winner, why: whyWon(b), skipWin: !arrived(b), list: b.players.map(p => ({n: p.name, f: p.faction, ...(p.characterRevealed ? {img: `/cards/${p.characterRevealed}.png`} : {})}))}, 'end');
+    if(b.winner && !a.winner) add('ending', {...board(b), skipWin: !arrived(b)}, 'end');
     return out;
   }
 
@@ -102,7 +104,7 @@ const FTKScenes = (() => {
     const n = ev.timeStamp, quick = n - Math.max(skipAt, startAt) < 500; skipAt = n; if(quick){ ev.stopPropagation(); ev.preventDefault(); }
   }, true);
   return {
-    next, play, last, namesIn, whyWon,
+    next, play, last, namesIn, whyWon, board,
     get busy(){ return left > 0; },
     idle(fn){ left ? after.push(fn) : fn(); },
     // الخط والخريطة يتحمّلون بدري مع باقي الملفات

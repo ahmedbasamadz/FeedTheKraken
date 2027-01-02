@@ -159,3 +159,41 @@
 .scn .plain:has(li:nth-child(9)) li{padding-block:3px;font-size:16px}
 .scn.tv .plain:has(li:nth-child(8)){display:grid;grid-template-columns:1fr 1fr;column-gap:5vw;align-content:center;padding-inline:5vw}
 .scn.tv .plain:has(li:nth-child(8)) li{padding-block:9px;font-size:24px}
+
+/* [إصلاح ٢] السطر الصغير ما يدخل تحت الكلمة الكبيرة.
+   حروف Rakkas تطلع لين 1.06 من مقاسها وتنزل 0.45، فارتفاع السطر 1.5 يحتويها كلها، وكل سطر له مكانه */
+.scn .voy .v-bot h1,.scn .voy .v-bot .m-w{line-height:1.5}
+.scn .voy .v-bot .v-a,.scn .voy .v-bot .m-p{line-height:1.5}
+.scn .voy:not(.fin):not(.lg) .v-bot{padding-top:10px}
+.scn .voy .v-bot .m-p{inset:10px var(--gut) auto}
+.scn .voy .v-bot h1{inset:39px var(--gut) auto}
+.scn .voy .v-bot .m-w{inset:39px var(--gut) auto;font-size:clamp(52px,18vw,76px)}
+.scn .voy.dp .v-bot .m-w{inset:41px var(--gut) auto;font-size:clamp(50px,15.5vw,66px)}
+.scn .voy .v-bot .m-e{inset:157px var(--gut) auto;line-height:1.5}
+.scn .voy .v-bot .v-p{inset:145px var(--gut) auto}
+.scn .voy.dp .v-bot .m-e{inset:144px var(--gut) auto}
+@media(max-height:730px){
+.scn .voy .v-bot .m-p,.scn .voy .v-bot .v-a{font-size:16px}
+.scn .voy .v-bot h1{inset:35px var(--gut) auto;font-size:42px}
+.scn .voy .v-bot .m-w{inset:35px var(--gut) auto;font-size:52px}
+.scn .voy.dp .v-bot .m-w{inset:35px var(--gut) auto;font-size:48px}
+.scn .voy .v-bot .v-p{inset:101px var(--gut) auto}
+.scn .voy .v-bot .m-e{inset:115px var(--gut) auto}
+.scn .voy.dp .v-bot .m-e{inset:109px var(--gut) auto}}
+.scn.tv .voy .v-bot .m-p,.scn.tv .voy .v-bot .v-a{position:absolute;inset:1.6vh 5vw auto;font-size:clamp(16px,2.8vh,32px)!important}
+.scn.tv .voy .v-bot h1,.scn.tv .voy .v-bot .m-w,.scn.tv .voy.dp .v-bot .m-w{inset:5.9vh 5vw auto;font-size:clamp(48px,10.5vh,130px)}
+.scn.tv .voy .v-bot .v-p{inset:auto auto 3vh 5vw!important;font-size:clamp(16px,2.8vh,32px)!important}
+.scn.tv .voy .v-bot .m-e,.scn.tv .voy.dp .v-bot .m-e{inset:auto auto 3vh 5vw}
+.scn .voy .v-bot .m-w.cut,.scn.tv .voy .v-bot .m-w.cut{inset-inline-end:auto}
+/* لوحة النهاية: سطورها ورا بعض */
+.scn .voy.fin .v-bot .m-p,.scn .voy.fin .v-bot .m-w,.scn.tv .voy.fin .v-bot .m-p,.scn.tv .voy.fin .v-bot .m-w{position:static;inset:auto;margin:0}
+.scn .voy.lg .v-bot .m-p,.scn.tv .voy.lg .v-bot .m-p{position:static}
+/* التبديل بين كلمتين: الأولى تختفي مكانها، وبعدها تطلع الثانية */
+.scn .voy .v-bot .v-q{transition:opacity .18s}
+.scn .voy.s2 .v-bot .v-q{transform:none}
+.scn .voy.s2 .v-bot .v-d{transition:transform .7s var(--ease) .2s,opacity .3s .2s}
+/* ضربة الكلمة: تكبر لتحت ولا تطلع على السطر اللي فوقها */
+.scn .voy .v-bot .m-w.hit{transform-origin:100% 0;animation-name:bang2}
+@keyframes bang2{from{transform:scale(1.12) rotate(-1deg)}}
+/* الاسم الطويل (20 حرف) سطر واحد ويصغر لين يدخل، بدل ما ينكسر على السطر اللي تحته */
+.scn .voy .v-bot .m-w{white-space:nowrap}

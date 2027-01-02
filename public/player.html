@@ -518,7 +518,7 @@ function detectTransitions(){
   // مراسم: كل الجوالات سوا. نتيجة التفتيش على جوال القبطان ما تطلع معها ولا تبقى فوقها، وتنتظره في «أسرارك»
   if(has('ritual')){ cabinGot = null; cabinShut(); }
   for(const e of films){   // بعد النهاية ما تطلع نافذة قديمة
-    if(e.name === 'ending'){ winFilm = e; Object.assign(e.data, {onAgain: DO.again, onHome: DO.leave}); continue; }
+    if(e.name === 'ending'){ winFilm = e; Object.assign(e.data, WIN_BTNS); continue; }
     const i = wins.findIndex(w => w.film === e.name && (!w.of || w.of === e.of)), w = i < 0 ? {k: e.name} : wins.splice(i, 1)[0];
     pub(w.k, over ? null : w.html, w.live, e, over ? {} : w);
     if(e.name === 'cabin') cabinShow(e.of);
@@ -1062,7 +1062,7 @@ function paint(){
   slot('act', v.act ? `<div class="act" data-key="${v.key}">${v.act}</div>` : '');
   slot('tabs', v.bare ? '' : `<nav class="tabs" aria-label="أقسام اللعبة">${TABS.map(([k, t, i]) => {
     const dot = k !== UI.tab && (k === 'now' ? now.turn || hidden() : k === 'me' && S.phase !== 'cult_ritual' && (unread() || !!store.get(ritKey())));
-    return `<button type="button" data-act="tab" data-id="${k}" class="${dot ? 'new' : ''}" ${UI.tab === k ? 'aria-current="page"' : ''}>${I[i]}${t}${dot ? '<span class="sr">، فيه جديد</span>' : ''}</button>`;
+    return `<button type="button" data-act="tab" data-id="${k}" class="${dot ? 'new' : ''}" ${dot ? `aria-label="${t}، فيه جديد"` : ''} ${UI.tab === k ? 'aria-current="page"' : ''}>${I[i]}${t}</button>`;
   }).join('')}</nav>`);
   const d = p?.html();
   slot('pub', d ? `<div class="pub ${d.c || ''}" role="dialog" aria-modal="true" aria-label="${esc(d.label)}" tabindex="-1" data-key="${p.k}" style="${d.p ? `--p:${d.p};--hole:${d.p}` : '--hole:#f4e7ca'}"><main class="stage">${d.html}</main><div class="act">${d.act || btn('تمام', 'pub-ok')}</div></div>` : '');
@@ -1071,8 +1071,11 @@ function paint(){
   paintSheet();
   if(p !== pubWas){ const was = pubWas; pubWas = p; if(p) app.querySelector(':scope > .pub').focus({preventScroll: true}); if(was && !p) pump(); }
   if(had && !p && !UI.sheet && !app.contains(document.activeElement)) app.querySelector(':scope > .stage')?.focus({preventScroll: true});
-  app.classList.toggle('deep', !!v.deep); calm(); mapIn(); paintPeek(); mode(v.sea);
+  lines(); app.classList.toggle('deep', !!v.deep); calm(); mapIn(); paintPeek(); mode(v.sea);
 }
+// اسم طويل صار سطرين: مسافة بين السطور. السطر الواحد يبقى زي التصميم
+function lines(){ for(const h of app.querySelectorAll('h1, .trio b')) h.classList.toggle('two', h.clientHeight > 1.9 * parseFloat(getComputedStyle(h).fontSize)); }
+addEventListener('resize', lines); document.fonts?.ready.then(lines);
 function calm(){ app.classList.toggle('settle', Date.now() < calmTill); app.classList.toggle('shut', Date.now() < shutTill); app.classList.toggle('rising', !!UI.sheet && Date.now() < sheetAt + 450); }
 function paintBar(){ slot('bar', UI.bar ? `<div class="bar" role="status">${UI.bar}</div>` : ''); }
 function paintSheet(){
@@ -1162,7 +1165,8 @@ const DO = {
   'map-go': () => { const t = sel[0]; if(UI.sheet) close(); emitOnce('captain:map_action', {targetId: t}); }, feed: () => open('feed'),
   'mer-go': () => emitOnce('captain:mermaid', {targetId: sel[0]}), 'tele-go': () => emitOnce('captain:telescope_pick', {targetId: sel[0]}),
   tap: id => { if(taps.length >= 3) taps = []; taps.push(id); paint(); }, 'rit-go': ritualGo,
-  win: () => { pub('win', winPub, () => !!S.winner); paint(); }, again: () => leaveGame('/player.html'),
+  // «شف النتائج»: نفس اللوحة من جديد على طول. ولو ما اشتغلت: النافذة
+  win: () => { if(!PUBS.some(p => p.k === 'win')) pub('win', winPub, () => !!S.winner, {name: 'ending', data: {...FTKScenes.board(S), skipWin: true, open: true, ...WIN_BTNS}}); paint(); }, again: () => leaveGame('/player.html'),
   'pub-ok': () => { PUBS.shift(); shutTill = Date.now() + 450; setTimeout(calm, 460); paint(); },
   pick: id => { sel = sel[0] === id ? [] : [id]; paint(); },
   seat: k => { seats.on = k; paint(); },
@@ -1178,6 +1182,8 @@ const DO = {
   commit: () => emitOnce('player:commit_guns', {count: fist.size, vote: S.voteNo}),
   reveal: () => emitOnce('captain:reveal_mutiny'), resolve: () => emitOnce('captain:resolve_mutiny'), drop: () => emitOnce('captain:resolve_tie', {dropId: sel[0]}),
 };
+// أزرار لوحة النهاية. «سكّر» ترجّعه لشاشة 81 وتحتها الطاقم والخريطة
+const WIN_BTNS = {onAgain: DO.again, onHome: DO.leave, onClose(){ UI.tab = 'now'; }};
 // الصوت محفوظ مفتوح من قبل: المتصفح ما يسمح به إلا بعد أول ضغطة في الصفحة
 addEventListener('click', () => { if(sound() && window.Scenes && !Scenes.soundOn) Scenes.sound(true); });
 // انقفل من صفحة ثانية في نفس المتصفح: ينقفل هنا بعد
