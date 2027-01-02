@@ -89,7 +89,7 @@ const fn=async function(o){
   const gull=new T.BufferGeometry();gull.setAttribute('position',new T.BufferAttribute(new Float32Array([0,0,-.18,0,0,.2,1,0,.05,0,0,-.18,0,0,.2,-1,0,.05]),3));const birds=[0,1,2].map(i=>{const m=new T.Mesh(gull.clone(),new T.MeshBasicMaterial({color:new T.Color('#f4e7ca'),side:T.DoubleSide}));m.scale.setScalar(.55);scene.add(m);return m});
   const ct=new T.CanvasTexture(cvs(256,256,x=>{for(const[a,b,r]of[[90,140,70],[150,120,80],[128,160,78],[60,160,46],[200,155,46]]){const g=x.createRadialGradient(a,b,0,a,b,r);g.addColorStop(0,'rgba(214,202,232,.75)');g.addColorStop(1,'rgba(214,202,232,0)');x.fillStyle=g;x.fillRect(0,0,256,256)}})),clouds=[[-3.5,3.2,5],[4,1.5,6],[0,5,3.5],[-9,6,-7],[11,7,-12]].map(p=>{const m=new T.Sprite(new T.SpriteMaterial({map:ct,transparent:true,depthWrite:false,fog:false}));m.p=p;scene.add(m);return m});
   const tent=kraken(scene),v=new T.Vector3(),q=new T.Vector3(),mx=new T.Matrix4(),rx=new T.Matrix4().makeRotationX(-Math.PI/2);let asp=1,emit=0,last=0,fi=0;
-  const size=()=>{const r=c.parentNode.getBoundingClientRect();R.setPixelRatio(Math.min(devicePixelRatio||1,r.width>900?1.5:2));R.setSize(r.width,r.height,false);asp=r.width/Math.max(1,r.height);cam.aspect=asp;cam.updateProjectionMatrix()};ro=new ResizeObserver(size);ro.observe(c.parentNode);size();
+  const size=()=>{const r=c.parentNode.getBoundingClientRect();R.setPixelRatio(Math.min(devicePixelRatio||1,r.width>900?1.5:2));R.setSize(r.width,r.height,false);asp=r.width/Math.max(1,r.height);cam.aspect=asp;cam.updateProjectionMatrix()};let rest=null;ro=new ResizeObserver(()=>{size();rest&&rest()});ro.observe(c.parentNode);size();
   const wide=()=>cl((asp-.6)/1.1);
   function frame(t){
     const dt=Math.min(.05,Math.max(0,t-last));last=t;const k=ss(2.5,6,t),sp=ss(2.5,3.4,t)*(1-ss(5,6,t));
@@ -113,7 +113,7 @@ const fn=async function(o){
     if(t>7.5){v.copy(boat.position).project(cam);const r=c.getBoundingClientRect(),z=el.getBoundingClientRect(),g=1-ss(7.5,LEN-.05,t);el.style.clipPath=`circle(${(g*Math.hypot(z.width,z.height)*.75).toFixed(1)}px at ${(r.left-z.left+(v.x+1)/2*r.width).toFixed(1)}px ${(r.top-z.top+(1-v.y)/2*r.height).toFixed(1)}px)`}
   }
   if(o.at!==undefined&&o.at!==null){for(let t=0;t<=o.at;t+=1/30)frame(t);frame(o.at);el.dataset.ready=1;return done}
-  if(calm){frame(7);setTimeout(end,4500);return done}
+  if(calm){rest=()=>frame(7);rest();setTimeout(end,4500);return done}
   let t0=0,clock=0;const loop=n=>{if(!alive)return;const s=t0?(n-t0)/1000:0;t0=n;clock+=Math.min(s,.1);if(clock*1.12>=LEN)return end();frame(clock*1.12);raf=requestAnimationFrame(loop)};frame(0);raf=requestAnimationFrame(loop);return done}
 /* ومضة الشاشة: ما تتكرر قبل .4 ثانية، عشان ما تضر اللي عنده صرع */
 let lastB=-9e9;const blink=(el,c)=>{const n=performance.now();if(n-lastB<400)return false;lastB=n;if(c)el.style.background=c;el.classList.remove('go');void el.offsetWidth;el.classList.add('go');return true};
@@ -244,7 +244,7 @@ const run=async function(o){
     s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D uN;uniform float uT;varying vec2 vW;varying float vH;vec2 wn;').replace('#include <map_fragment>','wn=(texture2D(uN,vW*.07+vec2(uT*.03,uT*.02)).xy+texture2D(uN,vW*.17-vec2(uT*.02,uT*.04)).xy)-1.;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.38,.6),smoothstep(.95,1.5,vH+(wn.x+wn.y)*.6)*.7);').replace('#include <normal_fragment_maps>','normal=normalize(normal+(viewMatrix*vec4(wn.x,0.,-wn.y,0.)).xyz*.3);')};
   const sea=new T.Mesh(new T.PlaneGeometry(150,150,110,110),sm);sea.rotation.x=-Math.PI/2;sea.receiveShadow=true;const boat=new T.Group(),ship=shipMesh(o.ship);ship.position.set(0,-.1,-.5);boat.add(ship);boat.rotation.order='YXZ';G3.add(sky,sea,boat);const kg=new T.Group(),tent=kraken(kg);kg.position.set(-1,-1,-4);kg.scale.setScalar(1.15);G3.add(kg);
   const wh=(x,z,t)=>{const a=x,b=-z;return Math.sin(a*.34+t*1.9)*.62+Math.sin(b*.43-t*2.2+a*.14)*.55+Math.sin((a+b)*.79+t*2.9)*.2};
-  let asp=1;const size=()=>{const r=c.parentNode.getBoundingClientRect();R.setPixelRatio(Math.min(devicePixelRatio||1,r.width>900?1.5:2));R.setSize(r.width,r.height,false);asp=r.width/Math.max(1,r.height);cam.aspect=asp;cam.updateProjectionMatrix()};ro=new ResizeObserver(size);ro.observe(c.parentNode);size();
+  let asp=1;const size=()=>{const r=c.parentNode.getBoundingClientRect();R.setPixelRatio(Math.min(devicePixelRatio||1,r.width>900?1.5:2));R.setSize(r.width,r.height,false);asp=r.width/Math.max(1,r.height);cam.aspect=asp;cam.updateProjectionMatrix()};let rest=null;ro=new ResizeObserver(()=>{size();rest&&rest()});ro.observe(c.parentNode);size();
   /* ---- الأحداث على الخط الزمني ---- */
   let shake=0,bolt=0,cnt=0,left=pcs.slice();const cues=[],cue=(t,f)=>cues.push([t,f]);
   guns.forEach((m,i)=>cue(m.at+.34,()=>{cnt++;num.textContent=ar(cnt);num.parentNode.classList.toggle('full',cnt>=o.need);num.classList.remove('hit');void num.offsetWidth;num.classList.add('hit');if(t0===0||cnt===tot)S.drop(undefined,Math.min(1,.65+.35*(6/Math.max(6,tot))));shake=Math.max(shake,.07)}));
@@ -278,7 +278,7 @@ const run=async function(o){
   /* تجهيز كل شيء قبل البداية عشان ما يعلّق وقت الطلق */
   G1.visible=G2.visible=G3.visible=true;newB.visible=sw.visible=win;R.compile(scene,cam);cam.position.set(0,6,16);cam.lookAt(0,0,0);R.render(scene,cam);newB.visible=sw.visible=false;
   if(o.at!=null){dry=true;for(let t=0;t<=o.at;t+=1/60)frame(t);dry=false;frame(o.at);el.dataset.ready=1;el.len=LEN;return done}
-  if(calm){dry=true;for(let t=0;t<(win?stab+.5:still+.5);t+=1/30)frame(t);dry=false;frame(win?stab+.55:still+.55);setTimeout(end,3500);return done}
+  if(calm){dry=true;for(let t=0;t<(win?stab+.5:still+.5);t+=1/30)frame(t);dry=false;rest=()=>frame(win?stab+.55:still+.55);rest();setTimeout(end,3500);return done}
   let p0=0,clock=0;const loop=n=>{if(!alive)return;const s=p0?(n-p0)/1000:0;p0=n;clock+=Math.min(s,.1);if(clock>=LEN)return end();frame(clock);raf=requestAnimationFrame(loop)};raf=requestAnimationFrame(loop);return done}
 run.kit={propGeo,metalMat,planks,tex,board,rnd,lin,ar};return run;
 })();
@@ -355,7 +355,7 @@ const run=async function(o){
     sign=new T.Group();const w=new T.MeshStandardMaterial({color:lin('#7d4c2c'),roughness:.9,envMapIntensity:.1}),b=new T.Mesh(new T.BoxGeometry(2.35,.96,.12),[w,w,w,w,new T.MeshStandardMaterial({map:board(o.who),roughness:.85,envMapIntensity:.1}),w]),st=new T.Mesh(new T.BoxGeometry(.16,2.2,.1),w);b.position.y=1.72;st.position.set(0,.8,-.1);for(const m of[b,st]){m.castShadow=m.receiveShadow=true;sign.add(m)}sign.position.set(1.15,0,-1.15);sign.rotation.set(-.06,-.2,-.09);U.add(sign);
     const lt=tex(cvs(64,256,x=>{const g=x.createLinearGradient(0,0,0,256);g.addColorStop(0,'rgba(189,174,240,.5)');g.addColorStop(1,'rgba(189,174,240,0)');x.fillStyle=g;x.beginPath();x.moveTo(22,0);x.lineTo(42,0);x.lineTo(64,256);x.lineTo(0,256);x.fill()}));U.rays=[-3,-.4,2.6].map((x,i)=>{const m=new T.Mesh(new T.PlaneGeometry(3.4,13),new T.MeshBasicMaterial({map:lt,transparent:true,blending:T.AdditiveBlending,depthWrite:false,fog:false,opacity:.4}));m.position.set(x,6,-3.4+i*.6);m.rotation.z=-.14;U.add(m);return m});
     const bm=new T.MeshStandardMaterial({color:lin('#cfc4ea'),transparent:true,opacity:.5,roughness:.1,envMapIntensity:1.4});for(let i=0;i<34;i++){const m=new T.Mesh(mats[2],bm);m.r=.03+rnd()*.07;m.scale.setScalar(m.r);m.k=rnd();m.visible=false;U.add(m);bub.push(m)}}
-  let asp=1;const size=()=>{const r=c.parentNode.getBoundingClientRect();R.setPixelRatio(Math.min(devicePixelRatio||1,r.width>900?1.5:2));R.setSize(r.width,r.height,false);asp=r.width/Math.max(1,r.height);cam.aspect=asp;cam.updateProjectionMatrix()};ro=new ResizeObserver(size);ro.observe(c.parentNode);size();
+  let asp=1;const size=()=>{const r=c.parentNode.getBoundingClientRect();R.setPixelRatio(Math.min(devicePixelRatio||1,r.width>900?1.5:2));R.setSize(r.width,r.height,false);asp=r.width/Math.max(1,r.height);cam.aspect=asp;cam.updateProjectionMatrix()};let rest=null;ro=new ResizeObserver(()=>{size();rest&&rest()});ro.observe(c.parentNode);size();
   /* ---- الخط الزمني ---- */
   let shake=0,bolt=0;const cues=[],cue=(t,f)=>cues.push([t,f]),fl=()=>voyage.kit.blink(flash);
   const E=eat?{rise:3.1,hold:4.5,dive:7.5,cut:10.2,land:11.5,len:lead?14.6:15.2}:{walk:2.5,leap:3.9,hit:6.3,len:10.6};
@@ -403,7 +403,7 @@ const run=async function(o){
     const e=E.len-t;if(e<.75){const r=el.getBoundingClientRect(),g=ss(0,.72,e);el.style.clipPath=`circle(${(g*Math.hypot(r.width,r.height)*.62).toFixed(1)}px at 50% 46%)`}}
   A.visible=U.visible=true;R.compile(scene,cam);cam.position.set(0,4,18);cam.lookAt(0,0,0);R.render(scene,cam);
   if(o.at!=null){dry=true;for(let t=0;t<=o.at;t+=1/60)frame(t);dry=false;frame(o.at);el.dataset.ready=1;return done}
-  if(calm){dry=true;const z=E.len-1.2;for(let t=0;t<z;t+=1/30)frame(t);dry=false;frame(z);setTimeout(end,3500);return done}
+  if(calm){dry=true;const z=E.len-1.2;for(let t=0;t<z;t+=1/30)frame(t);dry=false;rest=()=>frame(z);rest();setTimeout(end,3500);return done}
   let p0=0,clock=0;const loop=n=>{if(!alive)return;const s=p0?(n-p0)/1000:0;p0=n;clock+=Math.min(s,.1);if(clock>=E.len)return end();frame(clock);raf=requestAnimationFrame(loop)};raf=requestAnimationFrame(loop);return done}
 run.kit={actor,limb,PAL,kHead};return run;
 })();
@@ -431,7 +431,7 @@ const fn=async function(o){
   const hemi=new T.HemisphereLight(new T.Color('#b9a6f0'),new T.Color('#2a1630'),.3),kl=new T.DirectionalLight(new T.Color('#cdbcff'),.6),lamp=new T.PointLight(new T.Color('#ffa94d'),2.6,20,2);lamp.castShadow=H==='cabin';lamp.shadow.mapSize.set(1024,1024);lamp.shadow.bias=-.004;scene.add(hemi,kl,lamp);
   const ink=()=>new T.MeshBasicMaterial({color:new T.Color(SH).convertSRGBToLinear(),side:T.DoubleSide,toneMapped:false,depthTest:false,depthWrite:false}),inkM=ink();
   let shake=0;const cues=[],cue=(t,f)=>cues.push([t,f]),fl=(red)=>voyage.kit.blink(flash,red?'#5e1016':'#ffe9c4');
-  let asp=1,gx=null,gw=0,gh=0;const size=()=>{const r=c.parentNode.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,r.width>900?1.5:2);R.setPixelRatio(d);R.setSize(r.width,r.height,false);asp=r.width/Math.max(1,r.height);cam.aspect=asp;cam.updateProjectionMatrix();gw=r.width;gh=r.height;G2.width=gw*d;G2.height=gh*d;gx=G2.getContext('2d');gx.setTransform(d,0,0,d,0,0)};ro=new ResizeObserver(size);ro.observe(c.parentNode);size();
+  let asp=1,gx=null,gw=0,gh=0;const size=()=>{const r=c.parentNode.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,r.width>900?1.5:2);R.setPixelRatio(d);R.setSize(r.width,r.height,false);asp=r.width/Math.max(1,r.height);cam.aspect=asp;cam.updateProjectionMatrix();gw=r.width;gh=r.height;G2.width=gw*d;G2.height=gh*d;gx=G2.getContext('2d');gx.setTransform(d,0,0,d,0,0)};let rest=null;ro=new ResizeObserver(()=>{size();rest&&rest()});ro.observe(c.parentNode);size();
   const v=new T.Vector3(),q=new T.Vector3();let frameX,LEN,last=0,ci=0,dry=false;
   /* دم على الشاشة: بقع تسيل */
   const gore=[...Array(15)].map((_,i)=>({x:.04+rnd()*.92,y:rnd()*.72,r:(i<5?.055:.016)+rnd()*(i<5?.06:.025),l:.05+rnd()*.34,d:rnd()*.5,p:[...Array(13)].map(()=>.72+rnd()*.5)}));let goreAt=1e9;
@@ -508,7 +508,7 @@ const fn=async function(o){
   function frame(t){const dt=Math.min(.05,Math.max(0,t-last));last=t;while(ci<cues.length&&cues[ci][0]<=t)cues[ci++][1]();shake*=Math.exp(-dt*6);frameX(t);if(asp>1)cam.position.sub(v).multiplyScalar(.84).add(v);cam.position.x+=(rnd()-.5)*shake;cam.position.y+=(rnd()-.5)*shake;cam.lookAt(v);cam.rotation.z+=(rnd()-.5)*shake*.05;if(!dry)R.render(scene,cam);const e=LEN-t;if(e<.75){const r=el.getBoundingClientRect(),g=ss(0,.72,e);el.style.clipPath=`circle(${(g*Math.hypot(r.width,r.height)*.62).toFixed(1)}px at 50% 46%)`}}
   R.compile(scene,cam);cam.position.set(0,0,12);R.render(scene,cam);
   if(o.at!=null){dry=true;for(let t=0;t<=o.at;t+=1/60)frame(t);dry=false;frame(o.at);setTimeout(()=>{dry=false;frame(o.at)},120);el.dataset.ready=1;return done}
-  if(calm){dry=true;const z=LEN-1.3;for(let t=0;t<z;t+=1/30)frame(t);dry=false;frame(z);setTimeout(end,3500);return done}
+  if(calm){dry=true;const z=LEN-1.3;for(let t=0;t<z;t+=1/30)frame(t);dry=false;rest=()=>frame(z);rest();setTimeout(end,3500);return done}
   let p0=0,clock=0;const loop=n=>{if(!alive)return;const s=p0?(n-p0)/1000:0;p0=n;clock+=Math.min(s,.1);if(clock>=LEN)return end();frame(clock);raf=requestAnimationFrame(loop)};raf=requestAnimationFrame(loop);return done}
 fn.kit={EMB};return fn;
 })();
@@ -534,15 +534,15 @@ async function shell(o,title,skip){const el=document.createElement('div');el.cla
   X.fl=()=>voyage.kit.blink(flash);X.S=o.sound&&typeof SND!=='undefined'?SND:new Proxy({},{get:()=>()=>()=>{}});
   X.calm=matchMedia('(prefers-reduced-motion:reduce)').matches;let ok=true;try{await Promise.all([soon(load()),soon(document.fonts.load('200px Rakkas','سالم'))])}catch(e){ok=!!window.THREE&&!NO3D}if(!X.alive)return X;
   const T=window.THREE,c=Q('canvas');try{if(ok)X.R=new T.WebGLRenderer({canvas:c,antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:o.at!=null})}catch(e){}el.classList.add('in');if(!X.R)return X;
-  const R=X.R;R.outputEncoding=T.sRGBEncoding;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1;X.scene=new T.Scene();X.cam=new T.PerspectiveCamera(46,1,.1,320);X.asp=1;const size=()=>{const r=c.parentNode.getBoundingClientRect();R.setPixelRatio(Math.min(devicePixelRatio||1,r.width>900?1.5:2));R.setSize(r.width,r.height,false);X.asp=r.width/Math.max(1,r.height);X.cam.aspect=X.asp;X.cam.updateProjectionMatrix();X.redo&&X.redo()};X.ro=new ResizeObserver(size);X.ro.observe(c.parentNode);size();
+  const R=X.R;R.outputEncoding=T.sRGBEncoding;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1;X.scene=new T.Scene();X.cam=new T.PerspectiveCamera(46,1,.1,320);X.asp=1;const size=()=>{const r=c.parentNode.getBoundingClientRect();R.setPixelRatio(Math.min(devicePixelRatio||1,r.width>900?1.5:2));R.setSize(r.width,r.height,false);X.asp=r.width/Math.max(1,r.height);X.cam.aspect=X.asp;X.cam.updateProjectionMatrix();X.redo&&X.redo();X.rest&&X.rest()};X.ro=new ResizeObserver(size);X.ro.observe(c.parentNode);size();
   X.cues=[];X.cue=(t,f)=>X.cues.push([t,f]);X.ci=0;X.shake=0;return X}
 /* يشغّل المشهد: لقطة وحدة للتجربة، أو كامل */
 function drive(X,o,frame,len,hold){const{el,R,scene,cam}=X;X.cues.sort((a,b)=>a[0]-b[0]);let last=0,dry=false;const go=t=>{const dt=Math.min(.05,Math.max(0,t-last));last=t;while(X.ci<X.cues.length&&X.cues[X.ci][0]<=t)X.cues[X.ci++][1]();X.shake*=Math.exp(-dt*6);frame(t,dt);cam.rotation.z+=(rnd()-.5)*X.shake*.05;if(!dry)R.render(scene,cam);
     if(!hold){const e=len-t;if(e<.75){const r=el.getBoundingClientRect();el.style.clipPath=`circle(${(ss(0,.72,e)*Math.hypot(r.width,r.height)*.62).toFixed(1)}px at 50% 46%)`}}};
   X.go=go;const still=(z)=>{dry=true;for(let t=0;t<=z;t+=1/60)go(t);dry=false;go(z)};
   if(o.at!=null){still(o.at);setTimeout(()=>{go(o.at);el.dataset.ready=1},120);return X.done}
-  if(X.calm){still(hold?len:len-1.3);if(!hold)setTimeout(X.end,4200);return X.done}
-  let p0=0;X.clock=0;const loop=n=>{if(!X.alive)return;const s=p0?(n-p0)/1000:0;p0=n;X.clock+=Math.min(s,.1);if(!hold&&X.clock>=len)return X.end();go(X.clock);if(hold&&X.clock>len+9)return;X.raf=requestAnimationFrame(loop)};X.raf=requestAnimationFrame(loop);return X.done}
+  if(X.calm){const z=hold?len:len-1.3;still(z);X.rest=()=>go(z);if(!hold)setTimeout(X.end,4200);return X.done}
+  let p0=0;X.clock=0;const loop=n=>{if(!X.alive)return;const s=p0?(n-p0)/1000:0;p0=n;X.clock+=Math.min(s,.1);if(!hold&&X.clock>=len)return X.end();go(X.clock);if(hold&&X.clock>len+9){X.rest=()=>go(X.clock);return}X.raf=requestAnimationFrame(loop)};X.raf=requestAnimationFrame(loop);return X.done}
 
 /* بحر فيه طريق ضوء من الشمس أو القمر، وعيون من تحت لو كانت الطائفة */
 function ocean(scene,{deep:dc,crest,sun,sx,amp}){const T=THREE,m=new T.MeshStandardMaterial({color:lin(dc),roughness:.5,envMapIntensity:.25}),un={uT:{value:0},uA:{value:amp},uN:{value:waves()},uC:{value:lin(crest)},uS:{value:lin(sun).multiplyScalar(amp===.2?.45:1)},uP:{value:new T.Vector4(sx,-112,0,14)},uE:{value:new T.Vector4(0,0,1,0)}};
@@ -599,7 +599,7 @@ const win=async function(o){const w=o.win,X=await shell(o,o.near?'آخر خطو�
     cue(4.5,big);for(const[t,g]of[[4.5,.24],[5.9,.28],[7.7,.28]])cue(t,()=>S.cannon(undefined,g));const SH=[[4.5,1.1],[4.72,.45],[4.94,-.2],[5.9,1.1],[6.02,.45],[6.14,-.2],[6.26,-.85],[7.7,1.1],[7.78,.45],[7.86,-.2],[7.94,-.85]];SH.forEach(([t,z],i)=>cue(t,()=>{shot(z-.5,1);if(i>6)shot(z-.5,-1)}));
     act=(t,dt)=>{const k=ss(0,10,t),z=mix(8,-10,k);boat.position.set(0,0,z);boat.rotation.y=Math.PI;wake=1;kl.position.set(7,11,z+13);kl.target.position.copy(boat.position);const up=ss(2.7,4.2,t);flag.position.set(0,mix(1.3,4.25,up),-.35);flag.scale.setScalar(mix(.35,1,ss(2.7,3.4,t)));flag.visible=t>2.7;const P=fgm.attributes.position.array;for(let i=0;i<P.length;i+=3){const u=(fb[i]+.875)/1.75;P[i]=-fb[i]*.97-.875;P[i+2]=Math.sin(u*5.5-t*9)*.15*u;P[i+1]=fb[i+1]-u*.08}fgm.attributes.position.needsUpdate=true;fgm.computeVertexNormals();flag.rotation.y=-.25;
       const s=ss(3.5,5,t),e=ss(6.6,9.4,t);cam.position.set(mix(1.8,-5.2,s)+e*3.4,mix(1.5,2,s)+e*2.6,z+mix(10.5,9.8,s)+e*3);v.set(mix(0,.75,s)*(1-e),mix(5.2,3.5,s)+e*2,z-mix(12,3,s)-e*5);disc.position.set(0,LOOK.sy,-118);halo.position.set(0,LOOK.sy,-119);lit*=Math.exp(-dt*7);hemi.intensity=.5+lit*.9;back.material.color.copy(lin('#ff5a3a')).multiplyScalar(.85+Math.sin(t*9)*.1+Math.sin(t*23)*.06);gl.forEach((g,i)=>g.material.opacity=.55+Math.sin(t*7+i*2)*.15);lamp.position.set(-2.6,2.2,z+1);lamp.intensity=.6+lit*2.6;
-      fl.forEach(m=>{m.l=Math.max(0,m.l-dt*4.5);m.scale.setScalar(.1+m.l*2.6);m.material.opacity=m.l*.8});sm.forEach(m=>{if(m.l<=0){m.material.opacity=0;return}m.l-=dt*.62;m.v.multiplyScalar(Math.exp(-dt*1.9));m.position.addScaledVector(m.v,dt);m.position.y+=dt*.25;m.scale.setScalar(m.s*(1+(1-m.l)*3));m.material.opacity=Math.max(0,m.l)**1.5*.8})}}
+      fl.forEach(m=>{m.l=Math.max(0,m.l-dt*4.5);m.scale.setScalar(.1+m.l*4.2);m.material.opacity=m.l});sm.forEach(m=>{if(m.l<=0){m.material.opacity=0;return}m.l-=dt*.62;m.v.multiplyScalar(Math.exp(-dt*1.9));m.position.addScaledVector(m.v,dt);m.position.y+=dt*.25;m.scale.setScalar(m.s*(1+(1-m.l)*3));m.material.opacity=Math.max(0,m.l)**1.5*.8})}}
 
   else{/* الكراكن يحضن السفينة وينزل فيها */LEN=11.4;
     const mats=[new T.MeshStandardMaterial({color:lin('#e39a0a'),roughness:.7,emissive:lin('#d98f00'),emissiveIntensity:.24}),new T.MeshStandardMaterial({color:lin('#fff0c2'),roughness:.6,emissive:lin('#8a7a50'),emissiveIntensity:.2}),new T.SphereGeometry(1,8,6)];
@@ -767,12 +767,13 @@ const cabinPeek=o=>peek(o,'لك أنت بس','غرفة '+o.who,'محد شاف ا
 return{port,ritual,cardUp,ledger,cabinPeek}})();
 
 /* ================= الواجهة =================
-   [إصلاح] ثمانية أشياء تغيّرت عن الملف الأصلي، ولو انبدل الملف لازم ترجع:
+   [إصلاح] تسعة أشياء تغيّرت عن الملف الأصلي، ولو انبدل الملف لازم ترجع:
    txt() للأسماء داخل النص، ومحتوى الغطا ينكتب وقت الكشف بس، واللي انقطع أو خرب يرجع 'dropped' مو 'done'،
    و clear() ما يصفّر الدور، والخطأ ينطبع باسم المشهد بس،
    ومع «تقليل الحركة» بدون صوت، لأن الصورة ثابتة والأصوات كانت تطلع كلها مرة وحدة،
    و soon(): الخط والصور لها وقت، وبعده يكمّل المشهد بدونها وما يعلّق فوق قرار أحد،
-   ووهج مدافع القراصنة أصغر، لأن أربع طلقات ورا بعض كانت على حافة حد الوميض (٣ في الثانية).
+   و rest(): الصورة الثابتة تنرسم من جديد إذا تغيّر مقاسها، وإلا تصير سوداء (مع «تقليل الحركة»، أو إذا لف الجوال على لوحة النهاية)،
+   وخطأ وسط مشهد النهاية يقفله كله وتطلع النافذة.
    Scenes.init({base:'/scenes/', map:'/map.jpg', display:false})
    Scenes.sound(true)            لازم من داخل ضغطة زر (شرط المتصفح)
    Scenes.play(اسم, بيانات, {id, age, must})   ← Promise يخلص إذا اختفى المشهد. المشاهد تنتظر بعض بالدور.
@@ -792,9 +793,9 @@ const Scenes=(()=>{let host,data,conf={display:false},snd=false,chain=Promise.re
     cabin:b=>deck({...b,how:'cabin'}),flog:b=>deck({...b,not:tm(b.not),how:'flog'}),tongue:b=>deck({...b,how:'tongue'}),cabinResult:b=>more.cabinPeek({...b,f:tm(b.f)}),feed:b=>deep({...b,how:'eat'}),jump:b=>deep({...b,how:'jump'}),lastStep:b=>ending.near({...b,near:tm(b.near)}),
     /* النهاية: الفوز، ثم الفضيحة، ثم السجل إذا طلبه. على شاشة العرض كله يمشي لحاله */
     ending:async b=>{b={...b,win:tm(b.win),list:b.list.map(who),rounds:b.rounds&&b.rounds.map(rd)};const g=gen,roles=Object.fromEntries(b.list.map(p=>[p.n,p.f])),has=(b.titles&&b.titles.length)||(b.rounds&&b.rounds.length),fin=[];if(b.onAgain)fin.push(['لعبة جديدة',b.onAgain]);if(b.onHome)fin.push(['الرئيسية',b.onHome]);let open=false;const acts=conf.display?[]:[...(has?[['السجل والألقاب',()=>{open=true}]]:[]),...(fin.length?fin:[['سكّر']])];
-      await ending({...b,alive:()=>g===gen,part:b.skipWin?'scandal':'all',actions:acts,stay:conf.display&&has?16:0});if(g!==gen)return;if(has&&(open||conf.display))await more.ledger({...b,roles,actions:conf.display?[]:fin.length?fin:[['سكّر']]})}},LONG={ending:1,cabinResult:1};
+      await ending({...b,alive:()=>g===gen&&!cut,part:b.skipWin?'scandal':'all',actions:acts,stay:conf.display&&has?16:0});if(g!==gen)return;if(has&&(open||conf.display))await more.ledger({...b,roles,actions:conf.display?[]:fin.length?fin:[['سكّر']]})}},LONG={ending:1,cabinResult:1};
   addEventListener('visibilitychange',()=>{if(document.hidden&&now&&!LONG[now]){cut=true;stop()}});
-  addEventListener('error',()=>{if(now&&!LONG[now]){cut=true;stop()}});
+  addEventListener('error',()=>{if(now&&now!=='cabinResult'){cut=true;stop()}});
   const api={
     init(o={}){if(o.base)BASE=o.base.replace(/\/?$/,'/');Object.assign(conf,o);load().catch(()=>{});return api},
     sound(on){snd=!!on;on?SND.on():SND.off();return api},get soundOn(){return snd},get busy(){return left>0},

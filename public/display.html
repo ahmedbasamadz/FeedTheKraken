@@ -273,7 +273,8 @@ socket.on('room_closed',(d)=>roomGone(d.reason));
 socket.on('state',(s)=>{ prevS=S; S=s; for(const e of FTKScenes.next(S)){ FTKScenes.play(e); if(e.name==='ending') endUp(); } render(); });
 // زر «لعبة جديدة» يطلع مع لوحة النهاية، مو فوق المشهد
 let endTimer=0;
-function endUp(){ clearInterval(endTimer); endTimer=setInterval(()=>{ $('endBtn').hidden=!document.querySelector('.scn .fin'); if(!FTKScenes.busy) endDown(); },400); }
+function endUp(){ clearInterval(endTimer); const late=Date.now()+45000; endTimer=setInterval(()=>{ $('endBtn').hidden=!document.querySelector('.scn .fin')&&Date.now()<late; // جهاز بطيء: ما ننتظر اللوحة للأبد
+  if(!FTKScenes.busy) endDown(); },400); }
 function endDown(){ clearInterval(endTimer); $('endBtn').hidden=true; }
 socket.on('connect',()=>{ if(!S?.winner) FTKScenes.clear(); }); // رجع الاتصال: أول حالة بعده خط البداية، بدون مشاهد
 
