@@ -632,7 +632,7 @@ const win=async function(o){const w=o.win,X=await shell(o,o.near?'آخر خطو�
 
 /* ================= الفضيحة: كل واحد على ورقته، وتحترق وحدة وحدة ================= */
 const scandal=async function(o){const W=o.win,L=o.list,X=await shell(o,'الفضيحة','ورّني الكل');if(!X.alive)return X.done;const{el,S,say,cue,Q}=X;el.style.setProperty('--w',F[W][2]);if(o.stay)X.board=()=>setTimeout(X.end,o.stay*1000);
-  const col=p=>F[p.f][2],role=p=>p.lead?'زعيم الطائفة':F[p.f][1],acts=()=>{const b=Q('.acts');if(b.childElementCount)return;(o.actions||[['سكّر']]).forEach(([t,f],i)=>{const k=document.createElement('button');k.type='button';k.className='b'+(i?' o':'');k.textContent=t;k.addEventListener('click',()=>{X.end();f&&f()});b.append(k)});el.classList.add('wn','fin');X.board&&X.board();Q('.skip').hidden=true};
+  const col=p=>F[p.f][2],role=p=>p.lead?'زعيم الطائفة':F[p.f][1],acts=()=>{const b=Q('.acts');if(b.childElementCount)return;(o.actions||[['سكّر']]).forEach(([t,f],i)=>{const k=document.createElement('button');k.type='button';k.className='b'+(i?' o':'');k.textContent=t;k.addEventListener('click',()=>{X.end();f&&f()});b.append(k)});b.dataset.at=Infinity;requestAnimationFrame(()=>setTimeout(()=>{b.dataset.at=performance.now()}));el.classList.add('wn','fin');X.board&&X.board();Q('.skip').hidden=true};
   const fine=()=>{say(F[W][0],o.why||F[W][3]);acts()};
   /* جوال بدون 3D: قائمة مكتوبة */
   if(!X.R){Q('.v-win').innerHTML='<ul class="plain">'+L.map(()=>'<li><b></b><span></span></li>').join('')+'</ul>';[...el.querySelectorAll('.plain li')].forEach((li,i)=>{li.firstChild.textContent=L[i].n;li.lastChild.textContent=role(L[i]);li.style.setProperty('--c',col(L[i]))});fine();return X.done}

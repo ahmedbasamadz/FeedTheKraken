@@ -100,7 +100,8 @@ const FTKScenes = (() => {
   }
   // ضغط ورا بعض: ما يتخطّى المشهد اللي بعده، وما يطيح على «لعبة جديدة» واللوحة توها طلعت
   document.addEventListener('click', ev => {
-    const n = ev.timeStamp, quick = n - Math.max(skipAt, startAt) < 500; skipAt = n; if(quick && ev.target.closest?.('.scn .skip, .scn .acts')){ ev.stopPropagation(); ev.preventDefault(); }
+    const n = ev.timeStamp, quick = n - Math.max(skipAt, startAt) < 500; skipAt = n;
+    const btns = ev.target.closest?.('.scn .acts'); if((quick && (btns || ev.target.closest?.('.scn .skip'))) || (btns && n - (btns.dataset.at || 0) < 500)){ ev.stopPropagation(); ev.preventDefault(); }
   }, true);
   return {
     next, play, last, namesIn, whyWon, board,
