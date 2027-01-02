@@ -55,6 +55,7 @@
 <script src="/socket.io/socket.io.js"></script>
 <script src="/ftk-map.js"></script>
 <script src="/conn.js"></script>
+<script src="/ftk-scenes.js"></script>
 <script>
 /* ============================================================
    حالةٌ عامة
@@ -280,7 +281,9 @@ function openRecovery(code){
 }
 let inGame = false;
 // المشاهد: ملفاتها تتحمّل من بداية الغرفة عشان أول مشهد يبدأ على طول. الصفحة تشتغل بدونها لو ما تحمّلت
-function scenesUp(){ if(inGame && window.Scenes && !scenesUp.done){ scenesUp.done = true; Scenes.init({base: '/scenes/', map: '/map.jpg'}); } }
+const scenesUp = () => inGame && FTKScenes.init();
+// رجع النت: المشهد اللي كان شغّال يوقف، وأول حالة بعده خط البداية. واللي فاته تطلع نافذته
+socket.on('connect', () => { FTKScenes.clear(); cabinGot = null; });
 addEventListener('DOMContentLoaded', scenesUp);
 function enter(){
   inGame = true; scenesUp();
@@ -437,6 +440,7 @@ socket.on('secret', (info, meta) => {
   SECRETS.unshift({n: meta?.n ?? -1, round, text: fmtSecret(info), info});
   SECRETS.sort((a, b) => b.n - a.n);
   // أسرار المراسم: تنبيهها لحال صاحبها يفضحه. بعد المراسم يطلع نفس الكلام للكل
+  if(info.type === 'cabin_search' && meta && !meta.replay) cabinGot = {who: info.target, f: info.faction, n: meta.n};
   if(meta && meta.n >= Math.max(secretsSeen(), secretsNoted()) && !['converted', 'cult_cabin_search'].includes(info.type)) noticeSecret();
   if(S) paint();
 });
@@ -488,27 +492,48 @@ function detectTransitions(){
   }
   const ch = S.lastActivatedCharacter;   // آخر بطاقة تبقى في الحالة لين تنلعب غيرها، فما ينحسب إلا اللي توّه انلعب في هالتمرد
   if(seenState && S.phase === 'post_reveal' && ch?.characterId === 'peacemaker' && ch.timestamp !== lastActivatedCharTime) store.set(peaceKey(), S.voteNo);
+  // كل حدث معه مشهده إذا جا وقته. المشهد بدل النافذة، والنافذة تطلع لو ما اشتغل أو كان مقطوع وقت الحدث
+  const films = FTKScenes.next(S), over = !!S.winner;
+  const take = (name, of) => { const i = films.findIndex(e => e.name === name && (!of || e.of === of)); return i < 0 ? null : films.splice(i, 1)[0]; };
+  const show = (k, html, live, e) => { if(!over) pub(k, html, live, e); else if(e) pub(k, null, null, e); };   // بعد النهاية ما تطلع نافذة قديمة
+  const film = (name, miss) => { const e = take(name); if(e) pub(name, null, null, e, over ? null : miss); return e; };
   if(seenState){
-    // النتيجة أول، وبعدها «صرت القبطان»، وبعدها الفريق
-    if((S.lastMutiny?.no ?? null) !== shownMutiny && S.lastMutiny){ const m = S.lastMutiny; pub('result', () => resultPub(m)); }   // 43 و44
-    if(S.captainId === ME.yourId && (prevCaptainId !== ME.yourId || prevPhase === 'pirate_gathering') && !['lobby', 'pirate_gathering'].includes(S.phase)) pub('captain', () => note('hat', 'صرت القبطان', 'السفينة بيدك. اختر فريقك زين.', 'land'), isCap);   // 45
-    if(S.phase === 'loyalty_commit' && S.voteNo !== teamVote) pub('team', teamPub, () => S.phase === 'loyalty_commit');   // 29
-    if(S.phase === 'post_reveal' && (prevPhase !== 'post_reveal' || S.voteNo !== revealVote)) pub('reveal', revealPub, () => S.phase === 'post_reveal' && !!S.mutinyRevealed);   // 38
+    film('start');
+    if(ch && ch.timestamp !== lastActivatedCharTime && !firstPaint && (S.now - ch.timestamp) < 8000){ const c = {...ch, took: S.voteOpen ? null : supplyWas - S.generalSupply}; show('card', () => cardPub(c), null, take('card')); }   // 57
+    // النتيجة أول، وبعدها اللي صار في الملاحة، وبعدها «صرت القبطان»، وبعدها الفريق
+    if((S.lastMutiny?.no ?? null) !== shownMutiny && S.lastMutiny){ const m = S.lastMutiny; show('result', () => resultPub(m), null, take('mutinyResult')); }   // 43 و44
+    if(S.lastPlayedCard && S.lastPlayedCard.timestamp !== lastPlayedCardTime){   // 52
+      const text = lastMove();
+      if(!film('sail', () => announce(text)) && !over && !firstPaint && (S.now - S.lastPlayedCard.timestamp) < 8000) announce(text);
+      film('lastStep');
+    }
     // الإعلان من الحالة نفسها، مو من نص السيرفر اللي فيه كلمة إنجليزية وإيموجي
     for(const p of S.players){
       const was = prevPlayers.get(p.id); if(!was) continue;
-      if(p.floggingResult && !was.floggingResult){ const h = `${p.name} ${NOT_AR[p.floggingResult]}`; pub('flog', () => note('whip', h, 'هذا اللي طلع من الجلد. الباقي عليكم.')); }   // 63
-      if(p.tongueCut && !was.tongueCut) pub('tongue', () => note('tongue', `انقطع لسان ${p.name}`, 'ما يتكلم لين نهاية اللعبة.'));
-      if(!p.alive && was.alive && p.id !== ME.yourId) pub('out', () => p.eliminated === 'kraken' ? note('octo', `الكراكن أكل ${p.name}`, 'طلع من اللعبة لين النهاية، وفريقه سر.') : p.eliminated === 'overboard' ? note('comp', `${p.name} قفز من السفينة`, 'القبطان يختار ملّاح بداله.') : note('door', `${p.name} طلع من اللعبة`, 'واللعبة تكمّل.'));
+      if(p.floggingResult && !was.floggingResult){ const h = `${p.name} ${NOT_AR[p.floggingResult]}`; show('flog', () => note('whip', h, 'هذا اللي طلع من الجلد. الباقي عليكم.'), null, take('flog', p.id)); }   // 63
+      if(p.tongueCut && !was.tongueCut) show('tongue', () => note('tongue', `انقطع لسان ${p.name}`, 'ما يتكلم لين نهاية اللعبة.'), null, take('tongue', p.id));
+      if(!p.alive && was.alive){
+        const e = take('feed', p.id) || take('jump', p.id);
+        if(p.id !== ME.yourId) show('out', () => p.eliminated === 'kraken' ? note('octo', `الكراكن أكل ${p.name}`, 'طلع من اللعبة لين النهاية، وفريقه سر.') : p.eliminated === 'overboard' ? note('comp', `${p.name} قفز من السفينة`, 'القبطان يختار ملّاح بداله.') : note('door', `${p.name} طلع من اللعبة`, 'واللعبة تكمّل.'), null, e);
+        else if(e) pub('out', null, null, e);   // هو نفسه: المشهد، وتحته 76 أو 77
+      }
+    }
+    const cab = film('cabin'); if(cab) cabinShow(cab.of);
+    film('ritual');
+    if(!over){
+      if(S.captainId === ME.yourId && (prevCaptainId !== ME.yourId || prevPhase === 'pirate_gathering') && !['lobby', 'pirate_gathering'].includes(S.phase)) pub('captain', () => note('hat', 'صرت القبطان', 'السفينة بيدك. اختر فريقك زين.', 'land'), isCap);   // 45
+      if(S.phase === 'loyalty_commit' && S.voteNo !== teamVote) pub('team', teamPub, () => S.phase === 'loyalty_commit');   // 29
+      if(S.phase === 'post_reveal' && (prevPhase !== 'post_reveal' || S.voteNo !== revealVote)) pub('reveal', revealPub, () => S.phase === 'post_reveal' && !!S.mutinyRevealed, take('mutinyTable'));   // 38
     }
   }
+  lastPlayedCardTime = S.lastPlayedCard?.timestamp; lastActivatedCharTime = ch?.timestamp;
   shownMutiny = S.lastMutiny?.no ?? null; if(S.phase === 'loyalty_commit') teamVote = S.voteNo; if(S.phase === 'post_reveal') revealVote = S.voteNo;
   prevPhase = S.phase; prevCaptainId = S.captainId; prevPlayers = new Map(S.players.map(p => [p.id, p])); seenState = true;
 }
 function render(){
   if(!S || !ME) return;
+  if(S.winner && !winShown){ line.length = 0; if(UI.toast?.news){ clearTimeout(toastOff); UI.toast = null; } for(let i = PUBS.length; i--;) PUBS[i].film ? PUBS[i].html = PUBS[i].miss = null : PUBS.splice(i, 1); }   // النهاية آخر ما يُعرض: ما يطلع بعدها إعلان قديم، والمشهد اللي بدا يكمّل
   detectTransitions();
-  if(S.winner && !winShown){ line.length = 0; PUBS.length = 0; }   // النهاية آخر ما يُعرض: ما يطلع بعدها إعلان قديم
   if(keptFor !== decision()){ sel = []; seats = {}; fist.clear(); again = false; taps = []; looked = ritDone = false; keptFor = decision(); }   // قرار جديد: ما يرجع له اختيار قديم
   if(ME.character){ const i = new Image(); i.src = `/cards/${ME.character.id}.png`; }   // تتحمّل بدري، وما تنحط في الصفحة إلا وقت الكشف
   if(!!S.pausedForCharacters !== paused){ paused = !paused; looked = false; askAt = Date.now(); }
@@ -521,23 +546,10 @@ function render(){
   // [N415] النهاية آخر ما يُعرض: لا نافذة ورقة أو تصويت فوق النتيجة أو بعدها
   if(S.winner){
     const fresh0 = firstPaint; firstPaint = false;
-    lastPlayedCardTime = S.lastPlayedCard?.timestamp; lastActivatedCharTime = S.lastActivatedCharacter?.timestamp;
     if(!winShown){ winShown = true; if(!fresh0) pub('win', winPub, () => !!S.winner); paint(); }   // 78 إلى 80. ولو رجع بعد النهاية: 81 والزر عنده
     return;
   }
   winShown = false;
-  // ورقةُ ملاحةٍ لُعبت: تنبيه صغير لين يجي فيلم السفينة في الجزء هـ
-  if(S.lastPlayedCard && S.lastPlayedCard.timestamp !== lastPlayedCardTime){
-    const fresh = !firstPaint && (S.now - S.lastPlayedCard.timestamp) < 8000;
-    lastPlayedCardTime = S.lastPlayedCard.timestamp;
-    if(fresh) announce(lastMove());
-  }
-  // بطاقةُ شخصيةٍ فُعّلت
-  if(S.lastActivatedCharacter && S.lastActivatedCharacter.timestamp !== lastActivatedCharTime){
-    const fresh = !firstPaint && (S.now - S.lastActivatedCharacter.timestamp) < 8000;
-    lastActivatedCharTime = S.lastActivatedCharacter.timestamp;
-    if(fresh){ const c = {...S.lastActivatedCharacter, took: S.voteOpen ? null : supplyWas - S.generalSupply}; pub('card', () => cardPub(c)); paint(); }   // 57
-  }
   firstPaint = false; supplyWas = S.generalSupply;
 }
 
@@ -885,8 +897,29 @@ function delay(seconds){
 }
 
 /* ---------- المعلن للكل: سكري يغطي الشاشة. كل وحدة تنتظر اللي قبلها ---------- */
-const PUBS = [];   // {k, html(), live()}: اللي راح وقتها تنشال لحالها
-function pub(k, html, live){ PUBS.push({k, html, live}); }
+const PUBS = [];   // {k, html(), live(), film, miss()}: اللي راح وقتها تنشال لحالها
+// e مشهد بدل النافذة. وهو شغّال ما يطلع شيء فوقه ولا تضيع نافذة وراه. ما اشتغل: تطلع النافذة نفسها، أو miss لو ما لها نافذة
+function pub(k, html, live, e, miss){
+  const p = {k, html, live, miss, film: !!e}; PUBS.push(p);
+  if(!e) return;
+  cover();
+  FTKScenes.play(e).then(r => {
+    const i = PUBS.indexOf(p), ok = r === 'done'; p.film = false;
+    if(i >= 0 && (ok || !p.html)) PUBS.splice(i, 1);
+    if(ok){ e.done?.(); shutTill = Date.now() + 450; setTimeout(calm, 460); } else p.miss?.();   // ضغطتين على «تخطّى»: الثانية ما تنحسب على اللي تحته
+    paint(); pump();
+  });
+}
+// نتيجة التفتيش: سر وصل لهالجوال بس، والسيرفر يرسله قبل الحالة. يطلع بعد مشهد الباب
+let cabinGot = null;
+function cabinShow(door){
+  const {who, f, n} = cabinGot || {}; cabinGot = null;
+  if(who !== door) return;
+  pub('cabin-me', null, null, {name: 'cabinResult', data: {who, f}, id: `${S.code}:cabinResult:${n}`, done(){   // شافها الحين: ما يحتاج تنبيه، وتبقى في «أسرارك»
+    if(secretsSeen() === n) store.set(secretsKey(), n + 1);
+    if(secretsNoted() <= n){ store.set(notedKey(), n + 1); if(UI.keep && !store.get(ritKey())) UI.keep = null; }
+  }});
+}
 const note = (icon, h, text, c = '') => ({label: h, html: `<div class="big ${c}">${I[icon]}</div><h1 class="note">${H(h)}</h1><p>${esc(text)}</p>`});
 const teamPub = () => ({label: 'فريق الجولة', html: `<h1>فريق الجولة</h1><ul class="trio">${[['hat', 'القبطان', S.captainId], ['lieu', 'الملازم', S.lieutenantId], ['comp', 'الملّاح', S.navigatorId]].map(([i, t, id]) => `<li>${I[i]}<span>${t}</span><b>${id ? H(pName(id)) : 'بالحظ'}</b></li>`).join('')}</ul><p class="lead">ما عجبوك؟ جهّز مسدساتك.</p>`});
 // وش صار لما انكشفت البطاقة. x أسماء اللي انختاروا، من إعلان السيرفر نفسه
@@ -898,13 +931,8 @@ const DID = {
   consultant: x => `الملازم الجاي: ${x[0]}.`, bosun: () => 'الملازم والملّاح تبادلوا الأماكن.', herbalist: x => `الاستراحة راحت من ${x[0]} إلى ${x[1]}.`, lookout: (x, c) => `شاف الورقة الجاية، ${/رمي/.test(c.targetText) ? 'ورماها في القاع' : 'وخلّاها فوق'}.`,
   mentor: x => `رجعت بطاقة ${x[0]}، ويقدر يستخدمها مرة ثانية.`, spiritualist: x => `${and(x.slice(0, 2))} كل واحد عطى مسدس لـ ${x[2]}.`, debt_collector: x => `${x[0]} عطى باقي الفريق مسدس لكل واحد، على قد اللي معه.`, chief_cook: () => 'القبطان يتغيّر، والفريق يتعيّن من جديد.',
 };
-function namesIn(text){   // أسماء اللاعبين في إعلان السيرفر بترتيبها. الأطول أول، عشان «سعود» ما تنقرا داخل «أبو سعود»
-  const out = [], all = S.players.map(p => p.name).sort((a, b) => b.length - a.length), edge = c => !c || /[\s():،]/.test(c);
-  for(let i = text.indexOf(':') + 1; i < text.length; i++){ const n = all.find(n => text.startsWith(n, i) && edge(text[i - 1]) && edge(text[i + n.length])); if(n){ out.push(n); i += n.length - 1; } }
-  return out;
-}
 function cardPub(c){
-  const x = namesIn(c.targetText || ''), did = DID[c.characterId]?.(x, c) || '';
+  const x = FTKScenes.namesIn(S, c.targetText), did = DID[c.characterId]?.(x, c) || '';
   return {label: `انكشفت بطاقة ${c.playerName}`, html: `<h1>انكشفت بطاقة ${H(c.playerName)}</h1><div class="slotpic"><img src="/cards/${esc(c.characterId)}.png" alt=""></div><h1 class="card-name">${H(c.characterNameAr)}</h1><p class="lead mid">${did.includes('undefined') ? '' : esc(did)}</p>`};
 }
 const WIN = {SAILOR_VICTORY: {f: 'sailor', ic: 'sailor', c: 'var(--sailor)', h: 'فازوا البحّارة', p: 'وصلت السفينة للماء الأزرق.'}, PIRATE_VICTORY: {f: 'pirate', ic: 'pirate', c: 'var(--pirate)', h: 'فازوا القراصنة', p: 'وصلت السفينة لخليج القرمز.'}, CULT_VICTORY: {f: 'cult', ic: 'octo', c: 'var(--cult)', h: 'فازت الطائفة', p: 'وصلت السفينة للكراكن.'}};
@@ -1022,8 +1050,8 @@ function paint(){
   if(!inGame) return paintBar();
   if(!S || !ME) return;
   const had = app.contains(document.activeElement);
-  for(let i = PUBS.length; i--;) if(PUBS[i].live && !PUBS[i].live()) PUBS.splice(i, 1);
-  const v = view(), p = PUBS[0], now = UI.tab === 'now' || v.bare ? v : nowView();   // دورك وأنت في قسم ثاني: نقطة على «الحين»
+  for(let i = PUBS.length; i--;) if(!PUBS[i].film && PUBS[i].live && !PUBS[i].live()) PUBS.splice(i, 1);
+  const v = view(), p = PUBS[0]?.film ? null : PUBS[0] || null, now = UI.tab === 'now' || v.bare ? v : nowView();   // دورك وأنت في قسم ثاني: نقطة على «الحين»
   if(v.key !== keyWas || p !== pubWas){   // شاشة جديدة: يتغطى السر، والأزرار تبهت لحظة عشان ضغطة على اللي قبلها ما تنحسب هنا
     cover(); if(keyWas && !v.bare){ calmTill = Date.now() + 450; setTimeout(calm, 460); } keyWas = v.key;
   }
@@ -1037,7 +1065,7 @@ function paint(){
   }).join('')}</nav>`);
   const d = p?.html();
   slot('pub', d ? `<div class="pub ${d.c || ''}" role="dialog" aria-modal="true" aria-label="${esc(d.label)}" tabindex="-1" data-key="${p.k}" style="${d.p ? `--p:${d.p};--hole:${d.p}` : '--hole:#f4e7ca'}"><main class="stage">${d.html}</main><div class="act">${d.act || btn('تمام', 'pub-ok')}</div></div>` : '');
-  const t = p && (!UI.toast || UI.toast.news) ? null : UI.toast || UI.keep;   // الإعلانات تنتظر لين تنقفل النافذة
+  const t = PUBS[0] && (!UI.toast || UI.toast.news) ? null : UI.toast || UI.keep;   // الإعلانات تنتظر لين تنقفل النافذة أو يخلص المشهد
   slot('toast', t ? `<div class="toast" role="status"><button type="button" data-act="toast">${esc(t.text)}</button><button class="x" type="button" data-act="toast-x" aria-label="قفّل">×</button></div>` : '');
   paintSheet();
   if(p !== pubWas){ const was = pubWas; pubWas = p; if(p) app.querySelector(':scope > .pub').focus({preventScroll: true}); if(was && !p) pump(); }
@@ -1057,7 +1085,7 @@ function paintSheet(){
 }
 // وقت النافذة: اللي تحتها ما ينلمس ولا ينقرا
 function lock(){
-  const on = !!UI.sheet, covered = on || !!PUBS[0];
+  const on = !!UI.sheet, covered = on || !!(PUBS[0] && !PUBS[0].film);   // المشهد يغطي بنفسه. وقبل ما يطلع، الضغطات شغّالة
   for(const n of ['top', 'stage', 'act', 'tabs']) app.querySelector(`:scope > [data-slot="${n}"]`)?.toggleAttribute('inert', covered);
   app.querySelector(':scope > .pub')?.toggleAttribute('inert', on);
 }
@@ -1116,7 +1144,7 @@ const DO = {
   name: id => { const n = aim()[UI.step].n, was = UI.picks[UI.step] || []; UI.picks[UI.step] = was.includes(id) ? was.filter(x => x !== id) : [...was, id].slice(-n); paint(); },
   'code-show': () => { UI.code = !UI.code; paint(); }, 'code-copy': copyCode, 'code-new': newCode,
   toast: () => { const k = !UI.toast && UI.keep; dropToast(); if(k?.go){ cover(); k.go(); } paint(); }, 'toast-x': () => { dropToast(); paint(); },
-  last: () => toast(lastMove()),
+  last: () => { const text = lastMove(), e = FTKScenes.last(S); if(!e) return toast(text); if(!PUBS.some(p => p.k === 'last')) pub('last', null, null, e, () => toast(text)); paint(); },
   card: i => { cardPick = cardPick === Number(i) ? null : Number(i); paint(); },
   keep: () => emitOnce(S.phase === 'nav_captain' ? 'captain:choose_card' : 'lt:choose_card', {keepIndex: cardPick}), play: () => emitOnce('navigator:choose_card', {keepIndex: cardPick}),
   jump: () => open('jump'), 'jump-go': () => { close(); emitOnce('navigator:deny_command'); },
@@ -1180,8 +1208,10 @@ function pump(){ if(line.length && !UI.toast && !PUBS[0]) showToast({text: line.
 function showToast(t){
   if(UI.toast?.news && Date.now() - toastAt < 2500) line.unshift(UI.toast.text);
   clearTimeout(toastOff); toastAt = Date.now(); UI.toast = t; paint();
-  toastOff = setTimeout(nextToast, line.length ? 3000 : 6000);
+  toastOff = setTimeout(toastOut, line.length ? 3000 : 6000);
 }
+// خلص وقته وفوقه مشهد: ما ينحسب إنه انقرا
+function toastOut(){ if(PUBS[0]?.film || (PUBS[0] && UI.toast?.news)) toastOff = setTimeout(toastOut, 2500); else nextToast(); }
 function nextToast(){ clearTimeout(toastOff); UI.toast = null; paint(); pump(); }
 // ضغط وضغطته الأولى لسا في الطريق: نقول له، ويروح الكلام أول ما يجي الرد
 const HOLD = 'لحظة، اختيارك الأول لسا ينرسل.';

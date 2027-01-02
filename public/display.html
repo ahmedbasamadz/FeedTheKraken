@@ -177,6 +177,7 @@
 <script src="/socket.io/socket.io.js"></script>
 <script src="/ftk-map.js"></script>
 <script src="/conn.js"></script>
+<script src="/ftk-scenes.js"></script>
 <script>
 const socket=io();
 let S=null, prevS=null;
@@ -251,7 +252,7 @@ function openScreen(code,quiet){
 function joinDisplay(){ openScreen($('code').value); }
 function enterScreen(){ $('gate').style.display='none'; $('screen').style.display='flex'; scenesUp(); }
 // المشاهد: تتحمّل من بداية الغرفة. الشاشة تشتغل بدونها لو ما تحمّلت
-function scenesUp(){ if(screenCode && window.Scenes && !scenesUp.done){ scenesUp.done=true; Scenes.init({base:'/scenes/',map:'/map.jpg',display:true}); $('sndBtn').hidden=false; } }
+function scenesUp(){ if(screenCode && FTKScenes.init({display:true}) && $('sndBtn')) $('sndBtn').hidden=false; }
 addEventListener('DOMContentLoaded',scenesUp);
 function soundOn(){ window.Scenes?.sound(true); $('sndBtn').remove(); }
 $('code').addEventListener('keydown',e=>{ if(e.key==='Enter') joinDisplay(); });
@@ -267,7 +268,8 @@ function roomGone(why){
 }
 socket.on('room_closed',(d)=>roomGone(d.reason));
 
-socket.on('state',(s)=>{ prevS=S; S=s; render(); });
+socket.on('state',(s)=>{ prevS=S; S=s; render(); FTKScenes.next(S).forEach(FTKScenes.play); });
+socket.on('connect',()=>FTKScenes.clear()); // رجع الاتصال: أول حالة بعده خط البداية، بدون مشاهد
 
 // [F06] إشعارات الأحداث العامة (نتائج Map Actions)
 socket.on('public_toast',(d)=>{
@@ -644,7 +646,7 @@ function startNewGame(){
   if(localStorage.getItem('ftk_display_code')===screenCode||!screenCode) localStorage.removeItem('ftk_display_code');
   try{ sessionStorage.removeItem('ftk_display_code'); }catch(e){}
   screenCode=null; conn.out();
-  S=prevS=null;
+  S=prevS=null; FTKScenes.clear();
   $('winOverlay').style.display='none';
   $('eventBox').innerHTML=''; $('bannerHost').innerHTML='';
   $('screen').style.display='none';

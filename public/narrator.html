@@ -232,6 +232,7 @@
 <script src="/socket.io/socket.io.js"></script>
 <script src="/ftk-map.js"></script>
 <script src="/conn.js"></script>
+<script src="/ftk-scenes.js"></script>
 <script>
 const socket = io();
 let S = null; // آخر حالة
@@ -368,14 +369,14 @@ function enterApp(r){
   scenesUp();
 }
 // المشاهد: تتحمّل من بداية الغرفة. اللوحة تشتغل بدونها لو ما تحمّلت
-function scenesUp(){ if(mine && window.Scenes && !scenesUp.done){ scenesUp.done=true; Scenes.init({base:'/scenes/',map:'/map.jpg'}); } }
+function scenesUp(){ if(mine) FTKScenes.init(); }
 addEventListener('DOMContentLoaded',scenesUp);
 // أمر من اللوحة: لا يُرسل بلا اتصال مؤكد، ولا يُكرَّر وحده
 function act(ev,p){ conn.act(ev,p||{},(r)=>{ if(!r.lost) ack(r); }); }
 // الغرفة انتهت: البوابة مع السبب، ولا سؤال عنها بعد ذلك
 function roomGone(why){
   forgetNarrator(); mine=null;
-  conn.out(); hideRec(); S=null;
+  conn.out(); hideRec(); S=null; FTKScenes.clear();
   $('app').style.display='none'; $('gate').style.display='';
   $('gateErr').innerHTML=`${esc(conn.TEXT[why])} <a href="/" style="color:inherit">الصفحة الرئيسية</a>`;
 }
@@ -388,7 +389,8 @@ socket.on('secret_log',(d)=>{
 socket.on('public_toast',(d)=>{
   addLog(`⚠️ ${d.title||''} ${d.message||''}`);
 });
-socket.on('state',(s)=>{ S=s; render(); });
+socket.on('state',(s)=>{ S=s; render(); FTKScenes.next(S).forEach(FTKScenes.play); });
+socket.on('connect',()=>FTKScenes.clear()); // رجع الاتصال: أول حالة بعده خط البداية، بدون مشاهد
 
 function addLog(msg,secret){
   const d=document.createElement('div');
